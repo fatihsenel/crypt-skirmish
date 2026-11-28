@@ -8,10 +8,10 @@ import { TEMPLE_HP } from '../game/campaign.js';
 import { Overlay } from './overlay.js';
 import {
   NODES, choices, mapEdges, nodeName, heroUnit, HERO_CODES, XP_LEVELS, levelForXp, equipProblem, equipPreview, DIFFICULTIES, difficultyLabel,
-  cleanName, roomElite, EVENTS, eventProblem, openPicks, pickOptions, heroStyle, nodeShown,
+  cleanName, roomElite, EVENTS, eventProblem, openPicks, pickOptions, heroStyle, heroPath, nodeShown,
 } from '../game/campaign.js';
 import { SCENES, pendingScene, TENDING } from '../game/story.js';
-import { TEMPLATES, CLASS_CHOICES, ABILITY_NAMES, FIGHTING_STYLES } from '../game/units.js';
+import { TEMPLATES, CLASS_CHOICES, ABILITY_NAMES, FIGHTING_STYLES, PATHS, PATH_CLASSES, SRD_PATH } from '../game/units.js';
 import { ITEMS, RELICS } from '../game/items.js';
 import { MAX_LEVEL } from '../game/units.js';
 import { levelById } from '../game/maps.js';
@@ -71,7 +71,7 @@ const CLASS_BLURB = {
 /** A selector for a camp control that a redraw replaces, to focus its new copy (null: leave focus). */
 function focusKey(el) {
   if (!el?.closest?.('#camp')) return null;
-  for (const a of ['data-node', 'data-enter', 'data-equip', 'data-unequip', 'data-pick', 'data-style']) {
+  for (const a of ['data-node', 'data-enter', 'data-equip', 'data-unequip', 'data-pick', 'data-style', 'data-path']) {
     if (el.hasAttribute(a)) return `#camp [${a}="${el.getAttribute(a)}"]`;
   }
   return el.id ? `#${el.id}` : null;
@@ -81,8 +81,8 @@ function focusKey(el) {
 const nameLabel = (cls) => `${TEMPLATES[cls].cls}’s name (${TEMPLATES[cls].name} if left blank)`;
 
 export class Camp {
-  constructor({ onEnter, onEquip, onUnequip, onNewCampaign, onContinue, onDaily, onWeekly, onWatch, onShareFight, onNewGamePlus, onTrade, onTown, onEndless, onEndDive, onPick, onStyle, onCoop }) {
-    this.h = { onEnter, onEquip, onUnequip, onNewCampaign, onContinue, onDaily, onWeekly, onWatch, onShareFight, onNewGamePlus, onTrade, onTown, onEndless, onEndDive, onPick, onStyle, onCoop };
+  constructor({ onEnter, onEquip, onUnequip, onNewCampaign, onContinue, onDaily, onWeekly, onWatch, onShareFight, onNewGamePlus, onTrade, onTown, onEndless, onEndDive, onPick, onStyle, onPath, onCoop }) {
+    this.h = { onEnter, onEquip, onUnequip, onNewCampaign, onContinue, onDaily, onWeekly, onWatch, onShareFight, onNewGamePlus, onTrade, onTown, onEndless, onEndDive, onPick, onStyle, onPath, onCoop };
     this.selected = null;
     this.confirmNew = false;
     $('#camp').addEventListener('click', (ev) => this.onClick(ev));
@@ -582,10 +582,25 @@ export class Camp {
         <div class="hp-line"><span class="hpbar"><i style="width:${pct}%"></i></span><span>${u.hp}/${u.maxHp} HP</span><span>AC ${u.ac + u.acBonus}</span></div>
         <div class="hero-meta">${slots}<span data-hint="Potions of healing">Potions ${u.potions}</span>${u.flasks > 0 ? `<span data-hint="Flasks of alchemist’s fire">Fire ${u.flasks}</span>` : ''}${u.caltrops > 0 ? `<span data-hint="Bags of caltrops">Caltrops ${u.caltrops}</span>` : ''}${u.scrolls?.length ? `<span data-hint="${esc(u.scrolls.map((x) => ITEMS[x].name).join(', '))}">Scrolls ${u.scrolls.length}</span>` : ''}</div>
         ${items ? `<div class="hero-items">${items}</div>` : ''}
+        ${this.pathHtml(state, code, u)}
         ${this.styleHtml(state, code, u)}
         ${this.pickHtml(state, code, u)}
       </div>`;
     }).join('');
+  }
+
+  /** Rules 13: the hero's path, the SRD one or the class's second (ours), the one taken pressed. */
+  pathHtml(state, code, u) {
+    const id = PATH_CLASSES[u.code];
+    if (!id) return '';
+    const now = heroPath(state, code);
+    const p = PATHS[id];
+    const levels = Object.keys(p.levels).map(Number);
+    const from = Math.min(...levels);
+    const buttons = `<button type="button" data-path="${code}:" aria-pressed="${!now}" data-hint="The ${esc(u.cls.toLowerCase())}’s path from the SRD, as it has always played."><b>${esc(SRD_PATH[u.code])}</b><small>The usual</small></button>`
+      + `<button type="button" data-path="${code}:${id}" aria-pressed="${now === id}" data-hint="${esc(p.desc)}"><b>${esc(p.name)}</b><small>${esc(p.short)}${u.level < from ? ` · from level ${from}` : ''}</small></button>`;
+    return `<div class="hero-pick hero-path"><div class="give-label">Path <span data-hint="Change it here between fights. A house rule: the second paths are this game’s own.">(between fights)</span></div>
+      <div class="give" role="group" aria-label="${esc(u.name)}: path">${buttons}</div></div>`;
   }
 
   /** A Fighter's or Paladin's fighting style: one button per style, the one taken pressed. */
@@ -649,6 +664,12 @@ export class Camp {
       const to = pickOptions(this.state, code, Number(level)).find((o) => o.stat === stat)?.value;
       this.h.onPick(code, Number(level), stat);
       announce(`${name} raises ${ABILITY_NAMES[stat]} to ${to}.`);
+    } else if (b.dataset.path !== undefined) {
+      const [code, path] = b.dataset.path.split(':');
+      if (b.getAttribute('aria-pressed') === 'true') return;
+      const u = heroUnit(code, this.state.party[code]);
+      this.h.onPath(code, path || null);
+      announce(`${u.name} follows ${path ? PATHS[path].name : SRD_PATH[u.code]}.`);
     } else if (b.dataset.style) {
       const [code, style] = b.dataset.style.split(':');
       if (b.getAttribute('aria-pressed') === 'true') return;

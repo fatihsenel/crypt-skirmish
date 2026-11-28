@@ -4,7 +4,7 @@
 
 import {
   TEMPLATES, PROGRESSION, MAX_LEVEL, CLASS_CHOICES, createUnit, applyLevel, classOf, asiLevels, asiDefault, cleanPick, ABILITY_NAMES,
-  applyStyle, styleOf, STYLE_CLASSES, FIGHTING_STYLES,
+  applyStyle, styleOf, STYLE_CLASSES, FIGHTING_STYLES, applyPath, pathOf,
 } from './units.js';
 import { ITEMS, SCROLLS, applyItems, relicFrom, cleanRelics, readsScroll } from './items.js';
 import { abilityMod } from './dice.js';
@@ -313,6 +313,7 @@ export function heroUnit(code, rec) {
   applyLevel(u, rec.level, rec.picks);
   applyItems(u, rec.items);
   applyStyle(u, rec.style); // rules 11: a Fighter's or Paladin's fighting style
+  applyPath(u, rec.path); // rules 13: a second path
   for (const f of ['hp', 'alive', 'slots', 'potions', 'layOnHands', 'flasks', 'caltrops', 'scrolls']) if (rec[f] !== undefined) u[f] = structuredClone(rec[f]);
   u.hp = Math.min(u.hp, u.maxHp);
   if (rec.name) u.name = rec.name;
@@ -320,7 +321,7 @@ export function heroUnit(code, rec) {
 }
 
 /** The fresh-from-a-long-rest version of a slot's hero at `level`, with their items (an Amulet of Health adds HP). */
-const restedHero = (code, rec, level = rec.level) => heroUnit(code, { cls: rec.cls, level, items: rec.items ?? [], picks: rec.picks });
+const restedHero = (code, rec, level = rec.level) => heroUnit(code, { cls: rec.cls, level, items: rec.items ?? [], picks: rec.picks, path: rec.path });
 
 /** A hero's display name: the one typed on the title screen, or the class's default. */
 export const heroName = (code, rec) => rec.name ?? TEMPLATES[classOf(code, rec)].name;
@@ -776,6 +777,34 @@ export function chooseStyle(prev, code, style) {
   return state;
 }
 
+/** Keep a party record's second path only for the class it belongs to. */
+export function cleanPath(code, r) {
+  if (r.path !== undefined && !pathOf(classOf(code, r), r.path)) delete r.path;
+  return r;
+}
+
+/** Rules 13: hero `code`'s second path (null: their class's SRD path). */
+export const heroPath = (state, code) => pathOf(classOf(code, state.party[code]), state.party[code].path);
+
+/**
+ * Hero `code` takes up second path `path` (null: back to the SRD path), at camp, between fights.
+ * Saved spell slots never come out above the new path's maximum.
+ */
+export function choosePath(prev, code, path) {
+  const rec = prev.party[code];
+  if (!rec || (path !== null && !pathOf(classOf(code, rec), path)) || heroPath(prev, code) === path) return prev;
+  const state = clone(prev);
+  const r = state.party[code];
+  if (path) r.path = path;
+  else delete r.path;
+  if (r.slots && typeof r.slots === 'object') {
+    const max = heroUnit(code, { ...r, slots: undefined }).slotMax;
+    for (const k of Object.keys(r.slots)) r.slots[k] = Math.min(r.slots[k], max[k] ?? 0);
+  }
+  keepWounds(prev, state, code);
+  return state;
+}
+
 /** Keep a party record's ability picks only where they're real: an increase level of its class, an ability. */
 export function cleanPicks(code, r) {
   const levels = asiLevels(classOf(code, r));
@@ -896,6 +925,7 @@ export function parseSave(text) {
       if (r.cls !== undefined && (r.cls === code || !CLASS_CHOICES[code].includes(r.cls))) delete r.cls;
       cleanPicks(code, r);
       cleanStyle(code, r);
+      cleanPath(code, r);
       const rested = restedHero(code, r);
       // A save from before a class lost hit points (the Ranger's 28 → 24) keeps no extra HP.
       r.hp = Math.min(r.hp, rested.maxHp);

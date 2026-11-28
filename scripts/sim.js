@@ -5,24 +5,32 @@
 // Env: SEED, DIFFICULTY (story|normal|hard), PALADIN=1 (a Paladin in the Fighter's slot),
 // RANGER=1 (a Ranger in the Rogue's), WARLOCK=1 (a Warlock in the Wizard's), BARD=1 (a Bard in the Cleric's),
 // BARBARIAN=1, SORCERER=1, MONK=1, DRUID=1 (each slot's third class),
-// RULES=1 (the first rules: no death saves, concentration, long range or creature cover).
+// RULES=1 (the first rules: no death saves, concentration, long range or creature cover),
+// PATH_ID=<id> (that path's class in its slot, on its second path: PATH_ID=trapper).
+// "paths" plays each second path (or PATH's) against its SRD path at levels 3, 5 and 8 over
+// every room, the same dice for both: npm run sim -- 300 paths (PATH_ID for one).
 // Rooms default to the act-two route; "route" chains catacombs → vault|well → barrow the
 // way the campaign does (short rests between fights, a long rest at the well).
 
 import { Game } from '../src/game/combat.js';
 import { nextMonsterStep } from '../src/game/ai.js';
 import { areaTiles, lineTiles, coneTiles, directionTo, SPELLS } from '../src/game/abilities.js';
-import { levelById } from '../src/game/maps.js';
-import { newCampaign, completeFight, takeRest, heroUnit, equip, equipProblem, HERO_CODES, runDifficulty, newGamePlus, fightRelics, takeEvent, eventProblem } from '../src/game/campaign.js';
+import { levelById, LEVELS } from '../src/game/maps.js';
+import { newCampaign, completeFight, takeRest, heroUnit, equip, equipProblem, HERO_CODES, runDifficulty, newGamePlus, fightRelics, takeEvent, eventProblem, choosePath } from '../src/game/campaign.js';
+import { PATHS, CLASS_CHOICES } from '../src/game/units.js';
 import { ITEMS, cleanRelics } from '../src/game/items.js';
 import { seeded } from '../src/game/dice.js';
 import { levelOf, newEndless, nextFloor, afterFloor } from '../src/game/endless.js';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 
+/** The party slot a path's class plays in. */
+const slotOf = (id) => HERO_CODES.find((s) => s === PATHS[id].cls || CLASS_CHOICES[s]?.includes(PATHS[id].cls));
+const PATH = PATHS[process.env.PATH_ID] ? process.env.PATH_ID : null; // not PATH: that's the shell's
 const CLASSES = {
   ...(process.env.PALADIN && { F: 'P' }), ...(process.env.RANGER && { R: 'A' }), ...(process.env.WARLOCK && { W: 'K' }), ...(process.env.BARD && { C: 'B' }),
   ...(process.env.BARBARIAN && { F: 'Z' }), ...(process.env.SORCERER && { W: 'S' }), ...(process.env.MONK && { R: 'M' }), ...(process.env.DRUID && { C: 'D' }),
+  ...(PATH && { [slotOf(PATH)]: PATHS[PATH].cls }),
 };
 /** TIER=N plays every fight at New Game+ tier N (0 by default). */
 const TIER = Math.max(0, Math.floor(Number(process.env.TIER) || 0));
@@ -32,8 +40,9 @@ const withRelics = (state) => (FORCED && state ? { ...state, relics: FORCED } : 
 /** What a won party typically carries back down in New Game+: one good item each. */
 const HEIRLOOMS = { F: 'weaponPlus2', W: 'bracersDefense', R: 'weaponPlus1', C: 'amuletHealth' };
 
-function freshCampaign() {
-  const start = withRelics(newCampaign(process.env.DIFFICULTY ?? 'normal', {}, CLASSES));
+function freshCampaign(classes = CLASSES, path = PATH) {
+  let start = withRelics(newCampaign(process.env.DIFFICULTY ?? 'normal', {}, classes));
+  if (path) start = choosePath(start, slotOf(path), path);
   if (!TIER) return start;
   const won = { ...start, done: true, tier: TIER - 1 };
   for (const code of HERO_CODES) won.party[code] = { ...won.party[code], items: [HEIRLOOMS[code]] };
@@ -41,8 +50,8 @@ function freshCampaign() {
 }
 
 /** A rested party at `level`. */
-function partyAt(level) {
-  const c = freshCampaign();
+function partyAt(level, classes, path) {
+  const c = freshCampaign(classes, path);
   for (const code of HERO_CODES) {
     const u = heroUnit(code, { cls: c.party[code].cls, level });
     Object.assign(c.party[code], { level, hp: u.maxHp, slots: { ...u.slotMax } });
@@ -146,6 +155,7 @@ function heroOpening(game, u) {
     if (bolt && (!p || bolt.foes > foesIn(game, u, p))) game.castSpell(u, 'lightningBolt', bolt.p);
     else if (p) game.castSpell(u, 'fireball', p);
     else if (hail) game.castSpell(u, 'iceStorm', hail);
+    else if (!game.actionProblem(u, 'boneServant') && game.knownFoes(u).some((e) => !e.unaware)) game.doAction(u, 'boneServant'); // rules 13
     else if ((u.slots[1] ?? 0) + (u.slots[2] ?? 0) > 0) {
       const t = game.spellTargets(u, 'magicMissile').filter((e) => !e.unaware).sort((a, b) => a.hp - b.hp)[0];
       if (t) game.castSpell(u, 'magicMissile', t);
@@ -174,6 +184,9 @@ function paladinOpening(game, u, heroes) {
   const low = heroes.filter((h) => h.hp < h.maxHp * 0.4 && !game.spellProblem(u, 'layOnHands', h))
     .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
   if (low) game.castSpell(u, 'layOnHands', low);
+  // Rules 13, Oath of the Lantern: the burst once two undead (or one tough one) are close.
+  const dead = !game.actionProblem(u, 'lanternBurst') ? game.lanternTargets(u) : [];
+  if (dead.length >= 2 || dead.some((e) => (e.cr ?? 0) >= 1)) game.doAction(u, 'lanternBurst');
   const slots = Object.values(u.slots).reduce((a, b) => a + b, 0);
   const worthy = game.knownFoes(u).some((e) => !e.unaware && gridDistanceTo(u, e) <= u.speed + 1 && (e.undead || (e.cr ?? 0) >= 1));
   if (!u.smiteArmed && slots > 0 && (worthy || slots >= 3)) game.toggleSmite(u);
@@ -186,6 +199,31 @@ function rangerOpening(game, u) {
   if (!markedAlive && foes.length && (foes.length >= 2 || foes.some((e) => (e.cr ?? 0) >= 1))) {
     game.castSpell(u, 'huntersMark', foes.sort((a, b) => b.hp - a.hp)[0]);
   }
+  trapperOpening(game, u);
+}
+
+/**
+ * Rules 13, a Trapper: a snare on the free tile beside it nearest the closest foe that's coming,
+ * and the net at a tough foe in reach that isn't held yet.
+ */
+function trapperOpening(game, u) {
+  const foes = game.knownFoes(u).filter((e) => !e.unaware && e.alive);
+  if (!foes.length) return;
+  const near = foes.sort((a, b) => gridDistanceTo(u, a) - gridDistanceTo(u, b))[0];
+  if (u.passives.includes('snare') && !u.bonusUsed && gridDistanceTo(u, near) > 1 && gridDistanceTo(u, near) <= near.speed + 2) {
+    let best = null;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const t = { x: u.x + dx, z: u.z + dz };
+      if (game.snareProblem(u, t.x, t.z)) continue;
+      const d = gridDistanceTo(t, near);
+      if (!best || d < best.d) best = { ...t, d };
+    }
+    if (best) game.setSnare(u, best.x, best.z);
+  }
+  const net = u.attacks.find((a) => a.net);
+  if (!net || u.actionUsed) return;
+  const prey = foes.filter((e) => !e.huge && !e.conditions?.restrained && (e.cr ?? 0) >= 1 && !game.attackProblem(u, e, net))[0];
+  if (prey) game.attack(u, prey, net);
 }
 
 /**
@@ -259,13 +297,15 @@ function barbarianOpening(game, u) {
   if (u.hp > u.maxHp * 0.4 && !game.actionProblem(u, 'reckless')) game.doAction(u, 'reckless');
 }
 
-/** Fireball (or Ice Storm) on a crowd; otherwise a Quickened Scorching Ray at a tough foe, and Fire Bolt with the action. */
+/** Fireball or Ice Storm on a crowd, Thunderwave when ringed (Thunderborn); otherwise a Quickened Scorching Ray at a tough foe, and Fire Bolt with the action. */
 function sorcererOpening(game, u) {
   if (u.actionUsed) return;
   const p = (u.slots[3] ?? 0) > 0 ? bestFireball(game, u) : null;
   const hail = p ? null : bestFireball(game, u, 'iceStorm');
   if (p) return void game.castSpell(u, 'fireball', p);
   if (hail) return void game.castSpell(u, 'iceStorm', hail);
+  const around = game.thunderVictims(u);
+  if (around.length >= 2 && around.every((v) => v.team !== u.team) && !game.spellProblem(u, 'thunderwave')) return void game.castSpell(u, 'thunderwave');
   const tough = game.spellTargets(u, 'scorchingRay').filter((e) => !e.unaware && e.hp >= 15).sort((a, b) => b.hp - a.hp)[0];
   if (!tough) return;
   if (!u.bonusUsed && !game.actionProblem(u, 'quicken')) game.doAction(u, 'quicken');
@@ -302,6 +342,11 @@ function druidOpening(game, u, heroes, hurt) {
 
 /** After the AI's turn: Flurry of Blows, Martial Arts or Frenzy at a foe next to it. */
 function bonusStrikes(game, u) {
+  // Rules 13, Shoulder Charge: a raging Breaker's bonus action shoves the foe beside it back.
+  if (game.shoulders?.(u)) {
+    const foe = game.enemiesOf(u).find((f) => gridDistanceTo(u, f) <= 1 && !game.shoveProblem(u, f, true));
+    if (foe) game.shove(u, foe, true);
+  }
   if (u.tookAttack && !u.bonusUsed && u.ki > 0 && game.isAdjacentToEnemy(u) && !game.actionProblem(u, 'flurry')) game.doAction(u, 'flurry');
   for (let i = 0; i < 3 && !game.over && u.alive && game.bonusStrike(u); i++) {
     const foe = game.enemiesOf(u).filter((e) => gridDistanceTo(u, e) <= 1).sort((a, b) => a.hp - b.hp)[0];
@@ -322,15 +367,16 @@ function pushOff(game, u) {
 }
 
 function playTurn(game, u) {
-  if (u.team === 'heroes') heroOpening(game, u);
-  if (u.team === 'heroes') pushOff(game, u);
+  const hero = u.team === 'heroes' && !u.servant; // a Bone Servant plays like a monster
+  if (hero) heroOpening(game, u);
+  if (hero) pushOff(game, u);
   const memo = {};
   for (let i = 0; i < 12 && !game.over && u.alive; i++) {
     const step = nextMonsterStep(game, u, memo);
     if (step.type === 'end') break;
     apply(game, u, step);
   }
-  if (u.team === 'heroes' && !game.over && u.alive) bonusStrikes(game, u);
+  if (hero && !game.over && u.alive) bonusStrikes(game, u);
 }
 
 /** One fight. Returns { won, rounds, downed, state }. */
@@ -342,7 +388,7 @@ export function fight(levelId, campaign, rng) {
     playTurn(game, game.current);
     if (!game.over) game.endTurn();
   }
-  const heroes = game.units.filter((u) => u.team === 'heroes' && !u.corpse);
+  const heroes = game.units.filter((u) => u.team === 'heroes' && !u.corpse && !u.servant);
   const downed = heroes.filter((u) => !u.alive).length;
   const hpLeft = heroes.reduce((s, u) => s + Math.max(0, u.hp), 0) / heroes.reduce((s, u) => s + u.maxHp, 0);
   const won = game.over === 'victory';
@@ -552,6 +598,26 @@ const MODES = {
   },
 
   /** The Endless Crypt, from a pool of parties that won the labyrinth: floor by floor until they fall. */
+  /** Each second path (or PATH's) against its SRD path: the same seed for both fights. */
+  paths(runs, rng, _pool, offset = 0) {
+    const whole = {};
+    for (const id of PATH ? [PATH] : Object.keys(PATHS)) {
+      const classes = { ...CLASSES, [slotOf(id)]: PATHS[id].cls };
+      for (const level of [3, 5, 8]) {
+        for (let i = 0; i < runs; i++) {
+          const room = LEVELS[(i + offset) % LEVELS.length].id;
+          const seed = Math.floor(rng() * 2 ** 32);
+          for (const [side, path] of [['srd', null], ['path', id]]) {
+            const r = fight(room, partyAt(level, classes, path), seeded(seed));
+            const w = (whole[`${id} L${level} ${side}`] ??= [0, 0]);
+            w[0] += r.won ? 1 : 0;
+            w[1] += 1;
+          }
+        }
+      }
+    }
+    return { stats: {}, whole };
+  },
   endless(runs, rng, poolSize = 20) {
     const full = (t) => [...ACT_ONE[t % 3], ...ACT_TWO[t % 4], ...ACT_THREE[t % 2], ...ACT_FOUR[Math.floor(t / 2) % 2], ...ACT_FIVE[Math.floor(t / 4) % 2]];
     const parties = pool(poolSize, full, 'labyrinth', rng);
@@ -602,6 +668,20 @@ function print(mode, data, runs, seed, jobs) {
     const [won, total] = data.whole.all;
     console.log(`Whole campaigns, ${total} runs (${process.env.DIFFICULTY ?? 'normal'}, ${how})`);
     console.log(`  won ${pct(won, total)}; lost at`, Object.fromEntries(Object.entries(data.ends).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, pct(v, total)])));
+    return;
+  }
+  if (mode === 'paths') {
+    console.log(`Second paths against their SRD paths, ${runs} paired fights a side over every room (${process.env.DIFFICULTY ?? 'normal'}, ${how})`);
+    const ids = [...new Set(Object.keys(data.whole).map((k) => k.split(' ')[0]))];
+    for (const id of ids) {
+      const cells = [3, 5, 8].map((lv) => {
+        const [a, n] = data.whole[`${id} L${lv} srd`];
+        const [b] = data.whole[`${id} L${lv} path`];
+        const d = Math.round((100 * (b - a)) / n);
+        return `L${lv} ${pct(a, n)} → ${pct(b, n)} (${d >= 0 ? '+' : ''}${d})${Math.abs(d) > 5 ? ' !' : ''}`;
+      });
+      console.log(`  ${id.padEnd(12)} ${cells.join('   ')}`);
+    }
     return;
   }
   if (mode === 'endless') {
@@ -660,7 +740,7 @@ async function inThreads(mode, runs, seed, jobs) {
 
 async function main() {
   const runs = Number(process.argv[2]) || 500;
-  const mode = ['act2', 'act3', 'act4', 'act5', 'full', 'endless'].includes(process.argv[3]) ? process.argv[3] : 'campaign';
+  const mode = ['act2', 'act3', 'act4', 'act5', 'full', 'endless', 'paths'].includes(process.argv[3]) ? process.argv[3] : 'campaign';
   const seed = Number(process.env.SEED) || 1;
   // JOBS=1 plays everything on this thread with one dice stream (the numbers from before threads).
   const jobs = Math.max(1, Math.min(Number(process.env.JOBS) || availableParallelism(), runs));

@@ -155,6 +155,24 @@ describe('fights recorded under rules 11', () => {
   }
 });
 
+// Whole fights recorded under rules 12 by scripts/v12-fixtures.mjs, with every class: rules 13
+// (the second paths) must leave them as they were.
+const TWELVE = JSON.parse(readFileSync(new URL('./fixtures/v12-fights.json', import.meta.url), 'utf8'));
+
+describe('fights recorded under rules 12', () => {
+  for (const f of TWELVE) {
+    it(`replay ${f.room} (seed ${f.seed}) unchanged`, () => {
+      const party = dailyCampaign({ level: f.level, classes: f.classes }).party;
+      const g = new Game(levelOf(f.room), { party, difficulty: DIFFICULTIES.normal, rng: seeded(f.seed), rules: 12 });
+      const r = replayFight(g, f.log);
+      expect(r.ok).toBe(true);
+      expect(g.over).toBe(f.over);
+      expect(fightCheck(g)).toBe(f.check);
+      expect(g.rng()).toBe(f.next);
+    });
+  }
+});
+
 describe('the rules a fight began under', () => {
   it('ride with a saved record and a link', async () => {
     const { watchable } = await import('../src/game/history.js');

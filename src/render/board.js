@@ -15,6 +15,7 @@ import { Scars } from './scars.js';
 import { Arrows } from './arrows.js';
 import { Wisps } from './wisps.js';
 import { Life } from './life.js';
+import { Critters } from './critters.js';
 import { kitReady, piece } from './dungeonKit.js';
 import { stoneSide, stoneTop, stoneBlock } from './stone.js';
 import { Haze } from './haze.js';
@@ -670,6 +671,7 @@ export class Board {
     this.chests = new Map();
     for (const c of grid.chests.values()) this.chests.set(key(c.x, c.z), this.addChest(c));
     this.life = new Life(this, ledgeAt); // banners and cobwebs stirring, drips, a rat (life.js)
+    this.critters = new Critters(this, liftAt); // bats, ceiling dust, a wall spider as a round begins
     this.moths = new Moths(this, this.torches, liftAt); // moths round the wall lights, steam off the water (moths.js)
     this.water = new Water(this, liftAt); // light off the pools, rings and splashes where figures wade (water.js)
     this.clutter = new Clutter(this, liftAt); // pebbles, bones and shards, kicked and blown aside (clutter.js)

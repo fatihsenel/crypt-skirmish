@@ -14,7 +14,7 @@ import { ELITE_TRAITS } from './elites.js';
 export const ACHIEVEMENTS_KEY = 'crypt-skirmish:achievements';
 
 const heroTotal = (stats, field) => Object.values(stats ?? {}).reduce((n, h) => n + (h[field] ?? 0), 0);
-const heroesUp = (game) => game.units.filter((u) => u.team === 'heroes' && u.alive).length;
+const heroesUp = (game) => game.units.filter((u) => u.team === 'heroes' && u.alive && !u.servant).length;
 
 /** In the order the title screen lists them. */
 export const ACHIEVEMENTS = [

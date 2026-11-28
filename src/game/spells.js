@@ -256,6 +256,36 @@ export class Spellcasting {
     return rays;
   }
 
+  /**
+   * Rules 13: what a hero's spell of 1st level or higher sets off after it lands: Tailwind
+   * (+2 tiles, no opportunity attacks this turn) and Heart of the Storm (half the sorcerer's level
+   * in lightning to each foe next to them).
+   */
+  /** Rules 13, Cleansing Light: a Vigil cleric's healing ends frightened and poisoned. */
+  cleanse(caster, target) {
+    if (!caster.passives?.includes('cleanse')) return {};
+    const cleansed = ['frightened', 'poisoned'].filter((c) => this.has(target, c));
+    for (const c of cleansed) this.removeCondition(target, c, 'cleansed');
+    return cleansed.length ? { cleansed } : {};
+  }
+
+  afterLevelled(caster, readied, slot, result) {
+    if (caster.passives.includes('tailwind') && readied === null && caster === this.current) {
+      caster.movesLeft += 2;
+      caster.disengaged = true;
+      result.tailwind = true;
+      this.emit('tailwind', { unit: caster });
+    }
+    if (caster.passives.includes('stormHeart')) {
+      const jolt = Math.floor(caster.level / 2);
+      result.storm = this.enemiesOf(caster).filter((e) => gridDistance(e, caster) === 1).map((unit) => ({ unit, damage: jolt }));
+      this.cause = 'Heart of the Storm';
+      if (result.storm.length) this.emit('storm', { unit: caster, hits: result.storm });
+      for (const { unit } of result.storm) this.applyDamage(unit, jolt, caster);
+      if (!result.storm.length) delete result.storm;
+    }
+  }
+
   /** `readied`: the slot a readied spell was given (see castReadied); its action is long spent. */
   castSpell(caster, id, target, { readied = null, scroll = null } = {}) {
     const problem = this.spellProblem(caster, id, target, { readied: readied !== null, scroll });
@@ -282,6 +312,8 @@ export class Spellcasting {
     const moving = ['hex', 'huntersMark', 'callLightning'].includes(id) && caster.concentrating === id;
     if (focus && !moving) this.endConcentration(caster, 'switch');
     const result = { ok: true, kind: 'spell', id, spell, caster, slot: again || scroll ? 0 : slot, ...(readied !== null && { readied: true }), ...(quick && { quickened: true }), ...(scroll && { scroll }) };
+    // Rules 13, Grim Harvest: the foes standing now that aren't undead, to see who the spell kills.
+    const prey = spell.level > 0 && caster.passives?.includes('grimHarvest') ? this.enemiesOf(caster).filter((e) => !e.undead) : null;
     // Rules 10: a hero's Counterspell stops a monster's spell; its action and slot are spent all the same.
     const counter = this.rules >= 10 && caster.team === 'monsters' && spell.level > 0 ? this.counterer(caster) : null;
     if (counter) {
@@ -430,7 +462,12 @@ export class Spellcasting {
         result.saves = victims.map((v) => this.save(v, 'str', dc));
         this.emit('spell', result);
         for (const s of result.saves) {
-          if (!s.success) this.addCondition(s.unit, 'restrained', { turns: spell.turns, by: caster });
+          if (!s.success) {
+            // Rules 13, Biting Roots: the roots bite and hold a turn longer.
+            const roots = caster.passives?.includes('bitingRoots');
+            this.addCondition(s.unit, 'restrained', { turns: spell.turns + (roots ? 1 : 0), by: caster });
+            if (roots && s.unit.conditions.restrained) s.unit.conditions.restrained.roots = true;
+          }
           this.alert(s.unit, 'hurt');
         }
         break;
@@ -471,6 +508,7 @@ export class Spellcasting {
         if (result.damage) {
           this.applyDamage(target, result.damage, caster);
           this.addCondition(target, 'mocked', { turns: 1, by: caster });
+          if (caster.passives?.includes('mockingDirge')) this.addCondition(target, 'frightened', { turns: 1, by: caster, dc }); // rules 13
         }
         break;
       }
@@ -499,7 +537,7 @@ export class Spellcasting {
         const mod = abilityMod(caster.stats[caster.castStat]);
         result.heals = this.massHealTargets(caster).map((t) => {
           const roll = rollExpr(`${1 + upcast}d4+${mod}`, { rng: this.rng });
-          return { unit: t, roll, healed: this.heal(t, roll.total, caster) };
+          return { unit: t, roll, healed: this.heal(t, roll.total, caster), ...this.cleanse(caster, t) };
         });
         result.selfHeal = this.blessedHeal(caster, slot, result.heals.some((h) => h.unit !== caster));
         this.emit('spell', result);
@@ -538,6 +576,7 @@ export class Spellcasting {
         result.roll = rollExpr(`${n + upcast}d${sides}+${abilityMod(caster.stats[caster.castStat])}`, { rng: this.rng });
         result.target = target;
         result.healed = this.heal(target, result.roll.total, caster);
+        Object.assign(result, this.cleanse(caster, target));
         result.selfHeal = this.blessedHeal(caster, slot, target !== caster);
         this.emit('spell', result);
         break;
@@ -594,6 +633,11 @@ export class Spellcasting {
         throw new Error(`castSpell: no rules for "${id}"`);
     }
     if (focus && (id !== 'fear' || result.saves.some((s) => !s.success))) caster.concentrating = id;
+    if (spell.level > 0 && caster.team === 'heroes') this.afterLevelled(caster, readied, slot, result);
+    if (prey?.some((e) => !e.alive) && caster.alive && caster.hp > 0) {
+      result.harvest = this.heal(caster, 2 * slot);
+      this.emit('harvest', { unit: caster, healed: result.harvest });
+    }
     if (id !== 'mistyStep') {
       if (result.target?.team && result.target.team !== caster.team) this.alert(result.target, 'hurt');
       this.noise(caster, spell.level >= 3 ? NOISE + 3 : NOISE);

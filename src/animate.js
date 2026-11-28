@@ -10,6 +10,7 @@ import { rollBadge, attackRoll, saveRoll } from './render/rollBadge.js';
 import { lobFx, missileFx, coneFx, mistFx, shieldFx, healFx, alertFx, radiantFx, turnFx, raiseFx, fireballFx, iceStormFx, hitFx, fireBurstFx, d20Fx, lightningFx, spiritWeapon, burstFx, SHATTER_TINT, ENTANGLE_TINT, STORM_TINT, CAVE_TINT, FOG_TINT, GREASE_TINT } from './render/effects.js';
 import { wait, tween, easeOut } from './render/tween.js';
 import { JELLY_SCALE } from './render/models.js';
+import { lootFx } from './render/loot.js';
 import { sfx } from './audio/sfx.js';
 import { voices } from './audio/voices.js';
 import { attackMoment, spellMoment, lineFor, downSpeaker, replySpeaker, lastWordsSpeaker, canSay, SPEECH } from './speech.js';
@@ -158,6 +159,7 @@ export function createAnimations(app) {
         tv?.impact(r.crit, av);
         if (r.crit) stage.shake(0.3, 420);
         if (r.uncanny) floatText(stage.scene, { x: pos.x, z: pos.z - 0.6 }, 'Uncanny Dodge ½', 'spell');
+        if (r.steady) floatText(stage.scene, { x: pos.x, z: pos.z - 0.6 }, 'Still Mountain ½', 'spell');
         if (r.resisted) floatText(stage.scene, { x: pos.x, z: pos.z - 0.6 }, r.target.swarm ? 'Swarm ½' : 'Rage ½', 'spell');
         if (r.deflect) floatText(stage.scene, { x: pos.x, z: pos.z - 0.6 }, `Deflected −${r.deflect.total}`, 'spell');
         if (r.bonus) floatText(stage.scene, { x: attacker.x, z: attacker.z - 0.6 }, BONUS_STRIKE[r.bonus], 'spell');
@@ -205,6 +207,7 @@ export function createAnimations(app) {
     await ending?.back();
     if (r.split) await playSplit(target, r.split);
     if (r.thrown) await playThrown(r);
+    if (r.pulled || r.ringing || r.netted || r.shadowStep) await playPathBlow(r);
     if (r.rebuke) await playRebuke(r.rebuke);
     if (r.barbs) await playBarbs(r.barbs);
     if (r.caveIns) await playCaveIns(r.caveIns);
@@ -421,16 +424,16 @@ export function createAnimations(app) {
     const v = view(unit);
     v.updateHp();
     // A hero falls: the nearest friend in sight calls out.
-    if (unit.team === 'heroes' && !unit.alive && !v.down && !unseen(unit)) {
+    if (unit.team === 'heroes' && !unit.servant && !unit.alive && !v.down && !unseen(unit)) {
       quip(downSpeaker(unit, app.game().units, seen), 'down', unit.name);
     }
     // Under a quarter of its HP, a figure says so, once a fight (most monsters only now and then).
     if (unit.alive && unit.hp <= unit.maxHp / 4 && !winced.has(unit) && canSay(unit, 'hurt')) {
       winced.add(unit);
-      if (unit.team === 'heroes' || SPEECH.NAMED.has(unit.code) || Math.random() < 0.4) quip(unit, 'hurt');
+      if ((unit.team === 'heroes' && !unit.servant) || SPEECH.NAMED.has(unit.code) || Math.random() < 0.4) quip(unit, 'hurt');
     }
     // Heroes grunt when hit; monsters only cry out when they fall.
-    if (!unseen(unit) && (!unit.alive || unit.team === 'heroes')) voices.bark(unit, unit.alive ? 'hurt' : 'die');
+    if (!unseen(unit) && (!unit.alive || (unit.team === 'heroes' && !unit.servant))) voices.bark(unit, unit.alive ? 'hurt' : 'die');
     if (unit.alive) return v.flinch();
     sfx.death(unit.code);
     if (unit.team === 'monsters' && !unseen(unit)) wait(250).then(() => mark(remainsOf(unit), [unit]));
@@ -505,6 +508,7 @@ export function createAnimations(app) {
           floatText(stage.scene, r.attacker, 'Opportunity!', 'warn');
           await wait(250);
           await animateAttack(r, step.at);
+          if (step.held && r.target.alive) floatText(stage.scene, step.at, 'Held fast!', 'cond'); // rules 13, Hold the Line
           break;
         }
         case 'readied': { // stepped into a readied hero's reach or view
@@ -570,6 +574,15 @@ export function createAnimations(app) {
             break;
           }
           await app.board().showTrap(r.trap);
+          if (r.snare) { // rules 13: a Trapper's snare
+            sfx.maneuver();
+            floatText(stage.scene, r.unit, 'Snared!', 'cond');
+            view(r.unit).updateStatus();
+            app.board().retractTrap(r.trap);
+            hud.renderInitiative(app.game());
+            await wait(350);
+            break;
+          }
           if (r.pit) { // rules 10: the planks give way
             if (r.success) floatText(stage.scene, r.unit, 'Catches the edge', 'miss');
             else {
@@ -627,7 +640,8 @@ export function createAnimations(app) {
     const text = [...(n ? [`+${n} potion${n > 1 ? 's' : ''}`] : []), ...items].join(' · ');
     if (items.length) sfx.discover();
     floatText(stage.scene, { x, z }, text || 'Empty', 'heal');
-    await wait(300);
+    await lootFx(stage.scene, { x, z }, unit, r.loot.map((l) => ITEMS[l]?.kind ?? 'gear')); // render/loot.js
+    await wait(r.loot.length ? 100 : 300);
   }
 
   /** A lever thrown: every portcullis crashes down (with a shake) or grinds back up. */
@@ -690,7 +704,13 @@ export function createAnimations(app) {
     const { attacker, target } = r;
     if (r.push) return playPush(r);
     await view(attacker).swing(target, () => {
-      if (r.success) {
+      if (r.crush) { // rules 13, a Breaker: crushed against what's behind it
+        sfx.hit(target.code, { crit: true });
+        hitFx(stage.scene, target, attacker);
+        stage.shake(0.12, 220);
+        floatText(stage.scene, target, `Crushed −${r.crush.damage}`, 'crit');
+        view(target).updateHp();
+      } else if (r.success) {
         sfx.hit(target.code);
         floatText(stage.scene, target, 'Prone!', 'cond');
         view(target).updateStatus();
@@ -704,9 +724,15 @@ export function createAnimations(app) {
   /** Push (rules 3): a stagger 5 ft back, then maybe coals, or over a chasm's edge. */
   async function playPush(r) {
     const { attacker, target, push } = r;
-    const v = view(target);
     await view(attacker).swing(target, () => {});
     sfx.hit(target.code);
+    await movePushed(target, push, 'Pushed!');
+    hud.renderInitiative(app.game());
+  }
+
+  /** A push's tile, played on `target`: a stagger, over an edge, down the stairs, off a ledge or onto coals. */
+  async function movePushed(target, push, label) {
+    const v = view(target);
     if (push.fall) {
       floatText(stage.scene, push.from, 'Over the edge!', 'crit');
       const edge = { x: (push.from.x + push.to.x) / 2, z: (push.from.z + push.to.z) / 2 };
@@ -719,7 +745,7 @@ export function createAnimations(app) {
       floatText(stage.scene, target, push.crash ? 'Through the floor!' : 'Down the stairs!', 'crit');
       await tumbleDown(target, push);
     } else {
-      floatText(stage.scene, target, push.drop ? 'Off the ledge!' : 'Pushed!', push.drop ? 'crit' : 'cond');
+      if (label) floatText(stage.scene, target, push.drop ? 'Off the ledge!' : label, push.drop ? 'crit' : 'cond');
       await v.shoved(push.to.x, push.to.z);
       if (push.drop && push.tumble) { // rules 11: a fall from the ledge
         sfx.fall();
@@ -735,7 +761,29 @@ export function createAnimations(app) {
       }
       v.updateStatus();
     }
-    hud.renderInitiative(app.game());
+  }
+
+  /** Rules 13: what a path adds to a blow: a pull, a Ringing Blow, a net, a Shadow Step. */
+  async function playPathBlow(r) {
+    const { target } = r;
+    const tv = view(target);
+    if (r.pulled) await movePushed(target, r.pulled, 'Pulled!');
+    if (r.ringing) {
+      if (r.ringing.success) floatText(stage.scene, target, 'Stands firm', 'miss');
+      for (const [i, p] of r.ringing.push.entries()) await movePushed(target, p, i ? null : 'Rung back!');
+    }
+    if (r.netted) {
+      floatText(stage.scene, { x: target.x, z: target.z - 0.5 }, 'Netted!', 'cond');
+      tv?.updateStatus();
+    }
+    if (r.shadowStep) {
+      const s = r.shadowStep;
+      sfx.teleport();
+      mistFx(stage.scene, s.from);
+      await tv.teleport(s.to.x, s.to.z);
+      mistFx(stage.scene, s.to);
+      floatText(stage.scene, s.to, 'Shadow Step', 'spell');
+    }
   }
 
   async function playGrapple(r) {
@@ -852,6 +900,15 @@ export function createAnimations(app) {
   }
 
   /** Rules 8: a hero works at a trap: rigged against the monsters, a fumble, or it goes off. */
+  /** Rules 13: a Trapper rigs a snare beside them, drawn like a rigged trap. */
+  async function playSnare(r) {
+    await view(r.unit).turnTowards(r.x, r.z);
+    sfx.maneuver();
+    await wait(250);
+    await app.board().showTrap(r.trap);
+    floatText(stage.scene, { x: r.x, z: r.z }, 'Snare set', 'spell');
+  }
+
   async function playDisarm(r) {
     const board = app.board();
     await view(r.unit).turnTowards(r.x, r.z);
@@ -910,6 +967,30 @@ export function createAnimations(app) {
         }
         await Promise.all(r.saves.filter((s) => s.destroyed).map((s) => damageReaction(s.unit)));
         await wait(500);
+        break;
+      case 'boneServant': // rules 13: a Gravecaller's remains rise to serve
+        v.school = 'boneServant';
+        await v.cast(r.corpse, async () => {
+          sfx.raise();
+          const fx = raiseFx(stage.scene, r.corpse);
+          await wait(450);
+          view(r.corpse).vanish();
+          await addView(r.risen).rise();
+          await fx;
+        });
+        hud.renderInitiative(app.game());
+        break;
+      case 'lanternBurst':
+        sfx.turnUndead();
+        v.school = 'lanternBurst';
+        await v.cast(null, () => turnFx(stage.scene, unit, ACTIONS.lanternBurst.range));
+        await showSaves(r.saves, 'WIS', r.dc);
+        await Promise.all(r.saves.map((s) => {
+          floatText(stage.scene, s.unit, s.success ? `Save −${s.damage}` : `−${s.damage} · Blinded!`, 'crit');
+          hitFx(stage.scene, s.unit);
+          view(s.unit).updateStatus();
+          return damageReaction(s.unit);
+        }));
         break;
       case 'hide':
       case 'cunningHide':
@@ -1365,6 +1446,16 @@ export function createAnimations(app) {
       default:
         throw new Error(`playSpell: no animation for "${id}"`);
     }
+    if (r.storm) { // rules 13, Heart of the Storm: each foe beside the caster jolted
+      sfx.thunder();
+      await Promise.all(r.storm.map((s) => lightningFx(stage.scene, caster, [s.unit])));
+      for (const s of r.storm) {
+        floatText(stage.scene, s.unit, `−${s.damage}`, 'dmg');
+        view(s.unit)?.updateHp();
+      }
+      await Promise.all(r.storm.map((s) => damageReaction(s.unit)));
+    }
+    if (r.tailwind) floatText(stage.scene, { x: caster.x, z: caster.z - 0.6 }, 'Tailwind', 'spell');
     if (r.caveIns) await playCaveIns(r.caveIns);
     hud.renderInitiative(app.game());
   }
@@ -1423,6 +1514,7 @@ export function createAnimations(app) {
       case 'smash': return playSmash(r);
       case 'bar': return playBar(r);
       case 'disarm': return playDisarm(r);
+      case 'snare': return playSnare(r);
       case 'chest': return playChest(unit, r);
       case 'brazier': return playBrazier(unit, r);
       case 'lever': return playLever(unit, r);

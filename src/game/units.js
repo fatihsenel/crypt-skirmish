@@ -876,3 +876,116 @@ export function applyStyle(unit, style) {
   }
   return unit;
 }
+
+/**
+ * Rules 13: each class's second path, our own (the README's House rules), taken at camp like a
+ * fighting style (the party record's `path`; none means the class's SRD path). `swaps` is what of
+ * the SRD path it gives up (passives, features, spells traded one for another, fields dropped);
+ * `levels` what it gains, as in PROGRESSION. PROGRESSION itself stays the SRD path's.
+ */
+export const PATHS = {
+  warden: {
+    cls: 'F', name: 'Warden', short: 'Stop foes, shield friends',
+    desc: 'Hold the Line: an opportunity attack that hits stops the foe where it stands. Bulwark (level 7, instead of Improved Critical): allies next to you have +1 AC.',
+    swaps: { passives: ['improvedCritical'], fields: ['critRange'] },
+    levels: { 3: { passives: ['holdLine'] }, 7: { passives: ['bulwark'] } },
+  },
+  lantern: {
+    cls: 'P', name: 'Oath of the Lantern', short: 'Burn the dead, steady friends',
+    desc: 'Lantern Burst: once a fight, spend 5 Lay on Hands to sear undead and shadows within 10 ft (2d6 radiant, blinded on a failed WIS save). Lantern Aura (level 7): allies within 10 ft can’t be frightened, and undead attack them at disadvantage.',
+    levels: { 3: { features: ['lanternBurst'] }, 7: { passives: ['lanternAura'] } },
+  },
+  breaker: {
+    cls: 'Z', name: 'Path of the Breaker', short: 'Shove, smash, crush',
+    desc: 'Shoulder Charge (instead of Frenzy): while raging, your Push takes your bonus action instead of an attack. Crush (level 6, instead of Mindless Rage): a foe you push into a wall, a prop or a creature takes 1d6, and your blows break barrels and crates at once.',
+    swaps: { passives: ['frenzy', 'mindlessRage'] },
+    levels: { 3: { passives: ['shoulder'] }, 6: { passives: ['crush'] } },
+  },
+  gravecaller: {
+    cls: 'W', name: 'Gravecaller', short: 'Feed on kills, raise the dead',
+    desc: 'Grim Harvest: a spell of 1st level or higher that kills heals you twice its level (not undead). Bone Servant (level 6, instead of Sculpt Spells): once a fight, a slain foe’s remains within 30 ft rise as a skeleton that fights for you.',
+    swaps: { passives: ['sculptSpells'], fields: ['sculpt'] },
+    levels: { 3: { passives: ['grimHarvest'] }, 6: { features: ['boneServant'] } },
+  },
+  deep: {
+    cls: 'K', name: 'Pact of the Deep', short: 'Drag foes in, slip away',
+    desc: 'Grasp of the Deep (instead of Dark One’s Blessing): once a turn, an Eldritch Blast hit pulls a Large or smaller foe 5 ft toward you. Shadow Step (level 6, instead of Dark One’s Own Luck): once a room, when a blow takes you below half HP you step away through the shadows, up to 30 ft.',
+    swaps: { passives: ['darkOnesBlessing', 'ownLuck'] },
+    levels: { 3: { passives: ['deepGrasp'] }, 6: { passives: ['shadowStep'] } },
+  },
+  thunderborn: {
+    cls: 'S', name: 'Thunderborn', short: 'Cast and ride the wind',
+    desc: 'Thunderwave instead of Burning Hands. Tailwind: after a spell of 1st level or higher, +10 ft of movement, and moving draws no opportunity attacks that turn. Heart of the Storm (level 6, instead of Elemental Affinity): such a spell also jolts each foe next to you for half your level in lightning.',
+    swaps: { passives: ['elementalAffinity'], spells: { burningHands: 'thunderwave' } },
+    levels: { 3: { passives: ['tailwind'] }, 6: { passives: ['stormHeart'] } },
+  },
+  nightblade: {
+    cls: 'R', name: 'Nightblade', short: 'Strike alone, vanish',
+    desc: 'Lone Knife (instead of Skulker): Sneak Attack needs no advantage and no ally when no other hero is within 5 ft of you. Cloak of Night (level 6): you can Hide even while seen when no foe is within 10 ft.',
+    swaps: { passives: ['skulker'] },
+    levels: { 3: { passives: ['loneKnife'] }, 6: { passives: ['nightCloak'] } },
+  },
+  trapper: {
+    cls: 'A', name: 'Trapper', short: 'Snares and nets',
+    desc: 'Snare (level 5, instead of Colossus Slayer): twice a fight, rig a hidden snare beside you as a bonus action; the first foe in is restrained. Net (level 6, instead of Escape the Horde): throw a net up to 15 ft once a turn to restrain a foe, and your snares grip harder (DC +2).',
+    swaps: { passives: ['colossusSlayer', 'escapeTheHorde'] },
+    levels: { 5: { passives: ['snare'] }, 6: { passives: ['netter'], attacks: [{ name: 'Net', stat: 'dex', damage: null, reach: 3, projectile: 'web', net: true }] } },
+  },
+  ironBell: {
+    cls: 'M', name: 'Way of the Iron Bell', short: 'Ring them back, stand firm',
+    desc: 'Ringing Blow (instead of Open Hand): a Flurry of Blows hit drives the foe back 10 ft unless it makes a STR save. Still Mountain (level 6, instead of Wholeness of Body): you can’t be pushed, thrown or knocked prone, and the first weapon hit on you each fight does half damage.',
+    swaps: { passives: ['openHand'], features: ['wholeness'] },
+    levels: { 3: { passives: ['ringingBlow'] }, 6: { passives: ['stillMountain'] } },
+  },
+  vigil: {
+    cls: 'C', name: 'Vigil Domain', short: 'No one falls on your watch',
+    desc: 'Keep Watch: once a fight, an ally within 30 ft who would drop to 0 HP drops to 1 instead. Cleansing Light (level 6, instead of Blessed Healer): your healing spells also end frightened and poisoned.',
+    swaps: { passives: ['blessedHealer'] },
+    levels: { 3: { passives: ['keepWatch'] }, 6: { passives: ['cleanse'] } },
+  },
+  dirges: {
+    cls: 'B', name: 'College of Dirges', short: 'Mock, frighten, rout',
+    desc: 'Mocking Dirge (instead of Cutting Words): a foe that fails its save against Vicious Mockery is also frightened of you until the end of its next turn. Dirge of Ruin (level 6, instead of Magical Secrets): when a foe dies within 30 ft of you, its allies who see it may break and run.',
+    swaps: { passives: ['cuttingWords'], spells: { massHealingWord: null } },
+    levels: { 3: { passives: ['mockingDirge'] }, 6: { passives: ['dirge'] } },
+  },
+  roots: {
+    cls: 'D', name: 'Circle of Roots', short: 'Biting roots, bark skin',
+    desc: 'Biting Roots: creatures held by your Entangle take 1d6 piercing at the start of their turns and are held a turn longer. Barkskin (level 6): your AC is never below 16.',
+    levels: { 3: { passives: ['bitingRoots'] }, 6: { passives: ['barkskin'] } },
+  },
+};
+/** Each class's second path. */
+export const PATH_CLASSES = Object.fromEntries(Object.entries(PATHS).map(([id, p]) => [p.cls, id]));
+/** Each class's SRD path, the one it plays unless the player picks the other. */
+export const SRD_PATH = {
+  F: 'Champion', P: 'Oath of Devotion', Z: 'Path of the Berserker', W: 'School of Evocation', K: 'The Fiend', S: 'Draconic Bloodline',
+  R: 'Thief', A: 'Hunter', M: 'Way of the Open Hand', C: 'Life Domain', B: 'College of Lore', D: 'Circle of the Land',
+};
+
+/** The second path class `code` takes given a record's `path` (null: its SRD path). */
+export const pathOf = (code, path) => (PATH_CLASSES[code] === path ? path : null);
+
+/** Give a hero unit its second path (after its level, items and style): the SRD pieces out, the path's in. */
+export function applyPath(unit, path) {
+  const id = pathOf(unit.code, path);
+  if (!id) return unit;
+  const { swaps = {}, levels } = PATHS[id];
+  unit.passives = unit.passives.filter((p) => !swaps.passives?.includes(p));
+  unit.features = unit.features.filter((p) => !swaps.features?.includes(p));
+  for (const f of swaps.fields ?? []) delete unit[f];
+  for (const [from, to] of Object.entries(swaps.spells ?? {})) {
+    const at = unit.spells.indexOf(from);
+    if (at < 0) continue;
+    if (to && !unit.spells.includes(to)) unit.spells[at] = to;
+    else unit.spells.splice(at, 1);
+  }
+  for (const [l, g] of Object.entries(levels)) {
+    if (Number(l) > unit.level) continue;
+    unit.passives.push(...(g.passives ?? []).filter((p) => !unit.passives.includes(p)));
+    unit.features.push(...(g.features ?? []).filter((p) => !unit.features.includes(p)));
+    for (const a of g.attacks ?? []) if (!unit.attacks.some((b) => b.name === a.name)) unit.attacks.push({ ...a });
+  }
+  unit.path = id;
+  return unit;
+}

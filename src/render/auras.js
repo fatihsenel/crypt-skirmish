@@ -154,6 +154,18 @@ const KINDS = {
       }
     },
   },
+  blinded: { // rules 13, a Lantern Burst: pale sparks drifting round its eyes
+    make: () => Array.from({ length: 5 }, (_, i) => Object.assign(sprite(star(), 0xfff2c0, false), { userData: { a: (i / 5) * Math.PI * 2, ph: i * 1.3 } })),
+    move(parts, t, h, k, still) {
+      for (const s of parts) {
+        const a = s.userData.a + (still ? 0 : t * 1.2);
+        s.position.set(Math.cos(a) * 0.2, h * 0.92 + (still ? 0 : Math.sin(t * 2 + s.userData.ph) * 0.03), Math.sin(a) * 0.2);
+        const tw = still ? 0.6 : Math.max(0, Math.sin(t * 3 + s.userData.ph));
+        s.scale.setScalar(0.07 + 0.05 * tw);
+        s.material.opacity = k * (0.3 + 0.55 * tw);
+      }
+    },
+  },
   focus: {
     make: () => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({

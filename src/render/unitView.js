@@ -15,6 +15,7 @@ import { rimLight, contactShadow } from './rim.js';
 import { SpellLight } from './lights.js';
 import { slashFx, dustFx } from './effects.js';
 import { Auras } from './auras.js';
+import { bonePile } from './bones.js';
 import { castGlyphs, schoolColor } from './glyphs.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -163,6 +164,11 @@ export class UnitView {
     if (this.unit.corpse) return; // laid out in the constructor
     this.down = true;
     this.label.visible = false;
+    if (falls(this.unit)) {
+      this.tilt.visible = false;
+      bonePile(this.raise, { x: 0, z: 0 }, { fall: false });
+      return;
+    }
     if (this.rig) this.rig.pose('dead');
     else this.deadPose(1);
     if (this.unit.team === 'heroes') return this.fadeMeshes(HERO_BODY);
@@ -182,7 +188,7 @@ export class UnitView {
     if (!this.fadeList) {
       this.fadeList = [];
       this.group.traverse((o) => {
-        if (o.isMesh && !o.userData.outline) {
+        if (o.isMesh && !o.userData.outline && !o.userData.keep) {
           own(o);
           o.material.transparent = true;
           this.fadeList.push(o);
@@ -237,8 +243,20 @@ export class UnitView {
     const from = attacker?.group.position ?? null;
     const dir = from ? this.group.position.clone().sub(from).setY(0) : null;
     if (!dir || dir.lengthSq() < 1e-4) return;
-    dir.normalize().multiplyScalar(crit ? 0.17 : 0.1);
     const fig = this.figure;
+    if (!this.unit.alive && this.unit.team === 'monsters') {
+      // The killing blow throws a foe back off its feet (further on a critical hit); it falls there.
+      dir.normalize().multiplyScalar(crit ? 0.55 : 0.3);
+      const hop = crit ? 0.28 : 0.12;
+      tween(crit ? 320 : 240, (t) => {
+        const e = 1 - (1 - t) ** 2;
+        fig.position.x = dir.x * e;
+        fig.position.z = dir.z * e;
+        fig.position.y = 0.075 + Math.sin(t * Math.PI) * hop;
+      }, linear);
+      return;
+    }
+    dir.normalize().multiplyScalar(crit ? 0.17 : 0.1);
     tween(340, (t) => {
       const k = Math.sin(Math.min(1, t * 2.2) * Math.PI * 0.5) * (1 - t) ** 1.5; // out fast, back slow
       fig.position.x = dir.x * k;
@@ -700,7 +718,7 @@ export class UnitView {
     const c = u.alive ? u.conditions ?? {} : {};
     this.auras.set({
       poisoned: c.poisoned || c.rotting, burning: c.burning, frozen: c.paralyzed || c.petrified,
-      stunned: c.stunned, focus: u.alive && u.concentrating, shield: u.alive && u.shielded,
+      stunned: c.stunned, blinded: c.blinded, focus: u.alive && u.concentrating, shield: u.alive && u.shielded,
     });
     this.held = !!(c.paralyzed || c.petrified);
     if (this.rig) this.rig.held = this.held;
@@ -1013,6 +1031,7 @@ export class UnitView {
     this.prone = false;
     this.tilt.rotation.set(0, 0, 0);
     this.tilt.position.y = 0;
+    if (falls(this.unit)) return this.collapse();
     if (this.rig) await this.rig.play('die', { hold: true }).done;
     else {
       await tween(550, (t) => this.deadPose(t), easeIn);
@@ -1021,6 +1040,42 @@ export class UnitView {
     }
     if (this.unit.team !== 'heroes') return this.burnAway();
     await tween(700, (t) => this.fadeMeshes(1 - t * (1 - HERO_BODY)));
+  }
+
+  /** A skeleton falls apart: the figure sags and is gone, and its bones clatter into a heap (bones.js). */
+  async collapse() {
+    const fig = this.model.root;
+    if (this.rig) this.rig.freeze(400);
+    if (!calm()) await wait(200); // thrown back by the blow (impact) before it falls apart
+    const pile = bonePile(this.raise, { x: this.figure.position.x, z: this.figure.position.z });
+    await tween(calm() ? 1 : 320, (t) => {
+      fig.scale.y = 1 - 0.75 * t;
+      fig.rotation.z = 0.25 * t;
+      this.setDissolve(t, 0.2);
+    }, easeIn);
+    this.tilt.visible = false;
+    this.setDissolve(0);
+    fig.scale.y = 1;
+    fig.rotation.z = 0;
+    await pile;
+  }
+
+  /** Undead Fortitude: nearly felled, it slumps toward the floor, then drags itself back up. */
+  async stagger() {
+    if (calm() || !this.unit.alive) return;
+    const tilt = this.tilt;
+    await tween(280, (t) => {
+      tilt.rotation.x = -1.0 * t;
+      tilt.position.y = -0.22 * t;
+    }, easeIn);
+    await wait(380);
+    await tween(700, (t) => {
+      const k = 1 - t;
+      tilt.rotation.x = -1.0 * k + Math.sin(t * Math.PI * 3) * 0.08 * k;
+      tilt.position.y = -0.22 * k;
+    }, easeOut);
+    if (!this.prone) tilt.rotation.x = 0;
+    tilt.position.y = 0;
   }
 
   /** A dying hero healed (or rallying on a 20) gets back up. */
@@ -1046,6 +1101,9 @@ export class UnitView {
     this.label.removeFromParent();
   }
 }
+
+/** Does `unit` fall apart into a heap of bones when slain (a skeleton)? */
+const falls = (u) => u.team === 'monsters' && u.code === 's';
 
 /** Projectiles thrown by a spell (cast pose and glow rather than a bow or a throw). */
 const SPELL_BOLTS = ['fire', 'necro', 'eldritch'];

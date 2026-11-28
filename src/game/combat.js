@@ -4,7 +4,7 @@
 
 import { rollDice, rollExpr, parseDice, abilityMod } from './dice.js';
 import { Grid, key, gridDistance, pathFrom } from './grid.js';
-import { createUnit, applyLevel, applyStyle, classOf, TEMPLATES } from './units.js';
+import { createUnit, applyLevel, applyStyle, applyPath, classOf, TEMPLATES } from './units.js';
 import { applyItems, ITEMS, readsScroll } from './items.js';
 import { ACTIONS, STANDARD_ACTIONS, SPELLS } from './abilities.js';
 import { Spellcasting, NOISE, dexSaveDamage } from './spells.js';
@@ -59,6 +59,7 @@ export const FLASK_DAMAGE = '1d4'; // and the fire it lights, at the end of each
 export const FLASK_DC = 10; // the DEX save that puts it out
 export const CALTROP_RANGE = 2; // rules 6: caltrops scattered on a tile within 10 ft
 export const CALTROP_DC = 15; // the DEX save of whoever steps on them
+export const SNARES = 2; // rules 13: a Trapper's snares a fight
 export const BURN_TURNS = 3;      // the coals burn until the end of the tipper's third turn
 
 // Monster senses, in tiles (5 ft). In the dim crypt, unaware monsters spot heroes within
@@ -94,10 +95,12 @@ export const PATROL_PACE = 3;
 //               climbs out; its attacks at foes outside have disadvantage, ranged ones at it too.
 //   petrified   (a basilisk's gaze, cut down to a turn) can't move, act or react; fails STR and
 //               DEX saves; attacks against it have advantage. Wears off as its next turn ends.
-export const CONDITIONS = ['prone', 'poisoned', 'frightened', 'restrained', 'rotting', 'mocked', 'paralyzed', 'stunned', 'petrified', 'burning', 'engulfed', 'pit'];
+//   blinded     (rules 13, a Lantern Burst) its attacks have disadvantage, attacks against it
+//               advantage. Wears off as its next turn ends.
+export const CONDITIONS = ['prone', 'poisoned', 'frightened', 'restrained', 'rotting', 'mocked', 'paralyzed', 'stunned', 'petrified', 'burning', 'engulfed', 'pit', 'blinded'];
 /** Conditions that simply run out after their `turns`. */
 
-const TIMED = ['poisoned', 'frightened', 'restrained', 'rotting', 'mocked', 'paralyzed', 'stunned', 'petrified'];
+const TIMED = ['poisoned', 'frightened', 'restrained', 'rotting', 'mocked', 'paralyzed', 'stunned', 'petrified', 'blinded'];
 
 /** Hero fields carried from one level to the next. Level and items rebuild the rest. */
 const CARRY = ['level', 'items', 'hp', 'alive', 'slots', 'potions', 'layOnHands', 'flasks', 'caltrops', 'scrolls'];
@@ -314,6 +317,8 @@ export class Game extends Spellcasting {
     }
     // Rules 11: a Fighter's or Paladin's fighting style (the party record's, else the class's own).
     if (this.rules >= 11) for (const u of this.units) if (u.team === 'heroes' && !u.corpse) applyStyle(u, party?.[u.slot]?.style);
+    // Rules 13: a hero's second path, if the party record names one.
+    if (this.rules >= 13) for (const u of this.units) if (u.team === 'heroes' && !u.corpse) applyPath(u, party?.[u.slot]?.path);
     // Rules 9: whoever stands by the gong rings it once it knows the party is here, and a
     // Wizard or Warlock comes in with an owl familiar beside them.
     if (this.gong) {
@@ -382,7 +387,7 @@ export class Game extends Spellcasting {
   partyState() {
     const out = {};
     for (const u of this.units) {
-      if (u.team === 'heroes' && !u.corpse && !(u.slot in out)) {
+      if (u.team === 'heroes' && !u.corpse && !u.servant && !(u.slot in out)) {
         out[u.slot] = structuredClone(Object.fromEntries(CARRY.filter((f) => !SUPPLIES.includes(f) || u[f] > 0).map((f) => [f, u[f]])));
       }
     }
@@ -448,7 +453,18 @@ export class Game extends Spellcasting {
   }
 
   acOf(unit) {
-    return unit.ac + (unit.acBonus ?? 0) + (unit.shielded ? 5 : 0) + (unit.faithFrom ? 2 : 0);
+    const base = unit.passives?.includes('barkskin') ? Math.max(16, unit.ac) : unit.ac; // rules 13, Barkskin
+    return base + (unit.acBonus ?? 0) + (unit.shielded ? 5 : 0) + (unit.faithFrom ? 2 : 0) + (this?.bulwarked(unit) ? 1 : 0); // (`this` null: out of a fight, unitCard.js)
+  }
+
+  /** Rules 13: `unit` stands next to an ally Warden's Bulwark (+1 AC). */
+  bulwarked(unit) {
+    return this.units.some((a) => a !== unit && a.alive && a.team === unit.team && a.passives?.includes('bulwark') && gridDistance(a, unit) === 1);
+  }
+
+  /** Rules 13: `unit` stands within 10 ft of an ally paladin's Lantern Aura (or is that paladin). */
+  lanternLit(unit) {
+    return this.units.some((a) => a.alive && a.hp > 0 && a.team === unit.team && a.passives?.includes('lanternAura') && gridDistance(a, unit) <= 2);
   }
 
   /**
@@ -578,7 +594,7 @@ export class Game extends Spellcasting {
   }
 
   /** Rules 6: is (x, z) a dark tile no hero's torch reaches? */
-  dim(x, z, lights = this.living('heroes')) {
+  dim(x, z, lights = this.living('heroes').filter((u) => !u.servant)) { // a servant carries no torch
     if (!this.dark.has(key(x, z))) return false;
     const at = { x, z };
     if (this.lamps.some((l) => gridDistance(l, at) <= l.r)) return false;
@@ -679,6 +695,8 @@ export class Game extends Spellcasting {
    */
   addCondition(unit, name, { turns = Infinity, by = null, dc = 10 } = {}) {
     if (!unit.alive || unit.immune?.includes(name)) return;
+    if (name === 'prone' && unit.passives?.includes('stillMountain')) return; // rules 13
+    if (name === 'frightened' && this.lanternLit(unit)) return; // rules 13, Lantern Aura
     const own = unit === this.current;
     const fresh = !unit.conditions[name];
     unit.conditions[name] = { turns: turns + (own && turns !== Infinity ? 1 : 0), by, dc };
@@ -760,6 +778,13 @@ export class Game extends Spellcasting {
       const c = unit.conditions.frightened;
       if (!this.fearSource(unit)) this.removeCondition(unit, 'frightened', 'expired');
       else if (this.save(unit, 'wis', c.dc).success) this.removeCondition(unit, 'frightened', 'save');
+    }
+    // Rules 13: a snare or a net holds until a STR save at the end of the creature's turn.
+    const held = unit.conditions.restrained;
+    if (held?.escape) {
+      const s = this.save(unit, 'str', held.dc);
+      this.emit('snareSave', { unit, by: held.by, d20: s.d20, total: s.total, dc: held.dc, success: s.success });
+      if (s.success) this.removeCondition(unit, 'restrained', 'save');
     }
     for (const name of TIMED) {
       const c = unit.conditions[name];
@@ -925,6 +950,18 @@ export class Game extends Spellcasting {
     this.emit('turnStart', { unit: u });
     this.checkStench(u);
     this.digest(u);
+    this.rootsBite(u);
+  }
+
+  /** Rules 13, Biting Roots: a creature held by a Roots druid's Entangle takes 1d6 piercing as its turn starts. */
+  rootsBite(u) {
+    const c = u.conditions?.restrained;
+    if (!c?.roots || !u.alive || this.over) return;
+    const roll = rollExpr('1d6', { rng: this.rng });
+    this.emit('roots', { unit: u, by: c.by, roll, damage: roll.total });
+    this.cause = 'Biting Roots';
+    this.via = 'piercing';
+    this.applyDamage(u, roll.total, c.by);
   }
 
   /**
@@ -1148,11 +1185,21 @@ export class Game extends Spellcasting {
       this.emit('fortitude', { unit: target, why, dc, d20: s?.d20 ?? null, total: s?.total ?? null, success: !!s?.success });
     }
     // Morvath's Phylactery: once a fight, the first hero who would drop stays on 1 HP.
-    if (target.hp <= 0 && target.alive && target.team === 'heroes' && !target.corpse
+    if (target.hp <= 0 && target.alive && target.team === 'heroes' && !target.corpse && !target.servant
       && this.relics.includes('phylactery') && !this.phylacteryUsed) {
       target.hp = 1;
       this.phylacteryUsed = true;
       this.emit('ward', { unit: target, source, relic: 'phylactery' });
+    }
+    // Rules 13, Keep Watch: once a fight, a Vigil cleric keeps an ally within 30 ft on 1 HP.
+    if (target.hp <= 0 && target.alive && target.team === 'heroes' && !target.corpse && !target.servant) {
+      const watcher = this.units.find((c) => c.alive && c.hp > 0 && c.team === 'heroes' && c.passives?.includes('keepWatch')
+        && !c.watchKept && gridDistance(c, target) <= 6);
+      if (watcher) {
+        target.hp = 1;
+        watcher.watchKept = true;
+        this.emit('ward', { unit: target, source, keepWatch: watcher });
+      }
     }
     const t = target.team === 'monsters' ? this.tally(source) : null;
     if (t) t.damage += before - target.hp; // only what landed, not overkill
@@ -1160,7 +1207,7 @@ export class Game extends Spellcasting {
       const hurt = (this.hurtBy[this.round] ??= { heroes: 0, monsters: 0 });
       hurt[target.team] = (hurt[target.team] ?? 0) + before - target.hp;
     }
-    if (target.team === 'heroes' && before > target.hp) {
+    if (target.team === 'heroes' && !target.servant && before > target.hp) {
       const down = target.hp <= 0 && target.alive;
       // A fall also notes, for the recap's tip, whether no other hero standing was within 10 ft
       // and the conditions the hero had.
@@ -1178,7 +1225,7 @@ export class Game extends Spellcasting {
       target.alive = false;
       // Rules 2: a hero at 0 HP is dying, making death saves, unless what's left of the blow
       // is as much as their HP maximum.
-      const dying = this.rules >= 2 && target.team === 'heroes' && !target.corpse && over < target.maxHp;
+      const dying = this.rules >= 2 && target.team === 'heroes' && !target.corpse && !target.servant && over < target.maxHp;
       if (dying) target.dying = { successes: 0, failures: 0, stable: false };
       for (const u of this.units) if (u.faithFrom === target.id) u.faithFrom = null; // Shield of Faith drops
       target.spiritWeapon = null; // and a fallen cleric's spectral weapon fades
@@ -1202,7 +1249,7 @@ export class Game extends Spellcasting {
       }
       for (const u of this.units) if (u.conditions?.engulfed?.by === target) this.removeCondition(u, 'engulfed', 'freed');
       if (target.conditions?.engulfed) this.removeCondition(target, 'engulfed', 'fell');
-      this.emit('death', { unit: target, source, unmarked, blessing, ...(dying && { dying: true }), ...(this.rules >= 2 && !dying && target.team === 'heroes' && { outright: true }) });
+      this.emit('death', { unit: target, source, unmarked, blessing, ...(dying && { dying: true }), ...(this.rules >= 2 && !dying && target.team === 'heroes' && !target.servant && { outright: true }) });
       this.checkEnd();
       // Rules 9: the skeletons a cult fanatic called fall to dust with it.
       const called = this.rules >= 9 ? this.units.filter((c) => c.alive && c.summonedBy === target.id) : [];
@@ -1231,6 +1278,10 @@ export class Game extends Spellcasting {
     if (target.team !== 'monsters') return;
     if (target.alive && amount > 0 && target.hp * 4 <= target.maxHp) this.moraleCheck(target, 'hurt');
     if (!target.alive && target.leader) for (const u of this.living('monsters')) this.moraleCheck(u, 'leader');
+    // Rules 13, Dirge of Ruin: a foe slain within 30 ft of a Dirges bard shakes its friends who see it fall.
+    if (!target.alive && this.units.some((b) => b.alive && b.hp > 0 && b.team === 'heroes' && b.passives?.includes('dirge') && gridDistance(b, target) <= 6)) {
+      for (const u of this.living('monsters')) if (this.inSight(u, target)) this.moraleCheck(u, 'dirge');
+    }
   }
 
   moraleCheck(unit, why) {
@@ -1338,7 +1389,7 @@ export class Game extends Spellcasting {
     if (this.over) return;
     // Rules 9: monsters still to come (a wave the gong called, or a hold-out's) keep it going.
     if (!this.living('monsters').length && !Object.keys(this.arrivals).length) this.over = 'victory';
-    else if (!this.living('heroes').length) this.over = 'defeat';
+    else if (!this.living('heroes').some((u) => !u.servant)) this.over = 'defeat'; // a Bone Servant alone can't win it
     if (this.over) this.emit('gameOver', { result: this.over });
   }
 
@@ -1620,8 +1671,23 @@ export class Game extends Spellcasting {
         unit.z = from.z;
         const atk = foe.attacks.find((a) => a.reach === 1);
         const result = this.attack(foe, unit, atk, { opportunity: true });
-        steps.push({ type: 'opportunity', result, at: { x: from.x, z: from.z } });
+        const step = { type: 'opportunity', result, at: { x: from.x, z: from.z } };
+        steps.push(step);
         if (!unit.alive || this.over) return stop(i);
+        if (result.shadowStep) { // rules 13, Pact of the Deep: the step ends the move where it landed
+          const out = stop(i);
+          unit.x = result.shadowStep.to.x;
+          unit.z = result.shadowStep.to.z;
+          unit.movesLeft = 0;
+          return out;
+        }
+        if (result.hit && foe.passives.includes('holdLine')) { // rules 13, a Warden: the foe stops dead
+          step.held = true;
+          this.emit('holdLine', { unit, by: foe });
+          const out = stop(i);
+          unit.movesLeft = 0;
+          return out;
+        }
       }
       const door = this.grid.closedDoorAt(to.x, to.z);
       if (door?.barred && unit.team !== 'heroes') { // rules 8: it has to be broken down
@@ -1658,8 +1724,8 @@ export class Game extends Spellcasting {
         const result = this.springTrap(trap, unit);
         steps.push({ type: 'trap', result });
         if (!unit.alive || this.over) return stop(i + 1);
-        if (result.prone) {
-          // Knocked flat: the move ends here (addCondition already spent the movement).
+        if (result.prone || result.held) {
+          // Knocked flat or caught: the move ends here (addCondition already spent the movement).
           flush(to);
           this.emit('move', { unit, path: path.slice(0, i + 2) });
           for (const st of steps) if (st.type === 'door') this.noise(st, 3);
@@ -1752,6 +1818,7 @@ export class Game extends Spellcasting {
 
   springTrap(trap, unit) {
     if (trap.pit) return this.fallInPit(trap, unit);
+    if (trap.snare) return this.catchInSnare(trap, unit);
     trap.sprung = true;
     trap.revealed = true;
     const { d20, total, success } = this.save(unit, 'dex', TRAP_DC);
@@ -1992,6 +2059,7 @@ export class Game extends Spellcasting {
     if (!target?.alive) return 'No valid target';
     if (target.team === attacker.team) return 'That is an ally';
     if (attacker.spent?.[attack.name]) return `${attack.name} hasn't recharged`;
+    if (attack.net && attacker.netTurn === this.turnId()) return 'A net only once a turn';
     if (target.hidden && target.team === 'monsters') return `${target.name} is hidden: Search to find it`;
     const d = gridDistance(attacker, target);
     const far = this.rules >= 2 ? longReach(attack) : attack.reach;
@@ -2040,6 +2108,9 @@ export class Game extends Spellcasting {
     }
     if (this.has(attacker, 'poisoned')) dis.push('poisoned');
     if (this.has(attacker, 'mocked')) dis.push('mocked');
+    if (this.has(attacker, 'blinded')) dis.push('blinded');
+    if (this.has(target, 'blinded')) adv.push('target blinded');
+    if (attacker.undead && this.lanternLit(target)) dis.push('lantern');
     if (attacker.invisibleFrom) adv.push('invisible');
     if (target.invisibleFrom) dis.push('target invisible');
     if (this.has(attacker, 'restrained')) dis.push('restrained');
@@ -2226,7 +2297,53 @@ export class Game extends Spellcasting {
 
   canSneak(attacker, target, mods) {
     if (!attacker.passives.includes('sneakAttack') || attacker.sneakUsed) return false;
-    return mods.mode === 'adv' || (mods.mode === 'normal' && this.allyNextTo(attacker, target));
+    return mods.mode === 'adv' || (mods.mode === 'normal' && (this.allyNextTo(attacker, target) || this.alone(attacker)));
+  }
+
+  /** Rules 13, Lone Knife: a Nightblade with no other hero within 5 ft. */
+  alone(unit) {
+    return unit.passives.includes('loneKnife') && !this.alliesOf(unit).some((a) => gridDistance(a, unit) <= 1);
+  }
+
+  /** Rules 13, Grasp of the Deep: once a turn, pull `target` a tile toward `attacker` (by the push rules, mirrored). */
+  deepGrasp(attacker, target) {
+    if (!target.alive || target.huge || attacker.graspTurn === this.turnId()) return null;
+    const behind = { x: target.x + Math.sign(target.x - attacker.x), z: target.z + Math.sign(target.z - attacker.z) };
+    const to = this.pushTo(behind, target);
+    if (to.why) return null;
+    attacker.graspTurn = this.turnId();
+    this.emit('pull', { attacker, target });
+    const p = { from: { x: target.x, z: target.z }, to: { x: to.x, z: to.z }, fall: to.fall, burn: null, ...(to.tumble && { stair: to.tumble }), ...(to.crash && { crash: true }), ...(to.drop && { drop: true }) };
+    this.pushed(target, attacker, to, p);
+    return p;
+  }
+
+  /**
+   * Rules 13, Shadow Step: once a room, a blow that takes a Deep warlock from half HP or more to
+   * below it sends them to the free tile within 6 tiles (on their floor) farthest from `by`.
+   */
+  shadowStep(unit, by, hpBefore) {
+    if (!unit.alive || !unit.passives?.includes('shadowStep') || unit.stepUsed) return null;
+    const half = unit.maxHp / 2;
+    if (!(hpBefore >= half && unit.hp < half)) return null;
+    const lower = this.grid.lower.has(key(unit.x, unit.z));
+    let best = null;
+    for (let z = unit.z - 6; z <= unit.z + 6; z++) {
+      for (let x = unit.x - 6; x <= unit.x + 6; x++) {
+        if (gridDistance(unit, { x, z }) > 6 || !this.grid.inBounds(x, z) || this.grid.isSolid(x, z)) continue;
+        if (this.grid.lower.has(key(x, z)) !== lower || this.unitAt(x, z) || !this.canEndOn(unit, x, z)) continue;
+        const d = gridDistance(by, { x, z });
+        if (!best || d > best.d) best = { x, z, d };
+      }
+    }
+    if (!best) return null;
+    unit.stepUsed = true;
+    const out = { from: { x: unit.x, z: unit.z }, to: { x: best.x, z: best.z } };
+    unit.x = best.x;
+    unit.z = best.z;
+    if (unit.grappledBy) this.letGo(unit.grappledBy, 'pushed');
+    this.emit('shadowStep', { unit, ...out });
+    return out;
   }
 
   /** A monk's technique: `target` saves or gains `condition`. Returns the save. */
@@ -2395,6 +2512,13 @@ export class Game extends Spellcasting {
       deflect = rollExpr(`1d10+${abilityMod(target.stats.dex) + target.level}`, { rng: this.rng });
       damage = Math.max(0, damage - deflect.total);
     }
+    // Rules 13, Still Mountain: the first weapon hit on the monk each fight does half damage.
+    let steady = false;
+    if (hit && damage && isWeapon(attack) && target.passives?.includes('stillMountain') && !target.steadied) {
+      target.steadied = true;
+      steady = true;
+      damage = Math.floor(damage / 2);
+    }
     // Uncanny Dodge: a reaction that halves an attack's damage. Saved for hits that matter.
     let uncanny = false;
     if (hit && damage && this.canUncannyDodge(target) && (damage >= 6 || damage >= target.hp)) {
@@ -2408,22 +2532,28 @@ export class Game extends Spellcasting {
       d20, rolls, mods, toHit, total, ac: this.acOf(target) + cover, cover,
       hit, crit, fumble, shielded, inspired, cutting, damage, damageRoll, sneak, smite, mark, colossus, strike, uncanny, rider: null, rebuke: null, barbs: null,
       bonus, resisted, deflect, stun: null, topple: null, charge, knock: null, thrown: null,
-      ...(guard && { guard }), ...(martial && { martial }), ...(shade && { shade }),
+      ...(guard && { guard }), ...(martial && { martial }), ...(shade && { shade }), ...(steady && { steady }),
     };
     this.emit('attack', result);
     if (shielded) {
       this.emit('spell', { ok: true, kind: 'spell', id: 'shield', spell: SPELLS.shield, caster: target, slot: shieldSlot });
     }
+    if (attack.net) attacker.netTurn = this.turnId(); // thrown, hit or miss
     if (hit) {
       this.cause = attack.name;
       this.via = attack.reach === 1 ? 'melee' : 'ranged';
       this.blow = { crit, radiant: !!(smite || strike) }; // what Undead Fortitude can't stand up to
+      const hpBefore = target.hp;
       if (damage) this.applyDamage(target, damage, attacker);
       this.blow = null;
+      // Rules 13: a Deep warlock's blast drags the foe in; a blow below half HP sends one stepping away.
+      if (attack.projectile === 'eldritch' && attacker.passives.includes('deepGrasp')) result.pulled = this.deepGrasp(attacker, target);
+      if (damage) result.shadowStep = this.shadowStep(target, attacker, hpBefore);
       // Rules 6: a melee weapon hit splits an ochre jelly.
       if (this.rules >= 6 && damage && target.splits && target.alive && attack.reach === 1 && isWeapon(attack)) result.split = this.split(target);
       result.rider = this.applyRider(attacker, target, attack.rider);
       if (result.rider) this.emit('rider', result);
+      if (attack.net) result.netted = this.netCatch(attacker, target);
       // Rules 11: a shadow's touch drains Strength for the rest of the fight (never below 1).
       if (attack.drain && this.rules >= 11 && target.alive && target.stats?.[attack.drain.stat] > 1) {
         const { stat } = attack.drain;
@@ -2457,7 +2587,8 @@ export class Game extends Spellcasting {
       if (bonus === 'flurry' && attacker.passives.includes('openHand') && target.alive && !this.has(target, 'prone')) {
         result.topple = this.monkSave(target, 'dex', dc, 'prone');
       }
-      if (result.stun || result.topple || result.knock) this.emit('technique', result);
+      if (bonus === 'flurry' && attacker.passives.includes('ringingBlow') && target.alive) result.ringing = this.ringingBlow(attacker, target, dc);
+      if (result.stun || result.topple || result.knock || result.ringing) this.emit('technique', result);
       if (damage) result.rebuke = this.rebuke(target, attacker);
       result.barbs = this.barbs(target, attacker, attack);
     }
@@ -2601,6 +2732,65 @@ export class Game extends Spellcasting {
     return result;
   }
 
+  // --- rules 13: a Trapper's snares and net ------------------------------------
+  /** The DC to break out of a Trapper's snare: the spell DC, +2 with Net (level 6). */
+  snareDC(unit) {
+    return this.spellDC(unit) + (unit.passives.includes('netter') ? 2 : 0);
+  }
+
+  /** Why `unit` can't rig a snare on (x, z), or null. */
+  snareProblem(unit, x, z) {
+    if (this.over) return 'The battle is over';
+    if (!unit.passives.includes('snare')) return 'Only a Trapper of level 5 sets snares';
+    if ((unit.snares ?? 0) >= SNARES) return 'No snares left this fight';
+    if (unit.bonusUsed) return 'Bonus action already used this turn';
+    if (unit.turned) return 'Turned: can only flee';
+    if (gridDistance(unit, { x, z }) !== 1) return 'Pick a tile next to you';
+    if (!this.grid.inBounds(x, z) || this.grid.isSolid(x, z) || this.grid.closedDoorAt(x, z) || this.grid.links.has(key(x, z))) return 'Pick an open floor tile';
+    const trap = this.grid.traps.get(key(x, z));
+    if ((trap && (!trap.sprung || trap.pit)) || this.unitAt(x, z) || this.caltropsAt(x, z)) return 'Pick a free tile';
+    return null;
+  }
+
+  /** Snare (a bonus action, SNARES a fight): a hidden trap beside the ranger that only monsters spring. */
+  setSnare(unit, x, z) {
+    const problem = this.snareProblem(unit, x, z);
+    if (problem) return { ok: false, reason: problem };
+    unit.bonusUsed = true;
+    unit.snares = (unit.snares ?? 0) + 1;
+    const trap = { x, z, revealed: true, rigged: true, snare: { by: unit, dc: this.snareDC(unit) } };
+    this.grid.traps.set(key(x, z), trap);
+    const result = { ok: true, kind: 'snare', unit, x, z, trap, left: SNARES - unit.snares };
+    this.emit('snare', result);
+    return result;
+  }
+
+  /** A monster steps into a snare: restrained until a STR save at the end of one of its turns. */
+  catchInSnare(trap, unit) {
+    trap.sprung = true;
+    const { by, dc } = trap.snare;
+    this.ensnare(unit, by, dc);
+    const result = { trap, unit, snare: true, by, dc, held: this.has(unit, 'restrained'), damage: 0 };
+    this.emit('trap', result);
+    return result;
+  }
+
+  /** A net that hits holds a Large or smaller foe the same way, once a turn. */
+  netCatch(attacker, target) {
+    if (!target.alive || target.huge) return false;
+    this.ensnare(target, attacker, this.spellDC(attacker));
+    const caught = this.has(target, 'restrained');
+    this.emit('net', { attacker, target, caught, dc: this.spellDC(attacker) });
+    return caught;
+  }
+
+  ensnare(unit, by, dc) {
+    if (!unit.alive) return;
+    this.addCondition(unit, 'restrained', { by, dc });
+    const c = unit.conditions.restrained;
+    if (c) Object.assign(c, { by, dc, escape: true });
+  }
+
   // --- light and smashing (rules 7) -----------------------------------------
   /**
    * Why `unit` can't light (x, z): a torch thrown (spell false: a bonus action, once a fight,
@@ -2671,7 +2861,7 @@ export class Game extends Spellcasting {
     const weapon = this.smashWeapon(unit);
     const roll = rollExpr(weapon.damage, { rng: this.rng });
     const damage = Math.max(1, roll.total + (weapon.addMod === false ? 0 : abilityMod(unit.stats[weapon.stat])));
-    prop.hp = (prop.hp ?? PROP_HP[prop.kind]) - damage;
+    prop.hp = unit.passives.includes('crush') ? 0 : (prop.hp ?? PROP_HP[prop.kind]) - damage; // rules 13: a Breaker's blow
     const broken = prop.hp <= 0;
     if (broken) this.grid.props.delete(k);
     const result = { ok: true, kind: 'smash', unit, x, z, prop: prop.kind, weapon, roll, damage, hp: Math.max(0, prop.hp), broken };
@@ -3263,14 +3453,18 @@ export class Game extends Spellcasting {
   shoveProblem(attacker, target, push = false) {
     if (this.over) return 'The battle is over';
     if (push && this.rules < 3) return 'This fight began before pushing';
-    if (!this.canAttack(attacker)) return 'Action already used this turn';
-    if (attacker.actionUsed && attacker.extraAttackWith) return `Only ${attacker.extraAttackWith} fires again`;
+    const shoulder = push && this.shoulders(attacker);
+    if (!shoulder && !this.canAttack(attacker)) return 'Action already used this turn';
+    if (!shoulder && attacker.actionUsed && attacker.extraAttackWith) return `Only ${attacker.extraAttackWith} fires again`;
     if (attacker.turned) return 'Turned: can only flee';
     if (!target?.alive || target.team === attacker.team) return 'Choose an enemy';
     if (gridDistance(attacker, target) > 1) return 'Must stand next to them';
     if (!this.reachesAcross(attacker, target)) return 'Too far above or below to reach';
     if (target.huge) return `${target.name} is too big to shove`;
-    if (push) return this.pushTo(attacker, target).why ?? null;
+    if (push) {
+      const to = this.pushTo(attacker, target);
+      return to.blocked && attacker.passives.includes('crush') ? null : to.why ?? null; // rules 13: a Breaker crushes it there
+    }
     if (this.has(target, 'prone')) return `${target.name} is already prone`;
     if (target.immune?.includes('prone')) return `${target.name} can’t be knocked prone`; // a Warded elite
     return null;
@@ -3283,6 +3477,7 @@ export class Game extends Spellcasting {
    */
   pushTo(attacker, target) {
     const g = this.grid;
+    if (target.passives?.includes('stillMountain')) return { why: `${target.name} stands like a mountain` }; // rules 13
     const dx = Math.sign(target.x - attacker.x);
     const dz = Math.sign(target.z - attacker.z);
     const x = target.x + dx;
@@ -3291,9 +3486,9 @@ export class Game extends Spellcasting {
     if (down) return down;
     const fall = g.chasms.has(key(x, z));
     const blocked = (bx, bz) => g.isSolid(bx, bz) && !g.chasms.has(key(bx, bz));
-    if (!fall && (blocked(x, z) || g.closedDoorAt(x, z))) return { why: `No room to push ${target.name} back` };
-    if (dx && dz && (blocked(target.x + dx, target.z) || blocked(target.x, target.z + dz))) return { why: `No room to push ${target.name} back` };
-    if (this.unitAt(x, z)) return { why: `Someone stands behind ${target.name}` };
+    if (!fall && (blocked(x, z) || g.closedDoorAt(x, z))) return { why: `No room to push ${target.name} back`, blocked: true };
+    if (dx && dz && (blocked(target.x + dx, target.z) || blocked(target.x, target.z + dz))) return { why: `No room to push ${target.name} back`, blocked: true };
+    if (this.unitAt(x, z)) return { why: `Someone stands behind ${target.name}`, blocked: true };
     const crash = this.cracked(target, x, z);
     if (crash) return crash;
     if (fall && target.flies) return { why: `${target.name} would only fly` };
@@ -3301,7 +3496,7 @@ export class Game extends Spellcasting {
     // Rules 12: up against higher ground, no room; off it, a fall of 1d6 a step.
     if (this.rules >= 12 && !fall && g.heights.size && !target.flies) {
       const steps = g.heightAt(target.x, target.z) - g.heightAt(x, z);
-      if (steps < 0) return { why: `No room to push ${target.name} back` };
+      if (steps < 0) return { why: `No room to push ${target.name} back`, blocked: true };
       if (steps > 0) return { x, z, fall: false, drop: true, steps };
     }
     // Rules 11: off a ledge, a fall to the floor below it.
@@ -3360,7 +3555,9 @@ export class Game extends Spellcasting {
     const problem = this.shoveProblem(attacker, target, push);
     if (problem) return { ok: false, reason: problem };
     this.reveal(attacker, 'attack');
-    if (!attacker.actionUsed) {
+    const shoulder = push && this.shoulders(attacker); // rules 13, Shoulder Charge: the bonus action
+    if (shoulder) attacker.bonusUsed = true;
+    else if (!attacker.actionUsed) {
       attacker.actionUsed = true;
       attacker.attacksLeft = this.followUps(attacker, null);
     } else {
@@ -3373,12 +3570,15 @@ export class Game extends Spellcasting {
     const resistBonus = this.shoveResist(target);
     const roll = { d20: a.d20, rolls: a.rolls, bonus, total: a.d20 + bonus };
     const resist = { d20: b, bonus: resistBonus, total: b + resistBonus };
-    const result = { ok: true, kind: 'shove', attacker, target, roll, resist, success: roll.total > resist.total };
-    const to = push && result.success ? this.pushTo(attacker, target) : null;
+    const result = { ok: true, kind: 'shove', attacker, target, roll, resist, success: roll.total > resist.total, ...(shoulder && { shoulder }) };
+    let to = push && result.success ? this.pushTo(attacker, target) : null;
+    if (to?.why) to = null; // rules 13: crushed against what's behind it (below)
+    const crush = push && result.success && !to;
     if (to) result.push = { from: { x: target.x, z: target.z }, to: { x: to.x, z: to.z }, fall: to.fall, burn: null, ...(to.tumble && { stair: to.tumble }), ...(to.crash && { crash: true }), ...(to.drop && { drop: true }) };
     this.emit('shove', result);
     this.alert(target, 'hurt');
     if (to) this.pushed(target, attacker, to, result.push);
+    else if (crush) result.crush = this.crush(attacker, target);
     else if (result.success) this.addCondition(target, 'prone', { by: attacker });
     this.noise(attacker);
     this.updateAwareness();
@@ -3449,6 +3649,41 @@ export class Game extends Spellcasting {
     return out;
   }
 
+  /** Rules 13, Shoulder Charge: a raging Breaker's Push takes the bonus action. */
+  shoulders(unit) {
+    return unit.passives.includes('shoulder') && unit.raging && !unit.bonusUsed;
+  }
+
+  /** Rules 13, Crush: `target`, pushed against a wall, a prop or someone, takes 1d6 bludgeoning. */
+  crush(by, target) {
+    const roll = rollExpr('1d6', { rng: this.rng });
+    this.cause = 'a crushing shove';
+    this.via = 'melee';
+    const out = { roll, damage: roll.total };
+    this.emit('crush', { by, target, ...out });
+    this.applyDamage(target, roll.total, by);
+    return out;
+  }
+
+  /**
+   * Rules 13, Ringing Blow: an Iron Bell monk's Flurry hit drives `target` back 10 ft, one tile at a
+   * time along the push rules, unless it makes a STR save against `dc`.
+   */
+  ringingBlow(attacker, target, dc) {
+    const s = this.save(target, 'str', dc);
+    const out = { stat: 'str', dc, d20: s.d20, total: s.total, success: s.success || !!target.huge, push: [] };
+    if (out.success) return out;
+    for (let n = 0; n < 2 && target.alive; n++) {
+      const to = this.pushTo(attacker, target);
+      if (to.why) break;
+      const p = { from: { x: target.x, z: target.z }, to: { x: to.x, z: to.z }, fall: to.fall, burn: null, ...(to.tumble && { stair: to.tumble }), ...(to.crash && { crash: true }), ...(to.drop && { drop: true }) };
+      out.push.push(p);
+      this.pushed(target, attacker, to, p);
+      if (to.fall || to.tumble || to.drop) break;
+    }
+    return out;
+  }
+
   shoveBonus(unit) {
     return abilityMod(unit.stats.str) + (unit.team === 'heroes' ? unit.prof : 0);
   }
@@ -3468,6 +3703,23 @@ export class Game extends Spellcasting {
     if (unit.potions > 0) list.push('potion');
     if (unit.team === 'heroes') list.push('ready'); // last, so the number keys before it stay put
     return list;
+  }
+
+  /**
+   * Rules 13: the remains a Gravecaller's Bone Servant rises from: the nearest slain monster
+   * within 30 ft (not a fallen hero, nothing called up, no ooze, swarm or shadow), seen, its tile free.
+   */
+  servantBody(unit) {
+    return this.corpses()
+      .filter((c) => c.team === 'monsters' && !c.summoned && !c.servant && !c.splits && !c.transparent && !c.swarm && !c.shadowy
+        && gridDistance(c, unit) <= ACTIONS.boneServant.range && !this.unitAt(c.x, c.z) && this.grid.lineOfSight(unit.x, unit.z, c.x, c.z))
+      .sort((a, b) => gridDistance(a, unit) - gridDistance(b, unit) || a.id - b.id)[0] ?? null;
+  }
+
+  /** Rules 13: undead and shadows within Lantern Burst's reach that the paladin can see. */
+  lanternTargets(unit) {
+    return this.enemiesOf(unit).filter((e) => (e.undead || e.shadowy) && gridDistance(e, unit) <= ACTIONS.lanternBurst.range
+      && this.grid.lineOfSight(unit.x, unit.z, e.x, e.z));
   }
 
   /** Undead within Turn Undead range that the cleric can see. */
@@ -3506,6 +3758,15 @@ export class Game extends Spellcasting {
     }
     if (id === 'ready' && unit.readied) return 'Already readied';
     if ((id === 'secondWind' || id === 'potion' || id === 'wholeness') && this.has(unit, 'rotting')) return 'Rotting: you can’t regain HP';
+    if (id === 'boneServant') {
+      if (unit.servantUsed) return 'Already used this fight';
+      if (!this.servantBody(unit)) return 'No remains within 30 ft';
+    }
+    if (id === 'lanternBurst') {
+      if (unit.lanternUsed) return 'Already used this fight';
+      if (!(unit.layOnHands >= 5)) return 'Not enough Lay on Hands (5)';
+      if (!this.lanternTargets(unit).length) return 'No undead within 10 ft';
+    }
     if (id === 'turnUndead') {
       if (unit.channelUsed >= (unit.channelUses ?? 1)) return 'Already used this fight';
       if (!this.turnTargets(unit).length) return 'No undead within 30 ft';
@@ -3514,7 +3775,9 @@ export class Game extends Spellcasting {
     if (unit.turned && !['dash', 'dodge', 'disengage', 'nimbleEscape'].includes(id)) return 'Turned: can only flee';
     if (id === 'hide' || id === 'cunningHide' || id === 'nimbleHide') {
       if (unit.hidden) return 'Already hidden';
-      const watcher = unit.team === 'monsters' ? this.hideWatchers(unit)[0]
+      // Rules 13, Cloak of Night: with no foe within 10 ft, a Nightblade hides in plain sight.
+      const cloaked = unit.passives.includes('nightCloak') && !this.enemiesOf(unit).some((e) => gridDistance(e, unit) <= 2);
+      const watcher = cloaked ? null : unit.team === 'monsters' ? this.hideWatchers(unit)[0]
         : this.enemiesOf(unit).find((e) => !e.unaware && this.inSight(e, unit));
       if (watcher) return `${watcher.name} is watching you`;
     }
@@ -3642,6 +3905,31 @@ export class Game extends Spellcasting {
         result.roll = rollExpr('2d4+2', { rng: this.rng });
         result.healed = this.heal(unit, result.roll.total);
         break;
+      case 'boneServant': {
+        unit.servantUsed = true;
+        const body = this.servantBody(unit);
+        body.raised = true;
+        const risen = createUnit('s', body.x, body.z);
+        const n = this.units.filter((u) => u.servant).length + 1;
+        Object.assign(risen, { team: unit.team, servant: true, summonedBy: unit.id, unaware: false, name: `Bone Servant${n > 1 ? ` ${n}` : ''}` });
+        this.addUnit(risen, unit);
+        Object.assign(result, { corpse: body, risen });
+        break;
+      }
+      case 'lanternBurst': {
+        unit.lanternUsed = true;
+        unit.layOnHands -= 5;
+        const dc = this.spellDC(unit);
+        result.dc = dc;
+        result.roll = rollExpr('2d6', { rng: this.rng });
+        result.saves = this.lanternTargets(unit).map((v) => {
+          const s = this.save(v, 'wis', dc);
+          s.damage = result.roll.total * (v.vulnerable === 'radiant' ? 2 : 1);
+          return s;
+        });
+        result.left = unit.layOnHands;
+        break;
+      }
       case 'turnUndead': {
         unit.channelUsed = (unit.channelUsed || 0) + 1;
         const dc = this.spellDC(unit);
@@ -3664,6 +3952,17 @@ export class Game extends Spellcasting {
     }
     if (unit.hidden) this.updateAwareness(); // anyone close enough spots the attempt
     for (const s of result.saves ?? []) if (s.destroyed) this.applyDamage(s.unit, s.unit.hp, unit);
+    if (id === 'lanternBurst') {
+      this.cause = 'Lantern Burst';
+      this.via = 'radiant';
+      for (const s of result.saves) {
+        this.blow = { crit: false, radiant: true }; // radiant: no Undead Fortitude, no second doubling
+        this.applyDamage(s.unit, s.damage, unit);
+        this.blow = null;
+        if (!s.success) this.addCondition(s.unit, 'blinded', { turns: 1, by: unit });
+        if (this.over) break;
+      }
+    }
     return result;
   }
 }

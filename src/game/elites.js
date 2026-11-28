@@ -22,7 +22,7 @@ import { hash } from './dice.js';
  * falls of 1d6 a step. A saved fight, replay or
  * link carries the number it began under (none means 1), so it plays back by its own rules.
  */
-export const RULES = 12;
+export const RULES = 13;
 
 /**
  * New Game+ 2 and deeper: each room's strongest monster is an elite with one of these traits

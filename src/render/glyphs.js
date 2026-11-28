@@ -15,11 +15,11 @@ const SPELL_SCHOOL = {
   magicMissile: 'evocation', burningHands: 'evocation', scorchingRay: 'evocation', fireball: 'evocation',
   lightningBolt: 'evocation', shatter: 'evocation', thunderwave: 'evocation', callLightning: 'conjuration',
   iceStorm: 'evocation', sacredFlame: 'evocation', hellishRebuke: 'evocation', spiritualWeapon: 'evocation',
-  turnUndead: 'healing', cureWounds: 'healing', healingWord: 'healing', massHealingWord: 'healing', layOnHands: 'healing',
+  turnUndead: 'healing', lanternBurst: 'healing', cureWounds: 'healing', healingWord: 'healing', massHealingWord: 'healing', layOnHands: 'healing',
   shield: 'abjuration', shieldOfFaith: 'abjuration', deathWard: 'abjuration', counterspell: 'abjuration',
   mistyStep: 'conjuration', fogCloud: 'conjuration', grease: 'conjuration', entangle: 'conjuration',
   viciousMockery: 'enchantment', bardicInspiration: 'enchantment', hex: 'enchantment',
-  fear: 'illusion', greaterInvisibility: 'illusion', dread: 'necromancy', animateDead: 'necromancy',
+  fear: 'illusion', greaterInvisibility: 'illusion', dread: 'necromancy', animateDead: 'necromancy', boneServant: 'necromancy',
   huntersMark: 'divination',
 };
 /** The colour for a spell id, or a bolt's kind ('fire', 'necro', 'eldritch'). */

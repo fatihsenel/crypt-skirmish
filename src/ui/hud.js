@@ -13,7 +13,7 @@ import { unitCard, shortName } from './unitCard.js';
 
 /** A turn-order name, short enough to tell apart: "Giant Spider 2" shows as "G. Spider 2". */
 const chipName = (name) => esc(shortName(name));
-import { isWeapon, isMelee, longReach, LIGHT_CLASSES, PROP_HP, TRAP_DC, OWL_RANGE } from '../game/combat.js';
+import { isWeapon, isMelee, longReach, LIGHT_CLASSES, PROP_HP, TRAP_DC, OWL_RANGE, SNARES } from '../game/combat.js';
 
 const $ = (sel) => document.querySelector(sel);
 /** Standard actions few turns need: they sit behind More with Grapple, Help and Give potion. */
@@ -584,6 +584,7 @@ export class Hud {
       + (r.shade?.halved ? ' Plain steel passes half through it: half damage.' : '')
       + (r.shade?.burned ? ' <b class="spell">The radiance burns it twice over.</b>' : '')
       + (r.uncanny ? ` <b class="spell">Uncanny Dodge</b> halves it.` : '')
+      + (r.steady ? ` <b class="spell">Still Mountain</b> halves it.` : '')
       + (r.resisted ? (r.target.swarm ? ' The swarm scatters: half damage.' : ` <b class="spell">Rage</b> halves it.`) : '')
       + (r.deflect ? ` <b class="spell">Deflect Missiles</b> takes off ${r.deflect.total} ${dice(r.deflect)}.` : '');
     const did = r.crit ? `crits ${who(r.target)}${r.attack.damage ? ` for ${r.damage}` : ''}`
@@ -615,6 +616,25 @@ export class Hud {
       this.log(`<b class="spell">${name}</b>: ${who(r.target)} <span class="dice">${x.stat.toUpperCase()} save ${x.total} vs DC ${x.dc}</span>: ` +
         (x.success ? `<b class="hit">shrugs it off</b>.` : `<b class="cond ${x.condition}">${CONDITION_VERB[x.condition]}</b>`));
     }
+    const ring = r.ringing; // rules 13, an Iron Bell monk
+    if (ring) {
+      this.log(`<b class="spell">Ringing Blow</b>: ${who(r.target)} <span class="dice">STR save ${ring.total} vs DC ${ring.dc}</span>: ` +
+        (ring.success ? '<b class="hit">stands firm</b>.' : `<b class="crit">driven back ${ring.push.length * 5} ft</b>.`));
+    }
+  }
+
+  /** Rules 13: what the second paths add, a line each. */
+  logPath(kind, r) {
+    const line = {
+      pull: () => `<b class="spell">Grasp of the Deep</b> pulls ${who(r.target)} toward ${who(r.attacker)}.`,
+      net: () => r.caught ? `${who(r.target)} is <b class="cond restrained">caught in the net</b> <span class="dice">STR DC ${r.dc} to break free</span>.` : `${who(r.target)} tears through the net.`,
+      crush: () => `<b class="crit">Crushed</b>: ${who(r.target)} slams into what’s behind it for <b class="crit">${r.damage}</b> ${dice(r.roll)}.`,
+      holdLine: () => `<b class="spell">Hold the Line</b>: ${who(r.by)} stops ${who(r.unit)} where it stands.`,
+      tailwind: () => `<b class="spell">Tailwind</b>: ${who(r.unit)} rides the wind, +10 ft and no opportunity attacks this turn.`,
+      storm: () => `<b class="spell">Heart of the Storm</b> jolts ${r.hits.map((h) => `${who(h.unit)} <b class="hit">${h.damage}</b>`).join(', ')}.`,
+      shadowStep: () => `<b class="spell">Shadow Step</b>: ${who(r.unit)} slips away through the shadows.`,
+    }[kind];
+    if (line) this.log(line());
   }
 
   /** Rules 4: a gargoyle's claws or Tharok's charge throw a hero back, maybe toward the chasm. */
@@ -682,7 +702,8 @@ export class Hud {
     }
     const text = {
       stand: `gets up off the floor (half movement).`,
-      save: name === 'paralyzed' ? 'shakes off the paralysis.' : name === 'burning' ? 'beats out the flames.' : `shakes off the fear.`,
+      save: name === 'paralyzed' ? 'shakes off the paralysis.' : name === 'burning' ? 'beats out the flames.' : name === 'restrained' ? 'breaks free.' : `shakes off the fear.`,
+      cleansed: `is cleansed: no longer ${name}.`,
       concentration: 'is no longer frightened: the spell ended.',
       expired: name === 'poisoned' ? 'is no longer poisoned.' : name === 'frightened' ? 'is no longer frightened.'
         : name === 'restrained' ? 'tears free.' : name === 'rotting' ? 'is free of the rot.'
@@ -701,8 +722,9 @@ export class Hud {
   }
 
   /** Dark One's Blessing: temporary HP from a kill. */
-  logWard({ unit, relentless, relic }) {
-    if (relic) this.log(`<b class="heal">Morvath’s Phylactery</b> holds: ${who(unit)} stays on their feet with 1 HP.`);
+  logWard({ unit, relentless, relic, keepWatch }) {
+    if (keepWatch) this.log(`${who(keepWatch)} <b class="heal">keeps watch</b>: ${who(unit)} stays on their feet with 1 HP.`);
+    else if (relic) this.log(`<b class="heal">Morvath’s Phylactery</b> holds: ${who(unit)} stays on their feet with 1 HP.`);
     else if (relentless) this.log(`${who(unit)} is <b>Relentless</b>: it stays on its feet with 1 HP.`);
     else this.log(`<b class="heal">Death Ward</b> holds: ${who(unit)} stays on their feet with 1 HP.`);
   }
@@ -902,6 +924,10 @@ export class Hud {
   }
 
   logTrap(r) {
+    if (r.snare) { // rules 13
+      this.log(`<b class="crit">A snare!</b> It snaps shut on ${who(r.unit)}: <b class="cond">restrained</b> (STR save DC ${r.dc} at the end of its turn to break free).`);
+      return;
+    }
     if (r.pit) { // rules 10
       this.log(`<b class="crit">A pit!</b> The floor gives way under ${who(r.unit)}. DEX save DC ${r.dc}: ${saveText(r)}` +
         (r.success ? ', catching the edge.' : `, falls in for <b class="hit">${r.damage} bludgeoning</b> ${dice(r.roll)}, prone (STR DC 10 to climb out).`));
@@ -1035,7 +1061,7 @@ export class Hud {
 
   /** Rules 7: a monster tests its nerve. */
   logMorale(r) {
-    const why = r.why === 'leader' ? 'sees its leader fall' : 'is badly hurt';
+    const why = r.why === 'leader' ? 'sees its leader fall' : r.why === 'dirge' ? 'hears the dirge as a friend falls' : 'is badly hurt';
     this.log(`${who(r.unit)} ${why}. WIS save DC ${r.dc}: ${saveText(r, 'breaks')}` + (r.success ? ': stands its ground.' : ' and <b class="cond">runs</b>!'));
   }
 
@@ -1043,6 +1069,19 @@ export class Hud {
   logDigest(r) {
     this.log(`${who(r.unit)} burns in the cube’s acid: <b class="hit">${r.damage}</b> ${dice(r.roll)}.` +
       (r.save ? ` STR save DC ${r.save.dc}: ${saveText({ ...r.save, unit: r.unit }, 'stays stuck')}.` : ''));
+  }
+
+  /** Rules 13: a Trapper's snare, set, and a held creature's try to break out. */
+  logSnare({ unit, left }) {
+    this.log(`${who(unit)} rigs a <b>snare</b> on the floor <span class="dice">${left} left this fight</span>.`);
+  }
+
+  logSnareSave(r) {
+    this.log(`${who(r.unit)} strains against the cords. STR save DC ${r.dc}: ${saveText(r, 'stays caught')}` + (r.success ? ' and breaks free.' : '.'));
+  }
+
+  logRoots(r) {
+    this.log(`Biting roots tear at ${who(r.unit)}: <b class="hit">${r.damage} piercing</b> ${dice(r.roll)}.`);
   }
 
   logCaltrops({ unit }) {
@@ -1120,6 +1159,9 @@ export class Hud {
           `<b>Perception ${c.total}</b> <span class="dice">d20 ${c.d20} ${signed(c.bonus)}</span> vs <span class="${c.unit.team}">${esc(c.unit.name)}</span>${c.unit.team === 'heroes' ? `’s Stealth ${c.dc}` : ''}${c.success ? ': found' : ', misses'}`,
         ).join('; ') + '.',
       potion: `drinks a <b>potion of healing</b>: <b class="heal">+${r.healed} HP</b> ${r.roll && dice(r.roll)}.`,
+      lanternBurst: `raises a blazing lantern: <b class="spell">Lantern Burst</b>, <b class="hit">${r.roll?.total} radiant</b> ${r.roll && dice(r.roll)} (WIS save DC ${r.dc} or blinded) <span class="dice">5 Lay on Hands, ${r.left} left</span><br>` +
+        (r.saves ?? []).map((s) => saveText(s, 'is blinded')).join('<br>'),
+      boneServant: r.risen ? `calls the bones of ${esc(r.corpse.name)} up: a <b class="spell">Bone Servant</b> rises to fight for them.` : null,
       turnUndead: `presents a holy symbol: <b class="spell">Turn Undead</b> (WIS save DC ${r.dc})<br>` +
         (r.saves ?? []).map((s) => saveText(s, s.destroyed ? 'is destroyed' : 'is turned and flees')).join('<br>'),
     }[r.id];
@@ -1181,7 +1223,7 @@ export class Hud {
     this.lastBar = [game, { selected, busy }]; // More redraws the bar from it
     this.readying = selected?.kind === 'ready'; // the next attack clicked is the one to hold
     if (!u) return;
-    const mine = u.team === 'heroes' && !game.over;
+    const mine = u.team === 'heroes' && !u.servant && !game.over; // a Bone Servant acts on its own
     if (!mine && !game.over && this.hidden?.(u)) {
       this.setHtml($('#who'), `<div class="who-name monsters">${this.unknown?.(u) ? '???' : esc(u.name)} <small>out of sight</small></div>
         <div class="stats"><span>Somewhere in the dark…</span></div>`);
@@ -1206,12 +1248,12 @@ export class Hud {
       .map(([l, n]) => `<span class="slots" data-hint="${ordinal(+l)}-level spell slots">${ordinal(+l)} ${'◆'.repeat(n)}<s>${'◇'.repeat(Math.max(0, (u.slotMax?.[l] ?? n) - n))}</s></span>`)
       .join('');
     this.setHtml($('#who'), `
-      <div class="who-name ${u.team}">${esc(u.name)} <small>${esc(u.cls)}${u.team === 'heroes' ? ` · Lv ${u.level}` : ''}</small></div>
+      <div class="who-name ${u.team}">${esc(u.name)} <small>${esc(u.cls)}${u.team === 'heroes' && !u.servant ? ` · Lv ${u.level}` : ''}</small></div>
       <div class="stats">
         <span>HP <b>${u.hp}</b>/${u.maxHp}${u.tempHp > 0 ? ` <b class="temp-hp" data-hint="Temporary HP: lost before your hit points">+${u.tempHp}</b>` : ''}</span>
         <span>AC <b>${game.acOf(u)}</b></span>
         <span>Move <b>${u.movesLeft * 5}</b> ft</span>
-        ${u.team === 'heroes' ? `<span data-hint="Potions of healing">Potions <b>${u.potions}</b></span>` : ''}
+        ${u.team === 'heroes' && !u.servant ? `<span data-hint="Potions of healing">Potions <b>${u.potions}</b></span>` : ''}
         ${u.flasks > 0 ? `<span data-hint="Flasks of alchemist’s fire">Fire <b>${u.flasks}</b></span>` : ''}
         ${u.caltrops > 0 ? `<span data-hint="Bags of caltrops">Caltrops <b>${u.caltrops}</b></span>` : ''}
         ${u.scrolls?.length ? `<span data-hint="${esc(u.scrolls.map((x) => ITEMS[x].name).join(', '))}">Scrolls <b>${u.scrolls.length}</b></span>` : ''}
@@ -1265,7 +1307,7 @@ export class Hud {
 
     const atks = u.attacks.map((atk, i) => button({
       kind: 'attack', id: i, name: atk.name,
-      sub: `${attackWhy && game.bonusStrike(u, atk) ? 'bonus · ' : ''}${signed(game.toHitBonus(u, atk))} · ${atk.damage} · ${atk.reach * 5} ft`,
+      sub: `${attackWhy && game.bonusStrike(u, atk) ? 'bonus · ' : ''}${signed(game.toHitBonus(u, atk))} · ${atk.net ? 'restrains' : atk.damage} · ${atk.reach * 5} ft`,
       tip: this.attackTip(game, u, atk),
       problem: strikeWhy(atk),
       disabled: !!strikeWhy(atk),
@@ -1453,6 +1495,19 @@ export class Hud {
           active: selected?.kind === 'caltrops',
         }));
       }
+      // Rules 13: a Trapper's snares.
+      if (u.passives.includes('snare')) {
+        const left = SNARES - (u.snares ?? 0);
+        const snareWhy = left <= 0 ? 'No snares left this fight.' : u.bonusUsed ? 'Bonus action already used this turn.' : u.turned ? 'Turned: can only flee.' : null;
+        more.push(button({
+          kind: 'snare', id: 'snare', name: 'Snare', cls: 'act',
+          sub: `bonus · ${left} left`,
+          tip: { kind: 'Bonus action', chips: [`${left} left`, `STR ${game.snareDC(u)} to escape`, '5 ft'], desc: PASSIVES.snare.split(': ').slice(1).join(': '), how: this.howTo('a free floor tile next to you') },
+          problem: snareWhy,
+          disabled: !!snareWhy,
+          active: selected?.kind === 'snare',
+        }));
+      }
       // Rules 7: in a room with dark areas, a torch to throw and (for casters) Light.
       if (game.rules >= 7 && game.dark.size) {
         const torchWhy = u.torchThrown ? 'Your torch is thrown already.' : u.bonusUsed ? 'Bonus action already used this turn.' : u.turned ? 'Turned: can only flee.' : null;
@@ -1578,6 +1633,7 @@ export class Hud {
     const melee = atk.reach === 1;
     const bonus = game.damageBonus(u, atk);
     const notes = [];
+    if (atk.net) notes.push('A net (Trapper): a hit restrains a Large or smaller foe until it breaks free, a STR save at the end of each of its turns. Once a turn, hit or miss.');
     if (melee) notes.push('Advantage when an ally stands on the far side of the target (flanking).');
     else notes.push(`Disadvantage while an enemy is next to you${weapon && game.rules >= 2 ? `, or past ${atk.reach * 5} ft (long range, up to ${longReach(atk) * 5} ft)` : ''}.`);
     if (u.passives.includes('extraAttack') && weapon) notes.push('Extra Attack: the Attack action gives you two attacks.');
@@ -1595,7 +1651,7 @@ export class Hud {
     return {
       kind: weapon ? `${melee ? 'Melee' : 'Ranged'} weapon · ${atk.stat === 'str' ? 'Strength' : 'Dexterity'}`
         : `Cantrip · ranged spell attack`,
-      chips: [`${signed(game.toHitBonus(u, atk))} to hit`, `${atk.damage}${bonus ? signed(bonus) : ''} damage`,
+      chips: [`${signed(game.toHitBonus(u, atk))} to hit`, atk.net ? `restrains · STR ${game.spellDC(u)}` : `${atk.damage}${bonus ? signed(bonus) : ''} damage`,
         melee ? 'reach 5 ft' : `range ${atk.reach * 5}${weapon && game.rules >= 2 ? `/${longReach(atk) * 5}` : ''} ft`],
       desc: notes.shift(),
       notes,
@@ -1621,7 +1677,7 @@ export class Hud {
       this.handlers.onChoose({ kind: 'readySpell', id });
     }
     else if (kind === 'attack') this.handlers.onChoose({ kind, attack: this.current.attacks[Number(id)] });
-    else if (['shove', 'push', 'grapple', 'help', 'feed', 'flask', 'caltrops', 'torch', 'light', 'smash', 'bar', 'disarm', 'owl', 'free', 'ready', 'smite', 'rebuke'].includes(kind)) this.handlers.onChoose({ kind });
+    else if (['shove', 'push', 'grapple', 'help', 'feed', 'flask', 'caltrops', 'snare', 'torch', 'light', 'smash', 'bar', 'disarm', 'owl', 'free', 'ready', 'smite', 'rebuke'].includes(kind)) this.handlers.onChoose({ kind });
     else if (kind === 'spell' || kind === 'action') this.handlers.onChoose({ kind, id });
     else if (kind === 'scroll') this.handlers.onChoose({ kind: 'spell', id: ITEMS[id].spell, scroll: id }); // rules 10
   }

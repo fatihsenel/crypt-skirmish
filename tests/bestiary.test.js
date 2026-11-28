@@ -26,6 +26,13 @@ describe('the bestiary', () => {
     }
   });
 
+  it('gives a Bone Servant a monster’s card, not a hero’s level', () => {
+    const bones = { ...createUnit('s', 0, 0), team: 'heroes', servant: true, name: 'Bone Servant' };
+    const card = unitCard(OUT_OF_FIGHT, bones);
+    expect(card).not.toMatch(/NaN|undefined/);
+    expect(card).toContain('Undead');
+  });
+
   it('keeps only known kinds from storage, in bestiary order', () => {
     expect(parseBestiary(null)).toEqual([]);
     expect(parseBestiary('not json')).toEqual([]);

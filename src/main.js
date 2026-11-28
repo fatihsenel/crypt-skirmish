@@ -6,7 +6,7 @@ import { Game, ELITE_TRAITS, RULES, TORCH } from './game/combat.js';
 import { LEVELS } from './game/maps.js';
 import { Grid } from './game/grid.js';
 import {
-  NODES, DIFFICULTIES, newCampaign, completeFight, takeRest, equip, unequip, choosePick, chooseStyle, settlePicks, serialize,
+  NODES, DIFFICULTIES, newCampaign, completeFight, takeRest, equip, unequip, choosePick, chooseStyle, choosePath, settlePicks, serialize,
   choices, START_NODE, runDifficulty, newGamePlus, fightRelics, takeEvent, eventProblem, easeRun, easeOffer,
 } from './game/campaign.js';
 import { pendingScene, sceneProblem, takeScene } from './game/story.js';
@@ -33,7 +33,7 @@ import { Town } from './ui/town.js';
 import { build, TOWN } from './game/town.js';
 import { levelOf, newEndless, nextFloor, afterFloor, loadEndless, saveBestFloor, clearEndless, ENDLESS_KEY } from './game/endless.js';
 import { meet, metBefore, slay, slayElite } from './game/bestiary.js';
-import { TEMPLATES } from './game/units.js';
+import { TEMPLATES, PATH_CLASSES, classOf } from './game/units.js';
 import { sfx } from './audio/sfx.js';
 import { music } from './audio/music.js';
 import { loadSettings, saveSettings, SPEEDS } from './game/settings.js';
@@ -243,6 +243,13 @@ Object.assign(later, {
     if (coop?.run) return coopOwn(['style', code, style], code);
     sfx.ui();
     campaign = chooseStyle(campaign, code, style);
+    writeSave(campaign);
+    camp.show(campaign);
+  },
+  onPath: (code, path) => {
+    if (coop?.run) return coopOwn(['path', code, path], code);
+    sfx.ui();
+    campaign = choosePath(campaign, code, path);
     writeSave(campaign);
     camp.show(campaign);
   },
@@ -537,7 +544,7 @@ function leaveRoom() {
   campaign = state;
   writeSave(campaign);
   // Two heroes trade a line in camp (with speech bubbles on).
-  const heroes = game.units.filter((u) => u.team === 'heroes' && (u.alive || u.dying));
+  const heroes = game.units.filter((u) => u.team === 'heroes' && !u.servant && (u.alive || u.dying));
   if (settings.bubbles) report.banter = banter(heroes, { downed: game.blows.filter((b) => b.down).map((b) => b.to), boss: !!NODES[nodeId]?.boss });
   showCamp(report);
   if (report.levelUps.length) setTimeout(() => sfx.levelUp(), 250);
@@ -778,7 +785,7 @@ stage.tickers.add(() => {
   let level = 0;
   if (game && !game.over && !camp.open) {
     for (const u of game.units) {
-      if (u.team !== 'heroes') continue;
+      if (!heroCommands(u)) continue;
       if (u.dying && !u.dying.stable) level = 2;
       else if (u.alive && u.hp > 0 && u.hp < u.maxHp / 4) level = Math.max(level, 1);
     }
@@ -1057,7 +1064,7 @@ function startFight(resume, watch = null) {
     const elite = game.units.find((u) => u.elite && u.alive);
     if (elite && unseen(elite)) hud.log('Something strong lurks here: an <b>elite</b>.', 'sys');
   });
-  game.on('round', () => { board?.tracks?.age(); board?.marks?.age(); }); // footprints and blood dry
+  game.on('round', ({ round }) => { board?.tracks?.age(); board?.marks?.age(); board?.critters?.round(round); }); // footprints and blood dry; the room stirs
   game.on('round', ({ round }) => hud.log(game.hold ? `Round ${round} of ${game.hold.rounds}` : `Round ${round}`, 'round'));
   game.on('turnStart', ({ unit }) => onTurnStart(unit));
   game.on('turnEnd', () => hud.endTurn()); // before the next round's heading
@@ -1119,7 +1126,7 @@ function startFight(resume, watch = null) {
     hud.logWard(r);
     // Shown once the blow has landed.
     wait(500).then(() => {
-      floatText(stage.scene, { x: r.unit.x, z: r.unit.z - 0.5 }, r.relic ? 'Phylactery!' : r.relentless ? 'Relentless!' : 'Death Ward!', r.relentless ? 'warn' : 'heal');
+      floatText(stage.scene, { x: r.unit.x, z: r.unit.z - 0.5 }, r.relic ? 'Phylactery!' : r.relentless ? 'Relentless!' : r.keepWatch ? 'Kept watch!' : 'Death Ward!', r.relentless ? 'warn' : 'heal');
       view(r.unit)?.updateStatus();
     });
   });
@@ -1160,6 +1167,10 @@ function startFight(resume, watch = null) {
   game.on('rider', (r) => { if (!unseen(r.target)) hud.logRider(r); });
   game.on('technique', (r) => { if (!unseen(r.target)) hud.logTechnique(r); });
   game.on('shove', (r) => hud.logShove(r));
+  // Rules 13: the second paths.
+  for (const kind of ['pull', 'net', 'crush', 'holdLine', 'tailwind', 'storm', 'shadowStep']) {
+    game.on(kind, (r) => { if (!unseen(r.target ?? r.unit)) hud.logPath(kind, r); });
+  }
   game.on('tumble', (r) => { if (unseen(r.unit)) hud.log(r.through ? 'Stone gives way somewhere in the dark.' : r.ledge ? 'Something falls in the dark.' : 'Something tumbles down the stairs in the dark.', 'sys'); else hud.logTumble(r); });
   game.on('throw', (r) => hud.logThrow(r));
   game.on('help', (r) => hud.logHelp(r));
@@ -1180,7 +1191,10 @@ function startFight(resume, watch = null) {
   game.on('fortitude', (r) => {
     if (unseen(r.unit)) return;
     hud.logFortitude(r);
-    if (r.success) floatText(stage.scene, { x: r.unit.x, z: r.unit.z - 0.5 }, 'Gets back up!', 'warn');
+    if (r.success) {
+      floatText(stage.scene, { x: r.unit.x, z: r.unit.z - 0.5 }, 'Gets back up!', 'warn');
+      wait(450).then(() => view(r.unit)?.stagger()); // once the blow has landed
+    }
   });
   game.on('morale', (r) => {
     if (unseen(r.unit)) return;
@@ -1208,6 +1222,23 @@ function startFight(resume, watch = null) {
   });
   game.on('grapple', (r) => hud.logGrapple(r));
   game.on('struggle', (r) => { if (!unseen(r.unit)) hud.logStruggle(r); });
+  game.on('snareSave', (r) => { // rules 13
+    if (unseen(r.unit)) return;
+    hud.logSnareSave(r);
+    if (r.success) floatText(stage.scene, { x: r.unit.x, z: r.unit.z - 0.5 }, 'Breaks free', 'miss');
+  });
+  game.on('snare', (r) => hud.logSnare(r));
+  game.on('roots', (r) => {
+    if (unseen(r.unit)) return;
+    hud.logRoots(r);
+    floatText(stage.scene, r.unit, `Roots −${r.damage}`, 'crit');
+    view(r.unit)?.updateHp();
+  });
+  game.on('harvest', (r) => {
+    if (!r.healed) return;
+    hud.log(`<span class="heroes" data-unit="${r.unit.id}">${r.unit.name}</span> drinks in the dying spark: <b class="heal">Grim Harvest +${r.healed} HP</b>.`);
+    wait(400).then(() => { floatText(stage.scene, r.unit, `+${r.healed}`, 'heal'); view(r.unit)?.updateHp(); });
+  });
   game.on('grappleEnd', (r) => {
     if (!unseen(r.unit)) hud.logGrappleEnd(r);
     view(r.unit)?.updateStatus();
@@ -1363,7 +1394,12 @@ function restoreBoard(saved) {
 }
 
 function isHeroTurn() {
-  return game && !replay && !game.over && !camp.open && game.current?.team === 'heroes' && (!coop || coopMine(game.current));
+  return game && !replay && !game.over && !camp.open && heroCommands(game.current) && (!coop || coopMine(game.current));
+}
+
+/** A party member, played by commands (rules 13: a Gravecaller's Bone Servant is on the heroes' side but acts on its own). */
+function heroCommands(u) {
+  return u?.team === 'heroes' && !u.servant;
 }
 
 /** The dungeon without anyone in it, behind the title screen. */
@@ -1457,15 +1493,15 @@ async function onTurnStart(unit) {
     }
     await replayGate();
     if (game !== g) return;
-    if (unit.team === 'heroes') {
+    if (heroCommands(unit)) {
       hud.beginTurn(unit, () => false, true);
       await replayHeroTurn(unit);
     }
     else await runMonsterTurn(unit);
     return;
   }
-  if (unit.team === 'heroes') hud.beginTurn(unit, () => false, true); // open while they act
-  if (coop && unit.team === 'heroes') {
+  if (heroCommands(unit)) hud.beginTurn(unit, () => false, true); // open while they act
+  if (coop && heroCommands(unit)) {
     await null; // the command that ended the last turn has its place in the log now (command)
     if (game?.current !== unit) return;
     coop.turn = { unit, since: Date.now() };
@@ -1475,7 +1511,7 @@ async function onTurnStart(unit) {
     coopTick(); // so its own check doesn't start a second loop
     if (loop && !await loop) return;
   }
-  if (unit.team === 'heroes') {
+  if (heroCommands(unit)) {
     sfx.turn();
     voices.bark(unit, 'turn'); // now and then
     saveFight(); // with the rooms seen so far
@@ -1506,7 +1542,7 @@ async function onTurnStart(unit) {
       });
     }
   }
-  if (unit.team === 'monsters' || debugAutoplay) await runMonsterTurn(unit);
+  if (!heroCommands(unit) || debugAutoplay) await runMonsterTurn(unit);
 }
 
 // --- threat zones: where the monsters in sight could strike next turn ------------------
@@ -1629,7 +1665,7 @@ async function runMonsterTurn(unit) {
     if (game !== g) return;
     await pace(450);
 
-    if (unit.team === 'monsters') hud.beginTurn(unit, () => unseen(unit));
+    if (!heroCommands(unit)) hud.beginTurn(unit, () => unseen(unit));
     let acted = false;
     for (const { step, result } of monsterTurn(g, unit)) {
       if (result.ok) hud.turnNote(stepNote(step));
@@ -1953,8 +1989,8 @@ function coopStepped([kind], r) {
   }
   if (kind === 'buy' || kind === 'sell' || kind === 'equip' || kind === 'unequip') sfx.chest();
   else if (kind === 'pick') sfx.levelUp();
-  else if (kind === 'style') sfx.ui();
-  if (['buy', 'sell', 'equip', 'unequip', 'pick', 'style'].includes(kind)) { // a player's own: the camp as it was
+  else if (kind === 'style' || kind === 'path') sfx.ui();
+  if (['buy', 'sell', 'equip', 'unequip', 'pick', 'style', 'path'].includes(kind)) { // a player's own: the camp as it was
     camp.show(campaign);
     if (shop.isOpen) shop.draw();
     return;
@@ -2187,7 +2223,7 @@ function coopTick() {
   const u = game?.current;
   // A hero's turn that went elsewhere (handed away, or played for us while we were gone): play
   // it from the relay. And one handed to us mid-turn is ours once the relay's commands run out.
-  if (u?.team === 'heroes' && link.status === 'open' && !game.over && !replay && !coop.remote && !busy
+  if (heroCommands(u) && link.status === 'open' && !game.over && !replay && !coop.remote && !busy
     && (!coopMine(u) || link.log.length > coop.at)) coopRemoteTurn(u);
   coopDecide();
   let text;
@@ -2198,6 +2234,7 @@ function coopTick() {
     const voted = here.filter((p) => fits(link.room.votes?.[p.id])).length;
     text = `${link.code} · ${voted ? `${voted} of ${here.length} voted` : 'time to vote'}`;
   } else if (!game || game.over) text = `Room ${link.code}`;
+  else if (u?.servant) text = `${u.name}’s turn`;
   else if (u?.team !== 'heroes') text = 'The monsters’ turn';
   else {
     const who = link.seat(u.slot);
@@ -2464,6 +2501,7 @@ if (levelParam >= 1 && levelParam <= LEVELS.length) {
     const q = new URLSearchParams(location.search);
     const d = q.get('difficulty'); // e.g. &difficulty=hard
     campaign = partyAt(newCampaign(DIFFICULTIES[d] ? d : 'normal', {}, { ...(q.has('paladin') && { F: 'P' }), ...(q.has('warlock') && { W: 'K' }), ...(q.has('ranger') && { R: 'A' }), ...(q.has('bard') && { C: 'B' }), ...(q.has('barbarian') && { F: 'Z' }), ...(q.has('sorcerer') && { W: 'S' }), ...(q.has('monk') && { R: 'M' }), ...(q.has('druid') && { C: 'D' }) }), Number(q.get('party')));
+    if (q.has('paths')) for (const code of Object.keys(campaign.party)) campaign = choosePath(campaign, code, PATH_CLASSES[classOf(code, campaign.party[code])] ?? null); // every hero on its second path
     campaign.tier = Math.max(0, Math.min(99, Math.floor(Number(q.get('tier')) || 0))); // &tier=2: New Game+
     campaign.relics = cleanRelics((q.get('relics') ?? '').split(',')); // &relics=veil,horn
     nodeId = LEVELS[levelParam - 1].id;

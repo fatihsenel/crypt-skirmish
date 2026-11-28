@@ -50,4 +50,12 @@ describe('animations', () => {
     const silent = ['smite', 'rebuke', 'end']; // toggles and the end of a turn: nothing to show
     expect([...kinds].filter((k) => !shown.has(k) && !silent.includes(k))).toEqual([]);
   });
+
+  it('doesn’t mourn a Bone Servant as a fallen hero, or give it a hero’s barks', () => {
+    const start = source.indexOf('function damageReaction(');
+    const body = source.slice(start, source.indexOf('\n  }\n', start));
+    for (const line of body.split('\n').filter((l) => /unit\.team === 'heroes'/.test(l))) {
+      expect(line).toMatch(/!unit\.servant/);
+    }
+  });
 });

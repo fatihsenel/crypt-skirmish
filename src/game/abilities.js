@@ -26,6 +26,16 @@ export const ACTIONS = {
     name: 'Turn Undead', time: 'action', feature: true, range: 6,
     desc: 'Channel Divinity: undead within 30 ft make a WIS save or flee for 2 turns. Once per fight.',
   },
+  // Paladin, Oath of the Lantern (rules 13)
+  lanternBurst: {
+    name: 'Lantern Burst', time: 'action', feature: true, range: 2,
+    desc: 'Once per fight, 5 points of Lay on Hands: undead and shadows within 10 ft take 2d6 radiant and make a WIS save or are blinded until the end of their next turn.',
+  },
+  // Wizard, Gravecaller (rules 13)
+  boneServant: {
+    name: 'Bone Servant', time: 'action', feature: true, range: 6,
+    desc: 'Once per fight: the nearest slain foe within 30 ft rises as a skeleton that fights for you, taking its turn after yours. It falls to dust if you drop.',
+  },
   // Barbarian
   rage: {
     name: 'Rage', time: 'bonus', feature: true,
@@ -105,6 +115,7 @@ export const CONDITION_INFO = {
   burning: 'Burning (alchemist’s fire): 1d4 fire at the end of each of its turns, until a DC 10 DEX save then puts it out.',
   engulfed: 'Engulfed: inside a gelatinous cube, restrained. 2d6 acid at the start of each of its turns, then a DC 12 STR save gets it out. Out too when the cube dies or moves away.',
   pit: 'In a pit: at the bottom of a pit trap. Attacks from beyond 5 ft against it have disadvantage, and its own have disadvantage. As its turn starts, a DC 10 STR check climbs out (half its movement left).',
+  blinded: 'Blinded (a Lantern Burst): its attacks have disadvantage, and attacks against it have advantage. Wears off at the end of its next turn.',
   paralyzed: 'Paralysed (a ghoul’s claws): can’t move, act or react, and fails STR and DEX saves. Attacks against it have advantage, and a hit from within 5 ft is a critical hit. A CON save as each of its turns starts ends it, in time to act.',
 };
 
@@ -149,6 +160,29 @@ export const PASSIVES = {
   protection: 'Protection (fighting style): when a foe you can see attacks an ally next to you, your reaction gives the attack disadvantage (used automatically).',
   shadowStealth: 'Shadow Stealth: hidden while it stands in the dark, out of the torchlight, and it slips back into hiding as its turn ends there. Plain weapons deal it half damage; radiant deals double.',
   strengthDrain: 'Strength Drain: its touch takes 1d4 from the target’s STR until the fight ends (never below 1).',
+  // Rules 13: the second paths (house rules, this game's own).
+  holdLine: 'Hold the Line (Warden): an opportunity attack of yours that hits stops the foe where it stands.',
+  bulwark: 'Bulwark (Warden): allies next to you have +1 AC.',
+  lanternAura: 'Lantern Aura: allies within 10 ft can’t be frightened, and undead attack them at disadvantage.',
+  shoulder: 'Shoulder Charge (Breaker): while raging, your Push takes your bonus action instead of an attack.',
+  crush: 'Crush (Breaker): a foe you push into a wall, a prop or a creature takes 1d6 bludgeoning, and your blows break barrels and crates at once.',
+  grimHarvest: 'Grim Harvest (Gravecaller): a spell of 1st level or higher that kills a foe (not undead) heals you twice the spell’s level.',
+  deepGrasp: 'Grasp of the Deep: once a turn, an Eldritch Blast hit pulls a Large or smaller foe 5 ft toward you.',
+  shadowStep: 'Shadow Step (Pact of the Deep): once a room, when a blow takes you below half HP you step away through the shadows, up to 30 ft.',
+  tailwind: 'Tailwind (Thunderborn): after a spell of 1st level or higher, +10 ft of movement, and moving draws no opportunity attacks that turn.',
+  stormHeart: 'Heart of the Storm: a spell of 1st level or higher also jolts each foe next to you for half your level in lightning.',
+  loneKnife: 'Lone Knife (Nightblade): Sneak Attack needs no advantage and no ally while no other hero is within 5 ft of you.',
+  nightCloak: 'Cloak of Night (Nightblade): you can Hide even while seen, when no foe is within 10 ft.',
+  snare: 'Snare (Trapper): twice a fight, as a bonus action, rig a hidden snare on a free tile next to you. The first foe to step in is restrained until it breaks free (a STR save at the end of each of its turns).',
+  netter: 'Net (Trapper): throw a net up to 15 ft once a turn; a hit restrains a Large or smaller foe until it breaks free. Your snares grip harder (DC +2).',
+  ringingBlow: 'Ringing Blow (Iron Bell): a Flurry of Blows hit drives the foe back 10 ft unless it makes a STR save.',
+  stillMountain: 'Still Mountain (Iron Bell): you can’t be pushed, thrown or knocked prone, and the first weapon hit on you each fight does half damage.',
+  keepWatch: 'Keep Watch (Vigil): once a fight, an ally within 30 ft who would drop to 0 HP drops to 1 instead.',
+  cleanse: 'Cleansing Light (Vigil): your healing spells also end frightened and poisoned.',
+  mockingDirge: 'Mocking Dirge: a foe that fails its save against Vicious Mockery is also frightened of you until the end of its next turn.',
+  dirge: 'Dirge of Ruin: when a foe dies within 30 ft of you, its allies who see it may break and run (a morale check).',
+  bitingRoots: 'Biting Roots: creatures held by your Entangle take 1d6 piercing at the start of their turns and are held a turn longer.',
+  barkskin: 'Barkskin: your AC is never below 16.',
   martialAdvantage: 'Martial Advantage: once a turn, +2d6 damage when an ally of its stands next to the target.',
 };
 

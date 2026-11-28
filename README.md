@@ -57,6 +57,24 @@ It runs on desktop and on phones, and once it has loaded it plays offline too.
     sets down the shield.
   - Protection: a reaction that gives a foe disadvantage on its attack against an ally next to
     you.
+- **Paths:** each class plays its SRD path (Champion, Life Domain, Thief…) unless you pick its
+  second, this game's own, on the hero's card in camp. It can change between rooms; Snare and
+  Bone Servant come with their own buttons.
+
+  | Class | Second path | What it does |
+  |---|---|---|
+  | Fighter | Warden | an opportunity attack that hits stops the foe; from 7, allies beside you +1 AC |
+  | Paladin | Oath of the Lantern | Lantern Burst (5 Lay on Hands): 2d6 radiant on undead and shadows within 10 ft, blinded on a failed WIS save; from 7, allies within 10 ft can't be frightened and undead attack them at disadvantage |
+  | Barbarian | Path of the Breaker | a raging Push is a bonus action; from 6, a push into something deals 1d6, and blows break barrels at once |
+  | Wizard | Gravecaller | a levelled spell that kills heals you; from 6, once a fight a slain foe rises as a skeleton on your side |
+  | Warlock | Pact of the Deep | Eldritch Blast pulls a foe 5 ft once a turn; from 6, once a room you slip 30 ft away when dropped below half HP |
+  | Sorcerer | Thunderborn | Thunderwave for Burning Hands; a levelled spell gives +10 ft and no opportunity attacks; from 6 it jolts foes beside you |
+  | Rogue | Nightblade | Sneak Attack with no one beside you; from 6, Hide while seen when no foe is within 10 ft |
+  | Ranger | Trapper | from 5, two hidden snares a fight; from 6, a net (15 ft) that restrains |
+  | Monk | Way of the Iron Bell | a Flurry hit drives a foe back 10 ft; from 6, can't be pushed or knocked prone, and the first weapon hit each fight is halved |
+  | Cleric | Vigil Domain | once a fight an ally dropping to 0 HP stays at 1; from 6, heals end frightened and poisoned |
+  | Bard | College of Dirges | Vicious Mockery also frightens; from 6, a foe dying near you can make its allies run |
+  | Druid | Circle of Roots | Entangle's roots bite (1d6) and hold a turn longer; from 6, AC never below 16 |
 - **Class notes:**
   - The Ranger is weaker than the SRD version, so it doesn't outclass the Rogue.
   - The Warlock has two pact slots that come back after every room.
@@ -507,7 +525,12 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
   ooze, stone dust, linen, splinters, ichor, or sparks off heavy armour. A monster first seen
   where it began makes an entrance, as do those arriving mid-fight: the buried dead claw up out
   of the floor, a spider lowers on its thread, a gargoyle swoops down, ghosts gather out of a
-  pale haze, and the rest step out of the dark. The hovered figure
+  pale haze, and the rest step out of the dark. A killing blow throws a foe back off its feet
+  (further on a critical hit); a skeleton falls apart into a heap of bones that stays, and a
+  zombie that shrugs off a blow slumps and drags itself back up. An opened chest sprays coins
+  over to the hero and its finds float up with a glint before flying to them. Now and then as a
+  round begins, bats burst out of a corner, dust sifts from the ceiling or a spider scuttles
+  across a wall. The hovered figure
   gets a warm outline and each foe in reach a red one. Blades leave a trail as they swing (gold
   on a critical hit), and a shove or a fall raises dust. An area spell's rune circle turns on
   the floor while you aim it, and flashes under a monster's before it lands. A hero below half
@@ -689,6 +712,10 @@ A few things differ from the SRD to keep the game simple.
   Fighting is the Fighter's longsword in two hands (a Paladin drops the shield, 2 AC).
 - The Fighter's Improved Critical comes at level 7. Sculpt Spells and Sneak Attack 4d6 arrive
   at level 6, and Sculpt spares every ally.
+- The second paths are this game's own, not the SRD's. Each takes the place of the SRD path's
+  features at the same levels; the Oath of the Lantern and the Circle of Roots replace nothing
+  the game had. Snares spring only on foes and are escaped with a STR save at the end of each
+  turn, like a net. Blinded is the SRD condition's attack part only.
 - Hex has no ability-check part. Hellish Rebuke is armed ahead of time and only answers
   attacks.
 - Every Scorching Ray aims at one foe. Rays left when it falls go to the nearest other foe.
@@ -987,6 +1014,9 @@ src/
     reflect.js       reflections in the water (with Glow)
     water.js         light off the pools (caustics), rings and splashes as a figure wades
     entrance.js      how a monster comes on: up from the floor, on a thread, out of mist or the dark
+    bones.js         the heap of bones a slain skeleton leaves
+    loot.js          coins and finds flying out of an opened chest to the hero
+    critters.js      bats, falling dust and a wall spider as a round begins
     clutter.js       pebbles, bones and shards that roll aside
     glyphs.js        runes round a caster, by school
     scars.js         soot and cracks on the walls

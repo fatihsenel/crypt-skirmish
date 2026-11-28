@@ -128,7 +128,22 @@ server on 5173.
   step in `render/board.js` (a course a step, `ladderMesh`; the blocks are `pickables`, so a
   tap on top picks the raised tile). Rules-11 fights are replayed by
   `tests/fixtures/v11-fights.json` (`scripts/v11-fixtures.mjs`); `tests/heights.test.js`
-  checks every tile of a room with heights can be walked to.
+  checks every tile of a room with heights can be walked to. Rules 13: second paths
+  (`PATHS`, `PATH_CLASSES`, `SRD_PATH`, `applyPath` in `units.js`: a path's `swaps` take the SRD
+  path's pieces out, its `levels` add its own; a party record's `path`, `choosePath` and
+  `heroPath` in `campaign.js`, a link's hero `path`, co-op's own `path` step, the camp's `pathHtml`).
+  The pieces only exist under rules 13, so each rule is just a passive or feature check:
+  `holdLine`, `bulwark` in `acOf`, `lanternBurst`, `lanternAura` (`lanternLit`), `shoulder`,
+  `crush`, `grimHarvest` (the `harvest` event), `boneServant` (a `servant: true` hero-team
+  skeleton played by `monsterTurn`: `heroCommands` in `main.js`; it never counts as a hero in
+  `checkEnd`, the party record or the tallies), `deepGrasp` (`pull`), `shadowStep`, `tailwind`,
+  `stormHeart` (`storm`), `loneKnife` (`alone`), `nightCloak`, `snare` (the `snare` command,
+  `setSnare`, `SNARES`; a trap's `snare`, `ensnare` and the `snareSave` event), `netter` (an
+  attack's `net`), `ringingBlow`, `stillMountain`, `keepWatch`, `cleanse`, `mockingDirge`,
+  `dirge` (in `moraleAfter`), `bitingRoots` (`rootsBite`) and `barkskin`; `blinded` is a
+  condition. Their lines are `hud.logPath`, their animations `playPathBlow` in `animate.js`.
+  Rules-12 fights are replayed by `tests/fixtures/v12-fights.json` (`scripts/v12-fixtures.mjs`);
+  `tests/paths.test.js` checks each path.
   `RULES` lives in `game/elites.js`.
 - `src/render/` is three.js only. Animations use `tween`/`wait` from `render/tween.js`, so
   they follow the monster-turn speed setting (`playback.rate`). `calm()` there is reduced
@@ -203,7 +218,11 @@ server on 5173.
   `main.js`, none on a restored fight) or arriving mid-fight comes on through `enterView`
   (`render/entrance.js`, `UnitView.enter`: `dig`, `drop`, `mist`, `step`, after `board.riseEnds`);
   its turn waits for `view.entered`. `hitFx` picks its debris by what the target is made of
-  (`STUFF` by code, `MAKEUP`, sparks off AC 17 and up). Many small parts of one piece (links, a lamp's
+  (`STUFF` by code, `MAKEUP`, sparks off AC 17 and up). A killing blow throws a monster back (`impact`);
+  a skeleton falls into a heap (`collapse`, `render/bones.js`, also on a restored fight; its
+  meshes are `userData.keep`, out of `fadeMeshes`), and Undead Fortitude plays `stagger`. An
+  opened chest's loot flies to the hero (`lootFx`, `render/loot.js`, in `playChest`), and the
+  `round` event lets `board.critters` (`render/critters.js`) send bats, dust or a wall spider. Many small parts of one piece (links, a lamp's
   parts) are joined into a mesh a material by `mergeMeshes` (`render/merge.js`) before the piece
   goes into its cell: a draw call each otherwise, again in the shadow and GTAO passes. Doors, chests and portcullises
   rattle, jolt and slam in `openDoor`, `shutDoor`, `openChest` (`chestGlow`) and `setGates`,
@@ -433,6 +452,10 @@ server on 5173.
   earlier days stay the same. A per-turn toggle (Reckless Attack, Quickened Spell, Stunning
   Strike) is an `ACTIONS` entry with `time: 'free'` through the `action` command; bonus attacks
   after the Attack action go through `bonusStrike` in `combat.js`.
+- **Path:** an entry in `PATHS` (`game/units.js`: `cls`, `name`, `short`, `desc`, `swaps`,
+  `levels`), a line in `PASSIVES` for each passive it gives (`tests/paths.test.js` checks), its
+  rule behind that passive, a sim policy if the AI wouldn't use it, and the README's Paths table
+  and House rules.
 - **Spell or action:** it needs a case in `playSpell` or `playAction` in `animate.js`;
   `tests/animate.test.js` fails until it has one.
 - Rules that differ from the SRD go in the README's House rules section.
@@ -440,7 +463,7 @@ server on 5173.
 ## Testing in the browser
 
 - `?level=N` jumps into a room with a fresh party and never touches the save. Add
-  `&party=5`, `&difficulty=hard|story`, `&tier=N` (New Game+; elites from 2), `&relics=veil,horn`, `&paladin`, `&ranger`, `&warlock`, `&bard`, `&barbarian`, `&sorcerer`, `&monk`, `&druid`,
+  `&party=5`, `&difficulty=hard|story`, `&tier=N` (New Game+; elites from 2), `&relics=veil,horn`, `&paladin`, `&ranger`, `&warlock`, `&bard`, `&barbarian`, `&sorcerer`, `&monk`, `&druid`, `&paths` (every hero on its second path),
   `&seed=S` (the same dice every time; `SEED=S npm run touch-check` uses it).
 - `?losses` lists real players' lost fights (needs the Worker's read key, kept under
   `crypt-skirmish:loss-key`).

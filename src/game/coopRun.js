@@ -15,7 +15,7 @@ import { seeded } from './dice.js';
 import { levelOf } from './endless.js';
 import {
   NODES, newCampaign, choices, completeFight, recordDefeat, easeOffer, easeRun, takeRest, takeEvent, eventProblem,
-  equip, equipProblem, unequip, chooseStyle, choosePick, settlePicks, runDifficulty, fightRelics, HERO_CODES,
+  equip, equipProblem, unequip, chooseStyle, choosePath, choosePick, settlePicks, runDifficulty, fightRelics, HERO_CODES,
 } from './campaign.js';
 import { pendingScene, sceneProblem, takeScene } from './story.js';
 import { buy, buyProblem, sell, sellPrice, canTrade } from './shop.js';
@@ -125,6 +125,7 @@ export class CoopRun {
         return HERO_CODES.includes(a) && s.party[a].items[b] != null ? null : 'Nothing there';
       case 'pick':
       case 'style':
+      case 'path':
         return this.phase === 'camp' && HERO_CODES.includes(a) ? null : 'Not now';
       case 'buy':
         return this.phase === 'camp' ? buyProblem(s, a) : 'Not now';
@@ -188,6 +189,9 @@ export class CoopRun {
         break;
       case 'style':
         this.state = chooseStyle(s, a, b);
+        break;
+      case 'path':
+        this.state = choosePath(s, a, b ?? null);
         break;
       case 'buy':
         this.state = buy(s, a);

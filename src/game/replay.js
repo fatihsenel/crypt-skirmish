@@ -92,6 +92,8 @@ export function applyCommand(game, cmd) {
       return game.barDoor(u, cmd.x, cmd.z);
     case 'disarm':
       return game.disarm(u, cmd.x, cmd.z);
+    case 'snare': // rules 13
+      return game.setSnare(u, cmd.x, cmd.z);
     case 'owl': // rules 9
       return game.sendOwl(u, cmd.x, cmd.z);
     case 'free':
@@ -160,7 +162,7 @@ export function replayFight(game, log) {
   let check = null;
   while (!game.over) {
     const u = game.current;
-    if (u.team !== 'heroes') {
+    if (u.team !== 'heroes' || u.servant) { // a Bone Servant (rules 13) acts on its own
       for (const s of monsterTurn(game, u)) void s;
       game.endTurn();
       continue;

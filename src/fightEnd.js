@@ -94,7 +94,7 @@ function settleDaily(game, nodeId, daily, level, record, awards) {
   if (record) recordBestFight(weekly ? 'weekly' : 'daily', daily.key, attempt, record); // to watch from the title
   if (attempt.won) awards.push(...unlock(weekly ? 'weekly' : 'daily', { streak: run }));
   // A won daily can be shared: a mark per hero, a skull if they fell at any point.
-  const marks = game.units.filter((u) => u.team === 'heroes').map((u) => (game.stats[u.slot]?.downed ? 'fell' : 'up'));
+  const marks = game.units.filter((u) => u.team === 'heroes' && !u.servant).map((u) => (game.stats[u.slot]?.downed ? 'fell' : 'up'));
   const result = { key: daily.key, room: level.name, level: daily.level, rounds: game.round, marks, streak: run };
   const share = attempt.won && (weekly
     ? weeklyShareText({ ...result, trait: ELITE_TRAITS.find((t) => t.id === daily.trait).name })

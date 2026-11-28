@@ -92,6 +92,10 @@ describe('newer achievements', () => {
     const game = fight({ stats: { R: { kills: 3 } }, units: [{ team: 'heroes', alive: true }, { team: 'heroes', alive: false }] });
     expect(ids(earned('room', { game, node: 'crypt' }, won))).toEqual(['last-stand']);
   });
+  it('doesn’t count a Bone Servant as a hero on their feet', () => {
+    const game = fight({ units: [{ team: 'heroes', alive: true }, { team: 'heroes', alive: false }, { team: 'heroes', alive: true, servant: true }] });
+    expect(ids(earned('room', { game, node: 'crypt' }, won))).toContain('last-stand');
+  });
   it('leaves the act goals to the campaign', () => {
     expect(ids(earned('room', { game: fight(), node: 'barrow', daily: true }, won))).toEqual(['clean-boss']);
   });

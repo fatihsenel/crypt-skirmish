@@ -36,7 +36,7 @@ function attackLine(game, u, a) {
 
 /** The card's HTML. `game` gives the numbers: a live Game, or OUT_OF_FIGHT. */
 export function unitCard(game, u) {
-  const kind = u.team === 'heroes' ? `${u.cls} · Level ${u.level}`
+  const kind = u.team === 'heroes' && !u.servant ? `${u.cls} · Level ${u.level}`
     : `${u.cls}${u.cr !== undefined ? ` · CR ${CR[u.cr] ?? u.cr}` : ''}${u.undead ? ' · Undead' : ''}`;
   const chips = u.alive ? [
     `HP ${u.hp}/${u.maxHp}${u.tempHp > 0 ? ` +${u.tempHp}` : ''}`,

@@ -80,6 +80,7 @@ export function createPreview(deps) {
     if (selected?.kind === 'feed') return refreshFeed(u);
     if (selected?.kind === 'flask') return refreshFlask(u);
     if (selected?.kind === 'caltrops') return refreshCaltrops(u);
+    if (selected?.kind === 'snare') return refreshSnare(u);
     if (selected?.kind === 'torch' || selected?.kind === 'light') return refreshLight(u, selected.kind === 'light');
     if (selected?.kind === 'smash') return refreshSmash(u);
     if (selected?.kind === 'bar') return refreshBar(u);
@@ -225,6 +226,19 @@ export function createPreview(deps) {
     board.hover.set([hovered]);
     const why = game.caltropProblem(u, hovered.x, hovered.z);
     hud.hint(why ? `Caltrops: ${why}` : 'Caltrops here: whoever steps on them saves (DEX 15) or takes 1 and stops', !why);
+  }
+
+  /** Rules 13, a Trapper's snare: the free tiles next to the ranger light up. */
+  function refreshSnare(u) {
+    const tiles = [];
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (!game.snareProblem(u, u.x + dx, u.z + dz)) tiles.push({ x: u.x + dx, z: u.z + dz });
+    }
+    board.reach.set(tiles);
+    if (!hovered) return hud.hint('Snare: click a free tile next to you · Esc to cancel');
+    board.hover.set([hovered]);
+    const why = game.snareProblem(u, hovered.x, hovered.z);
+    hud.hint(why ? `Snare: ${why}` : `Snare here: the first foe to step in is held (STR ${game.snareDC(u)} to break free)`, !why);
   }
 
   /** Rules 7: a torch or Light: the tiles it can land on; the hover shows what it would light. */
