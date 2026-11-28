@@ -1647,6 +1647,7 @@ function whileAway() {
 const heard = new Map();
 function drawHeard() {
   board?.heard.set([...heard.values()]);
+  board?.eyes.set([...heard.values()]);
   keepAwake(100);
 }
 
@@ -1686,7 +1687,7 @@ async function runMonsterTurn(unit) {
     }
 
     if (acted && unit.team === 'monsters' && unit.alive && unseen(unit)) {
-      heard.set(unit.id, tileOf(view(unit)));
+      heard.set(unit.id, { ...tileOf(view(unit)), code: unit.code, undead: unit.undead, huge: unit.huge });
       drawHeard();
     }
     if (game !== g || await checkGameOver()) return;

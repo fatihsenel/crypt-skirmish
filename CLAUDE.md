@@ -256,7 +256,10 @@ server on 5173.
   colours (`waterSheet`, RGBA) and dry edges get a shore strip (`this.shores`). With Glow,
   `post.js` blurs the screen's top and bottom (`TILT`, off while photo mode's Blur is on) and
   warps it for a moment (`stage.warp(at, 'ring' | 'heat', { radius, ms })`, at most `WARPS`
-  at once, skipped under `calm()`); a spell's warp goes in its case in `animate.js`.
+  at once, skipped under `calm()`); a spell's warp goes in its case in `animate.js`. A crit or a
+  kill punches through the grade pass (`stage.punch(strength, ms)`: split colour at the edges, a
+  drained picture, skipped under `calm()`) with `sfx.thump`; a heavy blow splashes the wall
+  behind the target (`board.scars.splat`, its colour from `splashOf` in `effects.js`).
   Clamp any `pow` in vertex or colour maths (`Math.max(0, …)`): one NaN pixel spreads over the
   whole screen through the glow's bloom.
 - The title's 3D emblem (`render/titleLogo.js`, its own renderer and chunk) replaces its still
@@ -334,7 +337,8 @@ server on 5173.
   press the action bar's first ten buttons (`pickByNumber` in `hud.js`; moves few turns need
   fold behind its More button, `RARE_ACTIONS` and `more`); R reads `surroundings()`; V (or the Floor button, shown in rooms on two floors) looks along the nearest stair
   (`otherFloor`, `peekFloor` in `camera.js`). A foe that acts out of sight leaves rings where it
-  was heard (`heard` in `main.js`, `board.heard`), drawn only, never in the rules.
+  was heard (`heard` in `main.js`, `board.heard`) and a pair of eyes over them (`board.eyes`,
+  `render/eyes.js`, coloured by `eyesOf`), drawn only, never in the rules.
   The log can show one figure's lines (`filterLog`: double-click, F or a long press on a name);
   rounds and turns fold through `fold`, so a filtered log refolds them once it's cleared.
   What the hovered tile would do (path, odds, blast, the hint) is drawn by `refresh` in `preview.js`.

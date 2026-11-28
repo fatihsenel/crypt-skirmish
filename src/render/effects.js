@@ -623,6 +623,18 @@ const MAKEUP = {
   knight: [{ colors: [0x3a0c10, 0x5a1014], size: 0.045, share: 0.6 }],
 };
 
+/** What a heavy blow splashes on the wall behind, by what the creature is made of (render/scars.js). */
+const SPLASH = {
+  blood: { color: 0x8a0a0e }, knight: { color: 0x5a080c }, rot: { color: 0x2e2e10 }, ichor: { color: 0x120a0e },
+  ochre: { color: 0x8a5c12 }, cube: { color: 0x3c8a64 }, venom: { color: 0x4a5e14 },
+  bone: { color: 0x9a907a, dust: true }, linen: { color: 0x8c7a58, dust: true }, stone: { color: 0x5e5b54, dust: true },
+};
+
+/** What `target` ({ code, undead }) splashes on a wall when struck hard, or null (ghosts, wood). */
+export function splashOf(target) {
+  return SPLASH[STUFF[target.code] ?? (target.undead ? 'bone' : 'blood')] ?? null;
+}
+
 /** Sparks off plate and mail (heavily armoured targets) */
 const SPARKS = { colors: [0xffe2a0, 0xffb84a, 0xfff4d0], size: 0.022, speed: 3.6, glowing: true, life: 420, share: 0.5 };
 

@@ -7,7 +7,7 @@ import { ITEMS } from './game/items.js';
 import { remainsOf } from './render/marks.js';
 import { shootProjectile, floatText } from './render/unitView.js';
 import { rollBadge, attackRoll, saveRoll } from './render/rollBadge.js';
-import { lobFx, missileFx, coneFx, mistFx, shieldFx, healFx, alertFx, radiantFx, turnFx, raiseFx, fireballFx, iceStormFx, hitFx, fireBurstFx, d20Fx, lightningFx, spiritWeapon, burstFx, SHATTER_TINT, ENTANGLE_TINT, STORM_TINT, CAVE_TINT, FOG_TINT, GREASE_TINT } from './render/effects.js';
+import { lobFx, missileFx, coneFx, mistFx, shieldFx, healFx, alertFx, radiantFx, turnFx, raiseFx, fireballFx, iceStormFx, hitFx, splashOf, fireBurstFx, d20Fx, lightningFx, spiritWeapon, burstFx, SHATTER_TINT, ENTANGLE_TINT, STORM_TINT, CAVE_TINT, FOG_TINT, GREASE_TINT } from './render/effects.js';
 import { wait, tween, easeOut } from './render/tween.js';
 import { JELLY_SCALE } from './render/models.js';
 import { lootFx } from './render/loot.js';
@@ -158,6 +158,14 @@ export function createAnimations(app) {
         hitFx(stage.scene, { ...pos, undead: target.undead, code: target.code, ac: target.ac }, attacker, { crit: r.crit });
         tv?.impact(r.crit, av);
         if (r.crit) stage.shake(0.3, 420);
+        if (r.crit || !target.alive) { // the crit punch: colour fringes, a drained picture and a heartbeat
+          stage.punch(r.crit ? 1 : 0.6);
+          if (!unseen(target)) sfx.thump(r.crit ? 1 : 0.6);
+        }
+        const splash = splashOf(target);
+        if (splash && !unseen(target) && (r.crit || !target.alive || r.damage >= target.maxHp / 3)) {
+          app.board()?.scars?.splat(pos, attacker, splash, r.crit || !target.alive);
+        }
         if (r.uncanny) floatText(stage.scene, { x: pos.x, z: pos.z - 0.6 }, 'Uncanny Dodge ½', 'spell');
         if (r.steady) floatText(stage.scene, { x: pos.x, z: pos.z - 0.6 }, 'Still Mountain ½', 'spell');
         if (r.resisted) floatText(stage.scene, { x: pos.x, z: pos.z - 0.6 }, r.target.swarm ? 'Swarm ½' : 'Rage ½', 'spell');

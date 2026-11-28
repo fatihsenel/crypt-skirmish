@@ -227,7 +227,8 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
   hold potions, scrolls and magic items. Walls in front of a figure turn see-through.
 - **Fog of war:** you only see what your heroes see. A foe that moves or strikes out of sight
   leaves dashed rings where it was last heard, until it's seen, its tile is seen empty, or it
-  dies.
+  dies, and a pair of eyes glows in the dark over them (pale blue for the undead, amber for
+  beasts, red for the rest).
 - **Dark rooms:** the Catacombs' two side rooms are unlit. Your torches show 10 ft around each
   hero; past that a foe is unseen, and attacks at one have disadvantage. Monsters see your
   torches from anywhere. Throw your torch, or cast Light, to light a spot for the rest of the
@@ -522,7 +523,9 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
   hall, water ripples and throws a wavering web of light over itself and the stones beside it,
   a figure wading through leaves rings and a splash at each step, and chasms drop away into
   mist with dust falling in. A blow knocks off what the target is made of: bone chips, rot,
-  ooze, stone dust, linen, splinters, ichor, or sparks off heavy armour. A monster first seen
+  ooze, stone dust, linen, splinters, ichor, or sparks off heavy armour, and a heavy blow
+  splashes the wall behind with it. A critical hit or a kill lands with a heartbeat thump and,
+  with Glow, a moment of split colour at the screen's edges. A monster first seen
   where it began makes an entrance, as do those arriving mid-fight: the buried dead claw up out
   of the floor, a spider lowers on its thread, a gargoyle swoops down, ghosts gather out of a
   pale haze, and the rest step out of the dark. A killing blow throws a foe back off its feet
@@ -1019,7 +1022,8 @@ src/
     critters.js      bats, falling dust and a wall spider as a round begins
     clutter.js       pebbles, bones and shards that roll aside
     glyphs.js        runes round a caster, by school
-    scars.js         soot and cracks on the walls
+    scars.js         soot, cracks and splashes on the walls
+    eyes.js          glowing eyes in the fog where a foe was heard
     arrows.js        missed arrows stuck where they struck
     lights.js        spell light: a few kept point lights lent to bolts and blasts
     view.js          which side the view is turned to: walls in the way, compass names, twists

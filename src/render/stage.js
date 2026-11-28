@@ -89,6 +89,12 @@ export function createStage(container, { width, height }) {
     post.warp(at, kind, opts);
     keepAwake((opts?.ms ?? 700) + 100);
   };
+  /** A crit or a kill's punch (post.js), `strength` 0..1: only with Glow on and full motion. */
+  const punch = (strength = 1, ms = 420) => {
+    if (!post || !effects.glow || calm()) return;
+    post.punch(strength, ms);
+    keepAwake(ms + 100);
+  };
   /** Draws the scene once (also photo mode's Save image), with the effects that are on. */
   const render = () => {
     if (post && (effects.glow || effects.blur)) post.render(controls.target);
@@ -326,7 +332,7 @@ export function createStage(container, { width, height }) {
   /** The diagonal the camera stands on: { x: ±1, z: ±1 } (view.js). */
   const view = () => viewOf(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
 
-  return { scene, camera, renderer, controls, tickers, shake, fit, setInsets, perf, render, setEffects, setMood, warp, turn, finishTurn, turnHome, view, dom: renderer.domElement };
+  return { scene, camera, renderer, controls, tickers, shake, fit, setInsets, perf, render, setEffects, setMood, warp, punch, turn, finishTurn, turnHome, view, dom: renderer.domElement };
 }
 
 /**

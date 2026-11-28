@@ -37,21 +37,30 @@ function untoned(color) {
 
 // An act's colour grade (mood.js `grade`), on the finished image: a tint, saturation and
 // contrast about mid-grey, with the shadows leaning toward the tint a little more than the lights.
+// `punch` (0..1, a crit or a kill for a moment) splits the colours toward the screen's edges and
+// drains them a little.
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null },
     tint: { value: new THREE.Vector3(1, 1, 1) },
     sat: { value: 1 },
     contrast: { value: 1 },
+    punch: { value: 0 },
   },
   vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform vec3 tint; uniform float sat; uniform float contrast; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform vec3 tint; uniform float sat; uniform float contrast; uniform float punch; varying vec2 vUv;
     void main() {
       vec4 t = texture2D(tDiffuse, vUv);
       vec3 c = t.rgb;
+      if (punch > 0.001) {
+        vec2 d = vUv - 0.5;
+        vec2 off = d * dot(d, d) * 0.24 * punch; // nothing in the middle, most at the corners
+        c.r = texture2D(tDiffuse, vUv + off).r;
+        c.b = texture2D(tDiffuse, vUv - off).b;
+      }
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(vec3(l), c, sat);
+      c = mix(vec3(l), c, sat * (1.0 - 0.55 * punch));
       c = (c - 0.5) * contrast + 0.5;
       c *= mix(tint * tint, tint, clamp(l * 2.0, 0.0, 1.0)); // the shadows take more of it
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), t.a);
@@ -185,6 +194,7 @@ export function createPost(renderer, scene, camera) {
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
   const want = { tint: new THREE.Vector3(1, 1, 1), sat: 1, contrast: 1 };
+  let punch = null; // { strength, start, ms }
 
   const plain = scene.background;
   let toned = plain?.isColor ? untoned(plain) : plain;
@@ -220,6 +230,11 @@ export function createPost(renderer, scene, camera) {
       warps.push({ at: new THREE.Vector3(at.x, at.y ?? 0.4, at.z), kind, radius, start: performance.now(), ms });
       if (warps.length > WARPS) warps.shift();
     },
+    /** A crit or a kill: colour fringes and a drained picture for `ms`, `strength` 0..1. */
+    punch(strength = 1, ms = 420) {
+      if (punch && punch.strength > strength && performance.now() - punch.start < punch.ms / 2) return;
+      punch = { strength, start: performance.now(), ms };
+    },
     /** In CSS px, with the renderer's pixel ratio. */
     setSize(w, h) {
       const n = samples();
@@ -250,6 +265,10 @@ export function createPost(renderer, scene, camera) {
       u.sat.value += (want.sat - u.sat.value) * 0.06;
       u.contrast.value += (want.contrast - u.contrast.value) * 0.06;
       const now = performance.now();
+      const pt = punch ? (now - punch.start) / punch.ms : 1;
+      if (pt >= 1) punch = null;
+      // In fast (a frame or two), out slowly.
+      u.punch.value = punch ? punch.strength * Math.min(1, pt * 8) * (1 - pt) * (1 - pt) : 0;
       for (let i = warps.length - 1; i >= 0; i--) if (now - warps[i].start > warps[i].ms) warps.splice(i, 1);
       warp.enabled = bloom.enabled && warps.length > 0;
       if (warp.enabled) {

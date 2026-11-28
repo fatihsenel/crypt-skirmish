@@ -12,6 +12,7 @@ import { Tracks } from './tracks.js';
 import { WaterMirror } from './reflect.js';
 import { Clutter } from './clutter.js';
 import { Scars } from './scars.js';
+import { Eyes } from './eyes.js';
 import { Arrows } from './arrows.js';
 import { Wisps } from './wisps.js';
 import { Life } from './life.js';
@@ -718,6 +719,7 @@ export class Board {
       this.wisps.tick(t);
       this.life?.tick(t, dt);
       this.moths?.tick(t);
+      this.eyes?.tick(t);
       this.water?.tick(t);
       this.haze?.tick(t);
       this.floors?.tick(t);
@@ -772,6 +774,7 @@ export class Board {
     this.spot = new TileLayer(this.group, overlay(0xffc93c, 0.7), 0.98, 0.018);
     // Where a foe out of sight was last heard (main.js): faint rings, over the fog.
     this.heard = new TileLayer(this.group, stripes(0xe4e8ff, 1, 4, 'ripples'), 0.96, 0.0109);
+    this.eyes = new Eyes(this.group, liftAt); // and a pair of eyes in the fog over it (eyes.js)
   }
 
   /**

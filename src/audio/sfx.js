@@ -329,6 +329,15 @@ class Sfx {
     });
   }
 
+  /** A heartbeat under a crit or a kill: two low thumps. */
+  thump(strength = 1) {
+    this.play((t) => {
+      for (const [at, g] of [[0, 0.5], [0.17, 0.32]]) {
+        this.tone(t + at, { type: 'sine', freq: 62, freqEnd: 38, dur: 0.16, gain: g * strength, attack: 0.006, lowpass: 240 });
+      }
+    });
+  }
+
   death(code) {
     code = SOUND_ALIAS[code] ?? code; // a ghast sounds like a ghoul, a spider like a rat
     if (code === 'P') code = 'F'; // a paladin clanks like a fighter
