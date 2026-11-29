@@ -28,6 +28,8 @@ import { loadEndless, loadBestFloor, nextFloor, levelOf, restFloor, floorTier } 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ordinal = (n) => ['', '1st', '2nd', '3rd'][n] ?? `${n}th`;
+/** The daily's and weekly's tags: the level and tier stand out (.lv), then the party. */
+const chips = (lv, party) => [...lv.map((t) => `<span class="lv">${t}</span>`), ...party.map((c) => `<span>${c}</span>`)].join('');
 
 const COLS = Math.max(...Object.values(NODES).map((n) => n.col)) + 1;
 const COL_W = 104;
@@ -282,17 +284,19 @@ export class Camp {
     const plan = dailyPlan(dayKey());
     const results = loadDaily();
     const today = resultFor(results, plan.key, plan.node);
-    const party = [plan.classes.F ? 'a Paladin' : 'a Fighter', plan.classes.W ? 'a Warlock' : 'a Wizard', plan.classes.R ? 'a Ranger' : 'a Rogue', 'a Cleric'];
+    const party = [plan.classes.F ? 'Paladin' : 'Fighter', plan.classes.W ? 'Warlock' : 'Wizard', plan.classes.R ? 'Ranger' : 'Rogue', 'Cleric'];
     const box = $('#title-daily');
     box.querySelector('.daily-date').textContent = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-    box.querySelector('.daily-room').textContent =
-      `${levelById(NODES[plan.node].level).name}, with ${party.slice(0, 3).join(', ')} and ${party[3]} at level ${plan.level}. The same for everyone today.`;
+    box.querySelector('.daily-name').textContent = levelById(NODES[plan.node].level).name;
+    box.querySelector('.daily-room').innerHTML = chips([`Level ${plan.level}`], party);
     const run = streak(today ? results : { ...results, [plan.key]: null }, plan.key);
     const rounds = (n) => `${n} round${n === 1 ? '' : 's'}`;
     box.querySelector('.daily-result').textContent = today
       ? (today.won ? `Best today: won in ${rounds(today.rounds)}` : `Not won yet today (${today.tries} ${today.tries === 1 ? 'try' : 'tries'})`)
         + (run ? ` · Streak: ${run} day${run === 1 ? '' : 's'}` : '')
-      : run ? `Streak: ${run} day${run === 1 ? '' : 's'}. Win today to keep it going.` : 'Not played yet today.';
+      : run ? `Streak: ${run} day${run === 1 ? '' : 's'}. Win today to keep it going.` : 'Not played yet. The same for everyone today.';
+    box.querySelector('.daily-result').classList.toggle('won', !!today?.won);
+    $('#title-daily-play').classList.toggle('again', !!today?.won);
     $('#title-daily-play').textContent = today?.won ? 'Play it again' : 'Play today’s crypt';
     this.showBest('daily', plan.key, plan.node);
   }
@@ -303,7 +307,7 @@ export class Camp {
     const results = loadWeekly();
     const week = resultFor(results, plan.key, plan.node); // not one from before a rules change moved the room
     const trait = ELITE_TRAITS.find((t) => t.id === plan.trait);
-    const party = [plan.classes.F ? 'a Paladin' : 'a Fighter', plan.classes.W ? 'a Warlock' : 'a Wizard', plan.classes.R ? 'a Ranger' : 'a Rogue', 'a Cleric'];
+    const party = [plan.classes.F ? 'Paladin' : 'Fighter', plan.classes.W ? 'Warlock' : 'Wizard', plan.classes.R ? 'Ranger' : 'Rogue', 'Cleric'];
     const box = $('#title-weekly');
     const [y, m, d] = plan.key.split('-').map(Number);
     const first = new Date(y, m - 1, d);
@@ -311,9 +315,9 @@ export class Camp {
     const day = (date) => date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
     box.querySelector('.daily-date').textContent = first.getMonth() === last.getMonth()
       ? `${first.toLocaleDateString(undefined, { month: 'short' })} ${first.getDate()}–${last.getDate()}` : `${day(first)} – ${day(last)}`;
-    box.querySelector('.daily-room').textContent =
-      `${levelById(NODES[plan.node].level).name} at New Game+ ${plan.tier}, with a ${trait.name} elite. ${party.slice(0, 3).join(', ').replace(/^a/, 'A')} and ${party[3]} at level ${plan.level}.`;
-    box.querySelector('.daily-trait').innerHTML = `<b>${esc(trait.name)}:</b> ${esc(trait.desc)}.`;
+    box.querySelector('.daily-name').textContent = levelById(NODES[plan.node].level).name;
+    box.querySelector('.daily-room').innerHTML = chips([`New Game+ ${plan.tier}`, `Level ${plan.level}`], party);
+    box.querySelector('.daily-trait').innerHTML = `<b>${esc(trait.name)} elite:</b> ${esc(trait.desc)}.`;
     const run = weekStreak(week ? results : { ...results, [plan.key]: null }, plan.key); // nor in the streak
     const rounds = (n) => `${n} round${n === 1 ? '' : 's'}`;
     const weeks = (n) => `${n} week${n === 1 ? '' : 's'}`;
@@ -321,6 +325,8 @@ export class Camp {
       ? (week.won ? `Best this week: won in ${rounds(week.rounds)}` : `Not won yet this week (${week.tries} ${week.tries === 1 ? 'try' : 'tries'})`)
         + (run ? ` · Streak: ${weeks(run)}` : '')
       : run ? `Streak: ${weeks(run)}. Win this week to keep it going.` : 'The same for everyone this week. Not played yet.';
+    box.querySelector('.daily-result').classList.toggle('won', !!week?.won);
+    $('#title-weekly-play').classList.toggle('again', !!week?.won);
     $('#title-weekly-play').textContent = week?.won ? 'Play it again' : 'Play this week’s crypt';
     this.showBest('weekly', plan.key, plan.node);
   }
