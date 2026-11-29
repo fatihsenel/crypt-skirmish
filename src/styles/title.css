@@ -69,34 +69,56 @@
   #title .difficulty small { display: none; }
   #title .difficulty p { display: block; }
 }
-#title .names { margin: 10px auto 16px; max-width: 460px; }
-#title .title-tips {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  max-width: 460px; margin: -4px auto 16px; font-size: 13.5px; color: #d8cfc0; cursor: pointer;
-  text-align: left;
+/* The setup's other parts are cards like Grave mode's: the names fold open in one, tips is a switch. */
+#title :is(.names, .title-tips) {
+  display: block; max-width: 460px; margin: 10px auto 14px; box-sizing: border-box; text-align: left;
+  border: 1px solid #c9b07a33; border-radius: 10px; background: linear-gradient(180deg, #ffffff07, #0000002a), #110f0d;
+  box-shadow: inset 0 1px 0 #ffffff0a;
 }
-#title .title-tips input { flex: none; width: 16px; height: 16px; accent-color: var(--gold); }
-#title .names summary { cursor: pointer; padding: 4px 0; }
-#title .names summary:hover { color: #e6cf98; }
-/* Three classes a slot: as many slots across as fit their pickers (four on a wide screen, one on a phone). */
-#title .names .name-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; margin-top: 10px; }
-#title .names .name-slot { display: flex; flex-direction: column; gap: 4px; text-align: left; }
+#title :is(.names summary, .title-tips):hover { color: #e6cf98; }
+#title .names summary { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; }
+#title .names summary::-webkit-details-marker { display: none; }
+#title .names summary::after {
+  content: ''; margin-left: auto; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-2px, -2px); transition: transform 0.2s;
+}
+#title .names[open] summary::after { transform: rotate(225deg); }
+#title .names[open] summary { border-bottom: 1px solid #c9b07a22; }
+#title .names .name-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; padding: 12px; }
+#title .names .name-slot { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid #ffffff10; border-radius: 9px; background: #00000040; }
 #title .names small { font-size: 12px; color: #d8cfc0; }
-#title .names .cls-pick {
-  display: flex; border: 1px solid #c9b07a66; border-radius: 6px; overflow: hidden;
-}
+#title .names .cls-pick { display: flex; gap: 3px; padding: 3px; border-radius: 8px; background: #0000006b; }
 #title .names .cls-pick button {
-  flex: 1 1 auto; min-width: 0; padding: 1px 6px; font: inherit; font-size: 12px; color: #d8cfc0; background: #00000080;
-  border: 0; border-radius: 0; cursor: pointer;
+  flex: 1 1 auto; min-width: 0; padding: 3px 6px; font: inherit; font-size: 12px; color: #a99f90; background: none;
+  border: 0; border-radius: 6px; cursor: pointer;
 }
-#title .names .cls-pick button + button { border-left: 1px solid #c9b07a66; }
-#title .names .cls-pick button[aria-pressed="true"] { background: #c9b07a; color: #1a1410; font-weight: 600; }
+#title .names .cls-pick button:hover { color: #f3e6c8; background: #ffffff0d; }
+#title .names .cls-pick button[aria-pressed="true"] { color: #24180c; font-weight: 600; background: linear-gradient(180deg, #f1d488, #c99b45); box-shadow: inset 0 1px #fff6; }
 #title .names input {
-  width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; font-size: 14px;
-  color: #f3ead8; background: #000000a0; border: 1px solid #c9b07a66; border-radius: 6px;
+  width: 100%; box-sizing: border-box; padding: 7px 10px; font: inherit; font-size: 14px;
+  color: #f3ead8; background: #0000008c; border: 1px solid #ffffff1a; border-radius: 7px; box-shadow: inset 0 2px 5px #0007;
 }
 #title .names input::placeholder { color: #a99f90; opacity: 1; }
 #title .names input:focus { outline: 2px solid #c9b07a; outline-offset: -1px; }
+#title .title-tips { display: flex; align-items: center; gap: 12px; padding: 12px 14px; font-size: 13.5px; color: #d8cfc0; cursor: pointer; }
+#title .title-tips::before {
+  content: '?'; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  font: 700 16px var(--display, inherit); color: #c9b07a; border: 1px solid #c9b07a55; background: radial-gradient(circle at 50% 35%, #ffffff10, #0009);
+}
+/* The box drawn as Grave mode's switch, at the end of the row. */
+#title .title-tips input {
+  appearance: none; -webkit-appearance: none; order: 1; flex: none; position: relative; margin: 0 0 0 auto;
+  width: 40px; height: 22px; border-radius: 999px; background: #2a241d; border: 1px solid #c9b07a44; cursor: pointer; transition: background 0.2s;
+}
+#title .title-tips input::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #8d8473; box-shadow: 0 1px 3px #0008; transition: transform 0.2s, background 0.2s;
+}
+#title .title-tips input:checked { background: #6b5526; border-color: #c9b07a; }
+#title .title-tips input:checked::after { transform: translateX(18px); background: #f1d488; }
+#title .title-tips:has(input:checked) { border-color: #c9b07a66; color: #f3e6c8; }
+#title .title-tips input:focus-visible { outline: 2px solid #c9b07a; outline-offset: 2px; }
+[data-motion=reduce] #title :is(.title-tips input, .title-tips input::after, .names summary::after) { transition: none; }
 /* The run buttons: carved plaques in the display face. The lead one (Continue, or New
    campaign with no save) is gilded and set on its own row on a phone. */
 #title .title-buttons { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
@@ -185,7 +207,15 @@
   #title .title-links button { font-size: 11px; letter-spacing: 0.03em; }
 }
 #title-setup h2 { margin: 0 0 4px; font: 600 15px var(--display, inherit); color: var(--gold); letter-spacing: 0.08em; text-transform: uppercase; }
-#title-setup .setup-warn { margin: 0 0 12px; font-size: 12.5px; color: #c9a0a0; }
+#title-setup .setup-warn {
+  display: flex; align-items: center; gap: 10px; max-width: 460px; margin: 0 auto 14px; padding: 9px 14px; box-sizing: border-box; text-align: left;
+  font-size: 13px; color: #ecc0b4; border: 1px solid #c0645a66; border-radius: 10px; background: #c0645a17;
+}
+#title-setup .setup-warn::before {
+  content: '!'; flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  font-weight: 700; font-size: 12px; color: #1a0e0b; background: #e08a78;
+}
+#title-setup .setup-warn[hidden] { display: none; }
 #title-setup[hidden], #title-main[hidden] { display: none; }
 .history { text-align: left; }
 .history .runs { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 12px; }
