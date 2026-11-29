@@ -20,11 +20,22 @@ export function replayGate(r) {
 export function replayLabel(r, round) {
   if (!r) return;
   el('replay-label').textContent = r.over ? `Replay · ${r.rec.result === 'victory' ? 'won' : 'lost'} in round ${round}` : `Replay · round ${Math.max(1, round)}`;
-  el('replay-pause').textContent = r.paused ? 'Play' : 'Pause';
-  el('replay-pause').disabled = r.over;
+  const pause = el('replay-pause');
+  pause.classList.toggle('paused', r.paused || r.over);
+  pause.setAttribute('aria-label', r.paused ? 'Play' : 'Pause');
+  pause.disabled = r.over;
+  replayProgress(r);
   el('replay-step').disabled = !r.paused || r.over;
   el('replay-play').hidden = !r.link;
   el('replay-speed').textContent = `${REPLAY_SPEEDS[r.speed]}×`;
+}
+
+/** The line under the label: how much of the fight's record has played. */
+export function replayProgress(r) {
+  const fill = el('replay-fill');
+  if (!r || !fill) return;
+  const part = r.over ? 1 : r.log?.length ? Math.min(1, r.at / r.log.length) : 0;
+  fill.style.transform = `scaleX(${part})`;
 }
 
 /** Pause or play on; with `stepTurn`, play to the start of the next turn and pause there. */

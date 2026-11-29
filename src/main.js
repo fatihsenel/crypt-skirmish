@@ -57,7 +57,7 @@ import { announce } from './ui/announce.js';
 import { installDebug, sampleVictory } from './debug.js';
 import { saveLoaded } from './offline.js';
 import { track, setStats, runEvent, abandonEvent, continueEvent, leftEvent, takeInput, perfEvent } from './stats.js';
-import { replayRate as barRate, replayGate as barGate, replayLabel as barLabel, replayPlay as barPlay, replaySpeed } from './ui/replayBar.js';
+import { replayRate as barRate, replayGate as barGate, replayLabel as barLabel, replayPlay as barPlay, replaySpeed, replayProgress as barProgress } from './ui/replayBar.js';
 import { dayKey, dailyPlan, dailyCampaign, partyAt, loadDaily } from './game/daily.js';
 import { weekKey, weeklyPlan, weeklyCampaign } from './game/weekly.js';
 import { CoopLobby, fightFrom } from './ui/coop.js';
@@ -1840,6 +1840,7 @@ async function replayHeroTurn(unit) {
     const cmd = replay.log[replay.at++];
     const r = cmd ? applyCommand(game, cmd) : null;
     if (!r?.ok) return endReplay(); // the record ran out or went astray
+    barProgress(replay);
     if (cmd.type === 'end') return; // the next turn has begun
     hud.turnNote(stepNote(cmd));
     try {

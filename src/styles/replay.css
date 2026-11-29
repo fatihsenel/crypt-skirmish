@@ -28,17 +28,73 @@ body.touch #photo-bar button { min-height: 44px; }
   #photo-bar .photo-hint { flex: 1 1 100%; text-align: center; }
   #photo-bar button { flex: 1 1 0; }
 }
+/* the replay bar: a header (an eye and the round), a gold line of how far the record has
+   played (replayProgress), then the controls: a round Play/Pause, Next turn, speed, Exit */
 #replay-bar {
   position: absolute;
   left: 50%; bottom: calc(14px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
-  width: max-content; max-width: calc(100% - 24px); box-sizing: border-box;
-  padding: 8px 12px;
-  background: var(--panel); border: 1px solid var(--gold); border-radius: 12px;
+  display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+  width: 340px; max-width: calc(100% - 24px); box-sizing: border-box;
+  padding: 10px 14px 12px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(217, 180, 90, 0.1), transparent 60%),
+    linear-gradient(180deg, rgba(34, 27, 33, 0.96), rgba(16, 13, 18, 0.96));
+  border: 1px solid rgba(217, 180, 90, 0.55);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 225, 160, 0.12);
   z-index: 7;
 }
-#replay-label { font: 600 14px var(--display); color: var(--gold); margin-right: 4px; white-space: nowrap; }
-#replay-speed { min-width: 3.2em; font-variant-numeric: tabular-nums; }
-body.touch #replay-bar button { min-height: 44px; }
+#replay-bar::before, #replay-bar::after { /* small gold studs on the top corners */
+  content: ''; position: absolute; top: 7px; width: 4px; height: 4px; border-radius: 50%;
+  background: var(--gold); opacity: 0.55;
+}
+#replay-bar::before { left: 8px; }
+#replay-bar::after { right: 8px; }
+.replay-head { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--gold); }
+.replay-eye { flex: none; opacity: 0.85; }
+#replay-label {
+  font: 600 13px var(--display); color: var(--gold); letter-spacing: 0.08em; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.replay-track { height: 3px; border-radius: 2px; background: rgba(217, 180, 90, 0.16); overflow: hidden; }
+#replay-fill {
+  display: block; height: 100%; transform-origin: left; transform: scaleX(0);
+  background: linear-gradient(90deg, #9c7a32, var(--gold) 70%, #f6dc96);
+  box-shadow: 0 0 6px rgba(217, 180, 90, 0.6);
+  transition: transform 0.35s ease;
+}
+.replay-controls { display: flex; align-items: center; justify-content: center; gap: 10px; }
+#replay-bar button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  margin: 0; box-sizing: border-box;
+}
+#replay-bar .replay-icon {
+  width: 44px; height: 44px; padding: 0; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.04); border-color: rgba(217, 180, 90, 0.35); color: #eadcbc;
+}
+#replay-speed { font: 700 14px var(--body); font-variant-numeric: tabular-nums; }
+#replay-bar .replay-main {
+  width: 54px; height: 54px; padding: 0; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f3d78f, var(--gold) 45%, #9c7a32);
+  border: 1px solid #f6dc96; color: #1a1410;
+  box-shadow: 0 0 0 3px rgba(217, 180, 90, 0.16), 0 4px 14px rgba(217, 180, 90, 0.3);
+}
+#replay-bar .replay-main:hover:not(:disabled) { filter: brightness(1.08); }
+#replay-bar .replay-main:disabled { opacity: 0.45; box-shadow: none; }
+.replay-main .ico-play { display: none; margin-left: 2px; }
+.replay-main.paused .ico-play { display: block; }
+.replay-main.paused .ico-pause { display: none; }
+#replay-bar .replay-exit {
+  height: 44px; padding: 0 14px; border-radius: 22px; margin-left: 6px;
+  background: transparent; border-color: rgba(255, 255, 255, 0.14); color: var(--muted);
+  font-size: 13px;
+}
+#replay-bar .replay-exit:hover { color: #eadcbc; border-color: rgba(217, 180, 90, 0.45); }
+#replay-bar .replay-take {
+  margin-top: 8px; height: 42px; border-radius: 21px; font: 600 13px var(--display); letter-spacing: 0.06em;
+  background: rgba(217, 180, 90, 0.12); border-color: var(--gold); color: var(--gold);
+}
+#replay-bar .replay-take[hidden] { display: none; }
+#replay-bar .replay-icon:disabled { opacity: 0.35; }
 #photo-bar #photo-blur[aria-pressed="true"] { border-color: var(--gold); background: rgba(217, 180, 90, 0.16); }
