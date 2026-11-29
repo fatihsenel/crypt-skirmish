@@ -196,9 +196,9 @@ export class Camp {
   /** The Story / Normal / Hard picker; the choice is remembered for the next new run. */
   renderDifficulty() {
     this.difficulty ??= 'normal';
-    $('#title-difficulty .seg').innerHTML = Object.entries(DIFFICULTIES).map(([id, d]) => `
-      <label><input type="radio" name="difficulty" value="${id}"${id === this.difficulty ? ' checked' : ''}>
-      <span>${esc(d.name)}</span></label>`).join('');
+    $('#title-difficulty .seg').innerHTML = Object.entries(DIFFICULTIES).map(([id, d], i) => `
+      <label class="${id}"><input type="radio" name="difficulty" value="${id}"${id === this.difficulty ? ' checked' : ''}>
+      <span><i aria-hidden="true">${'◆'.repeat(i + 1)}<s>${'◆'.repeat(2 - i)}</s></i><b>${esc(d.name)}</b><small>${esc(d.desc)}</small></span></label>`).join('');
     $('#difficulty-desc').textContent = DIFFICULTIES[this.difficulty].desc;
   }
 

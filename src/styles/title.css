@@ -39,18 +39,36 @@
   font: 600 12px var(--display, inherit); color: var(--gold); letter-spacing: 0.08em; text-transform: uppercase;
 }
 #title .difficulty legend { margin: 0 auto 8px; padding: 0; }
-#title .difficulty .seg {
-  display: inline-flex; border: 1px solid #c9b07a55; border-radius: 8px; overflow: hidden;
-  background: rgba(0, 0, 0, 0.45); color: var(--ink);
-}
-#title .difficulty label { cursor: pointer; }
+/* Difficulty: three cards, each in its colour with its danger in pips; the chosen one lit. */
+#title .difficulty .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 460px; margin: 0 auto; }
+#title .difficulty label { --c: 217, 180, 90; display: flex; cursor: pointer; }
+#title .difficulty .story { --c: 124, 196, 140; }
+#title .difficulty .hard { --c: 228, 104, 80; }
 #title .difficulty input { position: absolute; opacity: 0; pointer-events: none; }
-#title .difficulty span { display: block; padding: 6px 16px; font-size: 13px; }
-#title .difficulty label + label span { border-left: 1px solid #c9b07a55; }
-#title .difficulty label:hover input:not(:checked) + span { background: #c9b07a22; }
-#title .difficulty input:checked + span { background: #c9b07a; color: #1a1410; font-weight: 600; }
-#title .difficulty input:focus-visible + span { outline: 2px solid #c9b07a; outline-offset: -2px; }
-#title .difficulty p { font-size: 13px; margin: 8px 0 0; min-height: 1.2em; color: #d8cfc0; }
+#title .difficulty span {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 8px 11px;
+  border: 1px solid #ffffff1c; border-radius: 10px; background: linear-gradient(180deg, #1e181ee6, #120e13e6);
+  color: #d8cfc0; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+#title .difficulty i { font-style: normal; font-size: 12px; line-height: 1; letter-spacing: 4px; margin-right: -4px; color: rgb(var(--c)); }
+#title .difficulty s { text-decoration: none; opacity: 0.22; }
+#title .difficulty b { font: 600 14px var(--display, inherit); letter-spacing: 0.08em; text-transform: uppercase; color: #f3e6c8; }
+#title .difficulty small { font-size: 11.5px; line-height: 1.35; color: #a99f90; }
+#title .difficulty label:hover span { border-color: rgba(var(--c), 0.5); transform: translateY(-1px); }
+#title .difficulty input:checked + span {
+  border-color: rgb(var(--c)); color: #f3e6c8;
+  background: radial-gradient(100% 80% at 50% 0%, rgba(var(--c), 0.28), transparent 70%), linear-gradient(180deg, #241c22, #140f15);
+  box-shadow: inset 0 1px #ffffff14, 0 0 18px rgba(var(--c), 0.25);
+}
+#title .difficulty input:checked + span small { color: #d8cfc0; }
+#title .difficulty input:focus-visible + span { outline: 2px solid rgb(var(--c)); outline-offset: 2px; }
+#title .difficulty p { display: none; font-size: 13px; margin: 8px 0 0; min-height: 1.2em; color: #d8cfc0; }
+[data-motion=reduce] #title .difficulty span { transition: none; transform: none; }
+/* A phone: the cards keep their names and the chosen one's words go under them. */
+@media (max-width: 600px) {
+  #title .difficulty small { display: none; }
+  #title .difficulty p { display: block; }
+}
 #title .names { margin: 10px auto 16px; max-width: 460px; }
 #title .title-tips {
   display: flex; align-items: center; justify-content: center; gap: 8px;
