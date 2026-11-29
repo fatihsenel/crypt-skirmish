@@ -41,7 +41,7 @@ export class EndBanner {
   }
 
   /** End-of-fight banner. `final`: the last room of the campaign. */
-  show(result, { round, level, final, xp, outro = '', longRest = false, summary = null, awards = [], relic = null, jar = false, daily = null, challenge = null, share = null, recap = null, win = null, replay = false, ngplus = false, ease = null, deep = null, links = true }) {
+  show(result, { round, level, final, xp, outro = '', longRest = false, summary = null, awards = [], relic = null, jar = false, daily = null, challenge = null, share = null, recap = null, win = null, replay = false, ngplus = false, ease = null, deep = null, links = true, graveEnd = false, fallen = null }) {
     this.renderSummary(summary);
     this.renderRecap(recap, win);
     this.cardSummary = summary;
@@ -78,6 +78,13 @@ export class EndBanner {
     $('#banner-relic').hidden = !relic;
     $('#banner').setAttribute('aria-describedby', relic ? 'banner-text banner-relic' : 'banner-text');
     if (relic) $('#banner-relic').innerHTML = `Relic found: <b>${RELICS[relic].name}</b>. ${RELICS[relic].desc}`;
+    // Grave mode: the heroes who died this run, named (relic.js's line keeps its place above).
+    if (fallen?.length && (graveEnd || (won && final))) {
+      const line = `Remembered: ${fallen.map((f) => `<b>${esc(f.name)}</b>`).join(', ')}.`;
+      $('#banner-relic').innerHTML = relic ? `${$('#banner-relic').innerHTML}<br>${line}` : line;
+      $('#banner-relic').hidden = false;
+      $('#banner').setAttribute('aria-describedby', 'banner-text banner-relic');
+    }
     $('#next').hidden = !won || final;
     $('#next').textContent = deep ? 'Back to camp' : 'Continue to the map';
     $('#to-map').hidden = won;
@@ -87,6 +94,13 @@ export class EndBanner {
     $('#ease').hidden = !ease;
     if (ease) $('#ease').textContent = `Try again on ${ease.name}`;
     this.setShare(share);
+    if (graveEnd) { // Grave mode: no one left, the run is over
+      $('#banner-title').textContent = 'The party is lost';
+      $('#banner-text').textContent = `The last of your heroes has fallen in ${level}. In Grave mode the dead stay dead, and this run ends here. It is kept in Past runs.`;
+      $('#restart').hidden = true;
+      $('#ease').hidden = true;
+      $('#to-map').textContent = 'Back to the title';
+    }
     if (deep && !won) { // the dive is over
       $('#banner-text').textContent = `Your party has fallen on floor ${deep.floor} of the Endless Crypt. The deepest floor ever cleared: ${deep.best || 'none yet'}.`;
       $('#restart').hidden = true;

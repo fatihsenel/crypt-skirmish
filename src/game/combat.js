@@ -273,6 +273,8 @@ export class Game extends Spellcasting {
     if (difficulty?.thin && level.thinned) {
       this.grid.spawns = this.grid.spawns.filter((s) => !level.thinned.includes(key(s.x, s.z)));
     }
+    // Grave mode: a hero who died in an earlier fight (party record `dead`) isn't here.
+    if (party) this.grid.spawns = this.grid.spawns.filter((s) => !party[s.code]?.dead);
     const all = [...this.grid.spawns, ...this.grid.corpses];
     const totals = {};
     for (const s of all) totals[s.code] = (totals[s.code] || 0) + 1;

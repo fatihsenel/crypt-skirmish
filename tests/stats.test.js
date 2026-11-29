@@ -129,7 +129,8 @@ describe('play stats', () => {
   it('describe a new run and an abandoned one', () => {
     const c = newCampaign();
     expect(partyCode(c)).toBe('FWRC');
-    expect(runEvent(c)).toEqual(['run-start', { kind: 'new', difficulty: 'normal', tier: 0, party: 'FWRC' }]);
+    expect(runEvent(c)).toEqual(['run-start', { kind: 'new', difficulty: 'normal', tier: 0, party: 'FWRC', grave: false }]);
+    expect(runEvent(newCampaign('normal', {}, {}, { grave: true }))[1].grave).toBe(true);
     expect(abandonEvent({ ...c, at: 'nest', cleared: ['crypt', 'warren', 'nest'] })).toEqual(['run-abandon', { room: 'nest', cleared: 3, difficulty: 'normal', tier: 0 }]);
   });
 

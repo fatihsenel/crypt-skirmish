@@ -60,7 +60,7 @@ const EVENT_NEWS = {
 };
 
 /** One line on what each swappable class brings, for the title screen's class picker. */
-const CLASS_BLURB = {
+export const CLASS_BLURB = {
   F: 'Fighter: the most HP, Second Wind to heal mid-fight, Extra Attack at level 5.',
   P: 'Paladin: Divine Smite burns spell slots for radiant damage, Lay on Hands and Shield of Faith protect the party, Aura of Protection at level 6.',
   W: 'Wizard: the most spell slots: Magic Missile, Burning Hands, Misty Step and Shield, then Fireball and Lightning Bolt at level 5.',
@@ -88,8 +88,9 @@ function focusKey(el) {
 const nameLabel = (cls) => `${TEMPLATES[cls].cls}’s name (${TEMPLATES[cls].name} if left blank)`;
 
 export class Camp {
-  constructor({ onEnter, onEquip, onUnequip, onNewCampaign, onContinue, onDaily, onWeekly, onWatch, onShareFight, onNewGamePlus, onTrade, onTown, onEndless, onEndDive, onPick, onStyle, onPath, onCoop }) {
-    this.h = { onEnter, onEquip, onUnequip, onNewCampaign, onContinue, onDaily, onWeekly, onWatch, onShareFight, onNewGamePlus, onTrade, onTown, onEndless, onEndDive, onPick, onStyle, onPath, onCoop };
+  /** `h`: the handlers (onEnter, onEquip, onNewCampaign, onRaise, onRecruit, …), filled in by main.js. */
+  constructor(h) {
+    this.h = h;
     this.selected = null;
     this.confirmNew = false;
     $('#camp').addEventListener('click', (ev) => this.onClick(ev));
@@ -149,7 +150,7 @@ export class Camp {
       }
       if (b?.id === 'title-new') this.titleStep('setup');
       if (b?.id === 'setup-back') this.titleStep('main');
-      if (b?.id === 'setup-start') this.h.onNewCampaign(this.difficulty, this.names(), { ...this.classes });
+      if (b?.id === 'setup-start') this.h.onNewCampaign(this.difficulty, this.names(), { ...this.classes }, { grave: this.grave });
       if (b?.id === 'title-runs') this.runsPanel.open(b);
       if (b?.id === 'title-achievements') this.awardsPanel.open(b);
       if (b?.dataset.cls) this.pickClass(b.dataset.slot, b.dataset.cls);
@@ -187,6 +188,7 @@ export class Camp {
     $('#title-main').hidden = step !== 'main';
     $('#title-setup').hidden = step !== 'setup';
     $(step === 'setup' ? '#setup-start' : '#title-new').focus();
+    if (step === 'setup') import('./grave.js').then((m) => m.graveSwitch(this)); // Grave mode's switch
   }
 
   /** The Story / Normal / Hard picker; the choice is remembered for the next new run. */
@@ -396,6 +398,7 @@ export class Camp {
         + `</li>`;
     }).join('');
     // The class portraits come with the HUD's icons, off the title's budget: letters until then.
+    if (runs.some((r) => r.grave)) import('./grave.js').then((m) => m.markRuns(box, runs)); // Grave runs and their fallen
     import('./icons.js').then(({ unitIcon }) => {
       for (const f of box.querySelectorAll('.run-face[data-code]:not(.drawn)')) {
         if (!f.dataset.code) continue;
@@ -432,6 +435,7 @@ export class Camp {
     markMapEdges(map);
     $('#camp-room').innerHTML = deep ? this.floorHtml(state) : this.roomHtml(state);
     $('#camp-party').innerHTML = this.partyHtml(state);
+    if (state.grave) import('./grave.js').then((m) => m.fillGrave(this)); // the fallen's cards (ui/grave.js)
     $('#camp-pack').innerHTML = this.packHtml(state);
     $('#camp-pack-box').hidden = !state.pack.length; // nothing to hand out
     const relics = state.relics ?? [];
@@ -646,6 +650,7 @@ export class Camp {
   partyHtml(state) {
     return HERO_CODES.map((code) => {
       const rec = state.party[code];
+      if (rec.dead) return `<div class="hero-card ${code} fallen" data-fallen="${code}"></div>`;
       const u = heroUnit(code, rec);
       const pct = Math.max(0, (u.hp / u.maxHp) * 100);
       const slots = Object.entries(u.slotMax).map(([l, max]) => {

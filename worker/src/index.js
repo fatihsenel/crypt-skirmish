@@ -43,7 +43,7 @@ const FIGHT = ['room', 'mode', 'difficulty', 'tier', 'party', 'rounds', 'standin
 /** The events the game sends and the properties counted for each; anything else is dropped. */
 const TALLY_EVENTS = {
   visit: ['returning'], // played in this browser before
-  'run-start': ['kind', 'difficulty', 'tier', 'party'],
+  'run-start': ['kind', 'difficulty', 'tier', 'party', 'grave'],
   'run-continue': ['room', 'cleared', 'difficulty', 'tier', 'midFight'],
   'run-abandon': ['room', 'cleared', 'difficulty', 'tier'],
   'fight-won': FIGHT,
@@ -53,6 +53,9 @@ const TALLY_EVENTS = {
   stop: ['stop', 'choice', 'difficulty'],
   'ease-offered': ['room', 'difficulty'], // the Defeat banner's offer after 3 losses in a room
   'ease-taken': ['room', 'from', 'to'],
+  'hero-raised': ['room', 'difficulty'], // Grave mode: the temple raised a fallen hero
+  'hero-recruited': ['cls', 'level'], // or a recruit took their place
+  'run-fallen': ['room', 'difficulty', 'tier'], // a Grave run with no one left
   'daily-start': ['mode', 'room'],
   'challenge-played': ['room'],
   'replay-watched': ['from', 'room'],

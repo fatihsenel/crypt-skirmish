@@ -151,3 +151,51 @@ describe('the village in a run together', () => {
     expect(run.step(['town', 'mill']).ok).toBe(false);
   });
 });
+
+describe('a run together in Grave mode', () => {
+  const GRAVE = { ...SPEC, grave: true };
+  /** A Grave run standing at the Sanctum with R dead and `gold`. */
+  const widowed = (gold) => {
+    const run = new CoopRun(GRAVE);
+    Object.assign(run.state, { at: 'sanctum', cleared: ['crypt', 'warren', 'chapel', 'sanctum'], gold });
+    run.state.party.R = { ...run.state.party.R, dead: { room: 'warren', round: 3, by: null }, alive: false, hp: 0 };
+    return run;
+  };
+
+  it('takes the host’s Grave mode, rebuilt the same', () => {
+    expect(new CoopRun(GRAVE).state.grave).toBe(true);
+    expect(new CoopRun(SPEC).state.grave).toBeUndefined();
+    expect(rebuildRun(GRAVE, []).run.state.grave).toBe(true);
+  });
+
+  it('raising is a vote, recruiting a player’s own step', () => {
+    expect(keyAct(voteKey(['raise', 'R']))).toEqual(['raise', 'R']);
+    expect(keyAct(voteKey(['recruit', 'R', 'A', 'Mira']))).toBeNull();
+  });
+
+  it('raises the dead with the party’s gold, and skips a raise it can’t pay', () => {
+    const poor = widowed(10);
+    expect(poor.step(['raise', 'R']).ok).toBe(false);
+    expect(poor.state.party.R.dead).toBeDefined();
+    const run = widowed(300);
+    expect(run.step(['raise', 'R']).ok).toBe(true);
+    expect(run.state.party.R.dead).toBeUndefined();
+    expect(run.state.gold).toBe(200);
+  });
+
+  it('a recruit takes a dead hero’s place', () => {
+    const run = widowed(0);
+    expect(run.step(['recruit', 'R', 'M', 'Mira']).ok).toBe(true);
+    expect(run.state.party.R).toMatchObject({ cls: 'M', name: 'Mira', alive: true });
+    expect(run.step(['recruit', 'R', 'A', 'Again']).ok).toBe(false);
+  });
+
+  it('ends when no hero is left', () => {
+    const run = widowed(0);
+    for (const c of ['F', 'W', 'C']) run.state.party[c] = { ...run.state.party[c], dead: { room: 'sanctum', round: 1, by: null }, alive: false, hp: 0 };
+    run.fight = { node: 'sanctum', seed: 1, n: 1 };
+    run.fightOver({ over: 'defeat', round: 2, units: [], rules: RULES });
+    expect(run.phase).toBe('done');
+    expect(run.problem(['retry'])).toBe('Not now');
+  });
+});

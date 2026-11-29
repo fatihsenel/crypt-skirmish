@@ -36,6 +36,7 @@ export function cleanParty(party) {
       potions: int(r.potions, 0, 99) ? r.potions : 0,
       items: r.items.filter((i) => typeof i === 'string' && Object.hasOwn(ITEMS, i)),
     };
+    if (r.dead) h.dead = true; // Grave mode: died before this fight, left out of it
     if (CLASS_CHOICES[code].includes(r.cls) && r.cls !== code) h.cls = r.cls;
     if (int(r.layOnHands, 0, 200)) h.layOnHands = r.layOnHands;
     for (const f of ['flasks', 'caltrops']) if (int(r[f], 1, 99)) h[f] = r[f];

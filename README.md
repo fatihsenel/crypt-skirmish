@@ -370,6 +370,19 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
   item of your choice from the run, or nothing, and the relics come along. Every win adds a
   tier (Hard NG+1, NG+2, …): monsters get 10% more hit points per tier, and +1 to hit and
   damage.
+- **Grave mode:** a switch in New campaign. A hero who truly dies (three failed death saves,
+  or a blow that would leave them at minus their HP maximum) stays dead: their gear goes to
+  the pack, their potions, supplies and scrolls to the living, and the party fights on
+  without them.
+  - At a long rest (a rest stop or an act's end) the temple raises a fallen hero for gold, at
+    half HP with no spell slots: 100 gold, 100 more each time (a rebuilt temple takes a
+    quarter off).
+  - Or a recruit takes their place for good, any time between fights: one of that place's
+    three classes, two levels below the party (level 3 at least), with no gear.
+  - The camp shows the fallen on tombstone cards and the memorial under the party; the end
+    banner and Past runs remember them. When the last hero dies, the run is over.
+  - New Game+ keeps the mode. In a run together, raising is a vote and a recruit is the seat's
+    player's own choice.
 - **Elites:** from NG+2, the strongest monster in each room is an elite, with a gold band on
   its base, a gold edge on its portrait and one trait: Regenerating, Relentless, Frenzied,
   Swift, Warded or Barbed.
@@ -872,6 +885,9 @@ A few things differ from the SRD to keep the game simple.
   penalty for noisy armor.
 - New Game+ is not from the SRD: each tier adds 10% to monster hit points (on top of the
   difficulty's), and from the first tier their weapon attack and damage rolls get +1.
+- Grave mode is not from the SRD: there are no Revivify or Raise Dead spells; the temple
+  raises the dead at a long rest for gold, at half HP with no spell slots, and recruits join
+  two levels below the party.
 - Elites (NG+2 and deeper) are not from the SRD: the room's monster worth the most XP gets a
   trait (regains 5 HP a turn; stays on 1 HP once; one more attack; +10 ft speed; +2 AC and no
   frightened, prone or poisoned; or 3 piercing damage, no roll, to a foe that hits it with a
@@ -1003,6 +1019,7 @@ src/
     story.js         the scenes between fights, their choices and the ending they make
     shop.js          gold for each room, and what the pedlar sells and pays
     town.js          the village rebuilt between acts: its stages, costs and gifts
+    grave.js         Grave mode: deaths kept between fights, the temple's raising, recruits
     endless.js       the Endless Crypt: floors made from a seed, the dive's state and its save
     maps.js          the rooms as ASCII maps
     combat.js        Game: turns, movement, attacks, events
@@ -1094,6 +1111,7 @@ src/
     bestiaryLabel.js the bestiary buttons' label: how many met, and the new-entry dot
     shop.js          the pedlar's panel: buy and sell (loaded with the game, with styles/shop.css)
     town.js          the village's panel: rebuild the smith, temple and library (with styles/town.css)
+    grave.js         Grave mode's switch, fallen cards, memorial and Past runs marks (with styles/grave.css)
     banner.js        the end-of-fight banner: result, recap, run summary, Copy result, Save image, Copy log
     overlay.js       panels over the screen (bestiary, past runs, achievements, New Game+)
     icons.js         portrait icons for the turn order

@@ -13,6 +13,7 @@ import { ELITE_TRAITS, eliteTrait, RULES } from './elites.js';
 import { goldFor, cleanGold, readers } from './shop.js';
 import { stageOf, cleanTown } from './town.js';
 import { storyHas, heskTends, cleanStory, TENDING } from './story.js';
+import { recordDeaths, livingCodes, cleanGrave } from './grave.js';
 
 export const SAVE_VERSION = 1;
 export const HERO_CODES = ['F', 'W', 'R', 'C'];
@@ -261,7 +262,7 @@ export function takeEvent(prev, id, opt) {
   if (problem) throw new Error(problem);
   const state = clone(prev);
   const report = { event: id, option: opt, loot: [] };
-  const byPotions = (most) => [...HERO_CODES].sort((a, b) => (state.party[most ? b : a].potions - state.party[most ? a : b].potions));
+  const byPotions = (most) => livingCodes(state).sort((a, b) => (state.party[most ? b : a].potions - state.party[most ? a : b].potions));
   if (id === 'pilgrim' && opt === 'tend') {
     state.party[byPotions(true)[0]].potions--;
     state.pilgrim = 'owed';
@@ -271,7 +272,7 @@ export function takeEvent(prev, id, opt) {
     state.pilgrim = 'robbed';
   }
   if (id === 'altar') {
-    for (const code of HERO_CODES) {
+    for (const code of livingCodes(state)) {
       const rec = state.party[code];
       rec.hp = Math.max(1, rec.hp - Math.floor(restedHero(code, rec).maxHp / 4));
       if (!rec.items.includes('altarBlessing')) rec.items.push('altarBlessing');
@@ -371,7 +372,7 @@ export function recordDefeat(prev, game, nodeId) {
   state.stats.lost++;
   state.stats.rounds += game.round;
   if (nodeId) state.fails = { ...state.fails, [nodeId]: (state.fails?.[nodeId] ?? 0) + 1 }; // for easeOffer
-  return state;
+  return recordDeaths(state, game, nodeId); // Grave mode: a lost fight's dead stay dead on the retry
 }
 
 /** Losses in one room before the Defeat banner offers to lower the run's difficulty. */
@@ -429,7 +430,7 @@ export function runSummary(state) {
  * `names` may rename heroes, e.g. { F: 'Tamsin' }; blank or unusable names keep the default.
  * `classes` may swap a slot's class, e.g. { F: 'P' } for a Paladin instead of the Fighter.
  */
-export function newCampaign(difficulty = 'normal', names = {}, classes = {}) {
+export function newCampaign(difficulty = 'normal', names = {}, classes = {}, opts = {}) {
   const party = {};
   for (const code of HERO_CODES) {
     const cls = classOf(code, { cls: classes[code] });
@@ -440,7 +441,10 @@ export function newCampaign(difficulty = 'normal', names = {}, classes = {}) {
     const name = cleanName(names[code]);
     if (name) party[code].name = name;
   }
-  return { v: SAVE_VERSION, at: null, cleared: [], xp: 0, party, pack: [], relics: [], done: false, difficulty, tier: 0, gold: 0, town: { smith: 0, temple: 0, library: 0 }, stats: blankStats() };
+  const state = { v: SAVE_VERSION, at: null, cleared: [], xp: 0, party, pack: [], relics: [], done: false, difficulty, tier: 0, gold: 0, town: { smith: 0, temple: 0, library: 0 }, stats: blankStats() };
+  // Grave mode (game/grave.js): heroes who die stay dead.
+  if (opts.grave === true) Object.assign(state, { grave: true, fallen: [], raised: 0 });
+  return state;
 }
 
 /** The items each hero may carry into New Game+: what they have equipped, if a fresh hero of their class can use it. */
@@ -466,7 +470,7 @@ export function newGamePlus(won, keep = {}) {
     if (won.party[code].cls) classes[code] = won.party[code].cls;
   }
   // The bosses' relics come along too.
-  let state = { ...newCampaign(won.difficulty, names, classes), tier: Math.min(MAX_TIER, (won.tier ?? 0) + 1), relics: cleanRelics(won.relics) };
+  let state = { ...newCampaign(won.difficulty, names, classes, { grave: won.grave === true }), tier: Math.min(MAX_TIER, (won.tier ?? 0) + 1), relics: cleanRelics(won.relics) };
   const allowed = heirloomChoices(won);
   for (const code of HERO_CODES) {
     const id = keep[code];
@@ -518,10 +522,10 @@ const clone = (s) => structuredClone(s);
  * Returns { state, report: { xp, total, levelUps: [{ code, name, level, note }], loot, potions, longRest, relic } }.
  */
 export function completeFight(prev, id, game) {
-  const state = clone(prev);
+  const state = recordDeaths(clone(prev), game, id); // Grave mode: the dead stay dead
   const carried = game.partyState();
   for (const code of HERO_CODES) {
-    if (!carried[code]) continue;
+    if (!carried[code] || state.party[code].dead) continue;
     const rec = { ...state.party[code], ...carried[code] };
     const max = restedHero(code, rec).maxHp;
     // Half of the missing HP back; Nekhet's Embalming Jar makes it three-quarters.
@@ -543,7 +547,7 @@ export function completeFight(prev, id, game) {
   const levelUps = [];
   for (const code of HERO_CODES) {
     const rec = state.party[code];
-    if (rec.level >= target) continue;
+    if (rec.level >= target || rec.dead) continue;
     const before = restedHero(code, rec);
     const after = restedHero(code, rec, target);
     rec.hp += after.maxHp - before.maxHp;
@@ -573,14 +577,14 @@ export function completeFight(prev, id, game) {
     if (c.opened || c.mimic) continue; // a sleeping mimic is best left alone
     for (const item of c.loot) {
       if (ITEMS[item]?.kind === 'scroll') { // rules 10: to a hero who can read it (none: left behind)
-        const can = HERO_CODES.filter((code) => readsScroll(classOf(code, state.party[code]), item));
+        const can = livingCodes(state).filter((code) => readsScroll(classOf(code, state.party[code]), item));
         const code = can.reduce((a, b) => (!a || (state.party[b].scrolls?.length ?? 0) < (state.party[a].scrolls?.length ?? 0) ? b : a), null);
         if (code) (state.party[code].scrolls ??= []).push(item);
       } else if (item !== 'potion') loot.push(item);
       else {
         potions++;
-        const code = HERO_CODES.reduce((a, b) => (state.party[b].potions < state.party[a].potions ? b : a));
-        state.party[code].potions++;
+        const code = livingCodes(state).reduce((a, b) => (state.party[b].potions < state.party[a].potions ? b : a), livingCodes(state)[0]);
+        if (code) state.party[code].potions++;
       }
     }
   }
@@ -611,7 +615,7 @@ export function completeFight(prev, id, game) {
   // Hesk the gravedigger (game/story.js), if he follows the party, patches them up too.
   const tended = heskTends(state) && !longRest && node.next.length > 0;
   if (tended) {
-    for (const code of HERO_CODES) {
+    for (const code of livingCodes(state)) {
       const rec = state.party[code];
       rec.hp = Math.min(restedHero(code, rec).maxHp, rec.hp + TENDING);
     }
@@ -636,7 +640,7 @@ function villageGifts(state, id, actEnd, between) {
   const temple = stageOf(state, 'temple');
   const library = stageOf(state, 'library');
   const t = { hp: 0, slots: false, potions: false, scrolls: [] };
-  for (const code of HERO_CODES) {
+  for (const code of livingCodes(state)) {
     const rec = state.party[code];
     const u = restedHero(code, rec);
     if (between && temple >= 1) {
@@ -672,7 +676,7 @@ export function fightRelics(state) {
 /** Everyone back to full HP and spell slots, and a spent Phylactery wakes. */
 export function restParty(state) {
   delete state.phylacterySpent;
-  for (const code of HERO_CODES) {
+  for (const code of livingCodes(state)) { // Grave mode: no rest wakes the dead
     const rec = state.party[code];
     const u = restedHero(code, rec);
     Object.assign(rec, { hp: u.maxHp, alive: true, slots: { ...u.slotMax } });
@@ -693,6 +697,7 @@ export function takeRest(prev, id) {
 export function equipProblem(state, i, code) {
   const id = state.pack[i];
   if (!id || ITEMS[id]?.kind !== 'gear') return 'Nothing to equip';
+  if (state.party[code]?.dead) return 'Fallen'; // Grave mode
   if (state.party[code].items.includes(id)) return 'Already has one';
   if (id.startsWith('weaponPlus') && state.party[code].items.some((i) => i.startsWith('weaponPlus'))) {
     return 'Already has a runed weapon';
@@ -912,6 +917,7 @@ export function parseSave(text) {
     s.relics = cleanRelics(s.relics ?? s.cleared.map((c) => (NODES[c].boss ? relicFrom(NODES[c].level) : null)));
     if (s.phylacterySpent !== true) delete s.phylacterySpent; // kept only while spent
     if (!['owed', 'repaid', 'robbed'].includes(s.pilgrim)) delete s.pilgrim;
+    cleanGrave(s); // Grave mode's fields (game/grave.js), after the party is checked
     s.story = cleanStory(s.story); // the choices made between fights (game/story.js)
     if (!s.story) delete s.story;
     // Losses per room (easeOffer): whole numbers for real rooms only.

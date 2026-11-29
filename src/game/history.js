@@ -3,7 +3,7 @@
 // room can be retried), so a run ends only by winning the final room or by being abandoned
 // (Abandon run at camp, or a new campaign replacing the save).
 
-import { runSummary, nodeName, DIFFICULTIES, MAX_TIER, difficultyLabel } from './campaign.js';
+import { runSummary, nodeName, NODES, DIFFICULTIES, MAX_TIER, difficultyLabel } from './campaign.js';
 import { cleanRelics } from './items.js';
 
 export const HISTORY_KEY = 'crypt-skirmish:history';
@@ -32,12 +32,13 @@ export function watchable(fight) {
 }
 
 /**
- * The record of a run that just ended. `result` is 'won' or 'abandoned'; `when` is a
- * timestamp (ms). Returns null for an abandoned run that never won a room: nothing to remember.
+ * The record of a run that just ended. `result` is 'won', 'abandoned' or 'fallen' (Grave mode,
+ * every hero dead); `when` is a timestamp (ms). Returns null for an abandoned run that never won
+ * a room: nothing to remember. A Grave run keeps its dead (`fallen`).
  */
 export function runRecord(state, result, when, fight = null) {
   const s = runSummary(state);
-  if (result !== 'won' && s.won === 0) return null;
+  if (result === 'abandoned' && s.won === 0) return null;
   const mvp = [...s.heroes].sort((a, b) => b.damage - a.damage)[0];
   return {
     when,
@@ -53,6 +54,7 @@ export function runRecord(state, result, when, fight = null) {
     heroes: s.heroes.map((h) => ({ name: h.name, cls: h.cls, level: h.level })),
     mvp: mvp?.damage > 0 ? { name: mvp.name, damage: mvp.damage } : null,
     fight: watchable(fight),
+    ...(state.grave === true && { grave: true, fallen: (state.fallen ?? []).map((f) => ({ name: f.name, cls: f.cls, level: f.level, room: NODES[f.room] ? nodeName(f.room) : f.room })) }),
   };
 }
 

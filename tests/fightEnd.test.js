@@ -46,6 +46,29 @@ describe('the end of a fight', () => {
     expect(end.banner.win).toBeNull();
   });
 
+  it('Grave mode: the last hero dead ends the run, with no retry offered', () => {
+    const game = new Game(['#####', '#Fg.#', '#####'], { senses: false, rng: () => 0.999 });
+    game.start();
+    const [f, g] = game.units;
+    f.hp = 1;
+    f.maxHp = 1; // the blow leaves more than the HP maximum over: dead, not dying
+    game.attack(g, f, g.attacks[0]);
+    expect(game.over).toBe('defeat');
+    const run = newCampaign('normal', {}, {}, { grave: true });
+    for (const c of ['W', 'R', 'C']) Object.assign(run.party[c], { dead: { room: 'crypt', round: 1, by: 'g' }, alive: false, hp: 0 });
+    run.fails = { [START_NODE]: 2 };
+    const ctx = base(game, { campaign: run, saving: true });
+    const end = settleFight(ctx);
+    expect(end.banner.graveEnd).toBe(true);
+    expect(end.banner.ease).toBeNull();
+    expect(end.banner.fallen.map((h) => h.name)).toContain(f.name);
+    expect(ctx.store.clearSave).toHaveBeenCalled();
+    expect(ctx.store.writeSave).not.toHaveBeenCalled();
+    // One hero still standing somewhere: the run goes on.
+    const two = settleFight(base(finished('monsters'), { campaign: newCampaign('normal', {}, {}, { grave: true }), saving: true }));
+    expect(two.banner.graveEnd).toBe(false);
+  });
+
   it('a third loss in the same room of a real run offers the rest of it one difficulty down', () => {
     const run = { ...newCampaign('normal'), fails: { [START_NODE]: 2 } };
     const third = settleFight(base(finished('monsters'), { campaign: run, saving: true }));

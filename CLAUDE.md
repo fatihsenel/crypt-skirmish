@@ -448,6 +448,15 @@ server on 5173.
   or `villageGifts` in `completeFight` (between rooms, or at an act's end; never in a fight, so
   no `RULES` bump). The campaign's `town` (`cleanTown` in `parseSave`); `ui/town.js` is the
   panel (`onTown`), and in a run together a `town` step settled by vote (`GROUP_ACTS`).
+- **Grave mode:** `game/grave.js` (`state.grave`, opt-in, no `RULES` bump). A true death (a hero
+  unit `!alive && !dying`, rules 2 and up: `deathsIn`) is written down by `recordDeaths` from
+  `completeFight` and `recordDefeat`: the party record's `dead`, the run's `fallen`; the Game
+  constructor leaves out a slot whose record is `dead`, and healing, gifts and loot go to
+  `livingCodes`. `raiseHero` (at a long rest, `raiseCost`) and `recruitHero` change the record;
+  `settleFight` ends the run (`'fallen'` in Past runs, `graveEnd` on the banner) when no one is
+  left. The screens are `ui/grave.js` with `styles/grave.css`, loaded lazily (`graveSwitch`,
+  `fillGrave` filling `partyHtml`'s empty `data-fallen` cards, `markRuns`), since the title is
+  at its budget. In a run together `raise` is a vote and `recruit` a player's own step.
 - **Stop with no fight:** a node of `kind: 'event'` in `NODES`, its words and options in
   `EVENTS`, and its rule in `takeEvent` and `eventProblem` (`game/campaign.js`); the camp
   draws its options as buttons (`data-enter="altar:offer"`) and `EVENT_NEWS` in `camp.js` says

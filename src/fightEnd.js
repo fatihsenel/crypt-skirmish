@@ -11,6 +11,7 @@ import { storyOutro } from './game/story.js';
 import { fightRecap, winRecap } from './game/recap.js';
 import { recordBlows, loadBestiary, slainTotal, loadElitesSlain } from './game/bestiary.js';
 import { recordRun, saveLastFight } from './game/history.js';
+import { livingCodes } from './game/grave.js';
 import { unlock } from './game/achievements.js';
 import { challengeText, encodeFight, MAX_LINK_CODE } from './game/fightLink.js';
 import { recordDaily, streak, shareText, recordBestFight } from './game/daily.js';
@@ -36,6 +37,7 @@ export function settleFight({ game, nodeId, campaign, record, daily, challenge, 
   let summary = null;
   let awards = []; // achievements unlocked by this fight (none on test runs)
   let share = null; // a won campaign's text to share
+  let graveEnd = false; // Grave mode: every hero dead, the run over
   // A boss leaves its relic behind (completeFight adds it to the run).
   const dropped = won && campaign && !daily && !challenge && NODES[nodeId]?.boss ? relicFrom(level.id) : null;
   const relic = dropped && !(campaign.relics ?? []).includes(dropped) ? dropped : null;
@@ -57,7 +59,15 @@ export function settleFight({ game, nodeId, campaign, record, daily, challenge, 
     store.clearEndless(); // the dive ends where the party falls
   } else if (campaign) {
     campaign = recordDefeat(campaign, game, nodeId);
-    store.writeSave(campaign);
+    if (campaign.grave && !livingCodes(campaign).length) {
+      // Grave mode with no one left: the run is over, its heroes on the memorial.
+      if (saving) {
+        recordRun(campaign, 'fallen');
+        trackAll([['run-fallen', { room: nodeId, difficulty: campaign.difficulty, tier: campaign.tier ?? 0 }]]);
+      }
+      store.clearSave();
+      graveEnd = true;
+    } else store.writeSave(campaign);
   }
   // Anonymous play stats: real runs, dailies and linked fights, not test fights. A lost run or
   // daily also sends its replay, without names (the ?losses page).
@@ -72,13 +82,14 @@ export function settleFight({ game, nodeId, campaign, record, daily, challenge, 
   const dailyResult = daily ? settleDaily(game, nodeId, daily, level, record, awards) : null;
   const versus = challenge && challengeText(challenge.theirs, { won, rounds: game.round }, level.name);
   // Lost this room again and again in a real run: offer the rest of it one difficulty down.
-  const ease = !won && saving && campaign && !daily && !challenge && !deep ? easeOffer(campaign, nodeId) : null;
+  const ease = !won && saving && campaign && !daily && !challenge && !deep && !graveEnd ? easeOffer(campaign, nodeId) : null;
   const banner = {
     round: game.round, level: level.name, final, xp: game.xpEarned(), outro: final && won ? storyOutro(campaign, level.outro) : level.outro,
     longRest: deep ? restFloor(campaign.endless.floor) : !!NODES[nodeId]?.actBreak,
     deep: deep && { floor: campaign.endless.floor, best: loadBestFloor() }, links: !deep,
     summary, awards, relic, jar: !!campaign?.relics?.includes('jar') && !daily && !challenge, daily: dailyResult, challenge: versus, share, replay: !!record, recap: won ? null : fightRecap(game),
     win: won && !summary ? winRecap(game) : null,
+    graveEnd, fallen: campaign?.grave ? campaign.fallen ?? [] : null,
     ngplus: !!summary && saving && !!campaign?.done,
     ease: ease && { to: ease, name: DIFFICULTIES[ease].name, desc: DIFFICULTIES[ease].desc },
   };

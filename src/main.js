@@ -8,9 +8,10 @@ import { LEVELS } from './game/maps.js';
 import { Grid } from './game/grid.js';
 import {
   NODES, DIFFICULTIES, newCampaign, completeFight, takeRest, equip, unequip, choosePick, chooseStyle, choosePath, settlePicks, serialize,
-  choices, START_NODE, runDifficulty, newGamePlus, fightRelics, takeEvent, eventProblem, easeRun, easeOffer,
+  choices, START_NODE, runDifficulty, newGamePlus, fightRelics, takeEvent, eventProblem, easeRun, easeOffer, heroName,
 } from './game/campaign.js';
 import { pendingScene, sceneProblem, takeScene } from './game/story.js';
+import { raiseHero, recruitHero, livingCodes } from './game/grave.js';
 import { Heirlooms } from './ui/heirlooms.js';
 import { applyCommand, monsterTurn, heroFell, replayFight, fightCheck, newSeed } from './game/replay.js';
 import { key } from './game/grid.js';
@@ -185,6 +186,7 @@ const hud = new Hud({
     if (coop?.run && game?.over === 'defeat') return coopVote('camp');
     if (coop) return coop.link.host ? coop.link.send({ t: 'lobby' }) : lobby.leave(); // the lobby, or out of the room
     if (daily || challenge || (campaign?.endless && game?.over === 'defeat')) return backToTitle(); // a dive ends where it falls
+    if (campaign?.grave && game?.over === 'defeat' && !livingCodes(campaign).length) return backToTitle(); // so does a Grave run with no one left
     sfx.ui();
     showCamp(null);
   },
@@ -249,6 +251,27 @@ Object.assign(later, {
     writeSave(campaign);
     camp.show(campaign);
   },
+  // Grave mode (game/grave.js): the temple raises a fallen hero (a vote in a run together: it
+  // spends everyone's gold), or a recruit takes their place (that seat's player's own step).
+  onRaise: (code) => {
+    if (coop?.run) {
+      coopVote(voteKey(['raise', code]));
+      return coopMarks();
+    }
+    sfx.heal();
+    campaign = raiseHero(campaign, code);
+    writeSave(campaign);
+    camp.show(campaign);
+    track('hero-raised', { room: campaign.at, difficulty: campaign.difficulty });
+  },
+  onRecruit: (code, cls, name) => {
+    if (coop?.run) return coopOwn(['recruit', code, cls, name ?? ''], code);
+    sfx.levelUp();
+    campaign = recruitHero(campaign, code, cls, name);
+    writeSave(campaign);
+    camp.show(campaign);
+    track('hero-recruited', { cls, level: campaign.party[code].level });
+  },
   onPath: (code, path) => {
     if (coop?.run) return coopOwn(['path', code, path], code);
     sfx.ui();
@@ -268,7 +291,7 @@ Object.assign(later, {
   onEndless: () => startEndless(),
   onCoop: (button) => lobby.show(button),
   onEndDive: () => endDive(),
-  onNewCampaign: (difficulty, names, classes) => startCampaign(difficulty, names, classes),
+  onNewCampaign: (difficulty, names, classes, opts) => startCampaign(difficulty, names, classes, opts),
   onDaily: () => startDaily(),
   onWeekly: () => startDaily(true),
   onWatch: (f) => watchFromTitle(f),
@@ -335,7 +358,7 @@ window.addEventListener('keydown', (ev) => {
   else if (!document.getElementById('banner-emblem').hidden) bannerLogo?.poke();
 });
 
-function startCampaign(difficulty, names, classes) {
+function startCampaign(difficulty, names, classes, opts) {
   sfx.ui();
   saving = true;
   daily = null;
@@ -348,7 +371,7 @@ function startCampaign(difficulty, names, classes) {
   }
   clearLastFight(); // whatever it was, it isn't this run's
   setWonRun(null); // a new campaign closes the way to New Game+
-  campaign = newCampaign(difficulty, names, classes);
+  campaign = newCampaign(difficulty, names, classes, opts);
   writeSave(campaign);
   track(...runEvent(campaign));
   showCamp(null);
@@ -1997,7 +2020,7 @@ function coopStepped([kind], r) {
   if (kind === 'buy' || kind === 'sell' || kind === 'equip' || kind === 'unequip') sfx.chest();
   else if (kind === 'pick') sfx.levelUp();
   else if (kind === 'style' || kind === 'path') sfx.ui();
-  if (['buy', 'sell', 'equip', 'unequip', 'pick', 'style', 'path'].includes(kind)) { // a player's own: the camp as it was
+  if (['buy', 'sell', 'equip', 'unequip', 'pick', 'style', 'path', 'recruit'].includes(kind)) { // a player's own: the camp as it was
     camp.show(campaign);
     if (shop.isOpen) shop.draw();
     return;
@@ -2009,6 +2032,11 @@ function coopStepped([kind], r) {
     town.news(r.report.built);
     hud.toast(`${TOWN[r.report.built].name} rebuilt.`);
     return;
+  }
+  if (kind === 'raise') { // the temple raised a fallen hero, by vote
+    sfx.heal();
+    camp.show(campaign);
+    return hud.toast(`${heroName(r.report.raised, campaign.party[r.report.raised])} rises again.`);
   }
   if (kind === 'rest') sfx.heal();
   else if (kind === 'event' || kind === 'scene') sfx.discover();
@@ -2091,6 +2119,7 @@ function coopMarks() {
   };
   for (const b of document.querySelectorAll('[data-enter]')) mark(b, run ? voteKey(enterAct(campaign, b.dataset.enter)) : '');
   for (const b of document.querySelectorAll('[data-build]')) mark(b, run ? `town:${b.dataset.build}` : '');
+  for (const b of document.querySelectorAll('[data-raise]')) mark(b, run ? `raise:${b.dataset.raise}` : '');
   for (const [id, key] of [['next', 'next'], ['restart', 'retry'], ['ease', 'ease'], ['to-map', 'camp']]) mark(document.getElementById(id), run ? key : '');
 }
 
@@ -2265,11 +2294,12 @@ function coopTick() {
   lobby.status(text, !game || !!game.over || (!!coop.run && coop.run.phase !== 'fight'));
 }
 setInterval(coopTick, 1000);
+document.addEventListener('grave-drawn', () => coop?.run && coopMarks()); // the fallen's Raise buttons come late (ui/grave.js)
 
 /** The end banner in co-op: the host plays again or goes back to the lobby; the others can leave. */
 function coopBanner(final) {
   const host = coop.link.host;
-  if (coop.run && !(final && game.over === 'victory')) { // a run goes on, by vote
+  if (coop.run && coop.run.phase !== 'done' && !(final && game.over === 'victory')) { // a run goes on, by vote
     const won = game.over === 'victory';
     for (const id of ['watch', 'ngplus']) document.getElementById(id).hidden = true;
     document.getElementById('next').hidden = !won;

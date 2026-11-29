@@ -10,6 +10,7 @@
 // comes (the last potion bought twice, gear handed out as a fight began): every device skips it,
 // the same way. So does a hero's command that lands after its fight was decided.
 
+import { livingCodes, canRaise, raiseHero, canRecruit, recruitHero } from './grave.js';
 import { Game } from './combat.js';
 import { seeded } from './dice.js';
 import { levelOf } from './endless.js';
@@ -37,7 +38,7 @@ export const isCampStep = (cmd) => cmd?.type === 'camp' && Array.isArray(cmd.act
  * The steps everyone agrees on (by vote, then sent by the host), as opposed to a player's own
  * (gear, picks and styles for the heroes they play, and trades).
  */
-export const GROUP_ACTS = ['enter', 'scene', 'event', 'rest', 'next', 'retry', 'ease', 'camp', 'town'];
+export const GROUP_ACTS = ['enter', 'scene', 'event', 'rest', 'next', 'retry', 'ease', 'camp', 'town', 'raise'];
 
 /** The camp's `data-enter` value ("warren", "altar:offer", "scene:gravedigger:take") as a step. */
 export function enterAct(state, id) {
@@ -63,11 +64,11 @@ export function keyAct(key) {
 }
 
 export class CoopRun {
-  /** `spec`: the room's fight, { run: true, difficulty, classes, seed, rules }. */
+  /** `spec`: the room's fight, { run: true, difficulty, classes, seed, rules, grave }. */
   constructor(spec) {
     this.spec = spec;
     this.rules = spec.rules ?? 1;
-    this.state = newCampaign(spec.difficulty, {}, spec.classes ?? {});
+    this.state = newCampaign(spec.difficulty, {}, spec.classes ?? {}, { grave: spec.grave === true });
     /** 'camp', 'fight' (one in progress), 'after' (one decided, waiting for the next step) or 'done'. */
     this.phase = 'camp';
     this.n = 0; // fights begun
@@ -88,7 +89,8 @@ export class CoopRun {
   fightOver(game) {
     this.game = game;
     if (game.over === 'defeat') this.state = recordDefeat(this.state, game, this.fight.node);
-    this.phase = 'after';
+    // Grave mode with every hero dead: the run is over.
+    this.phase = this.state.grave && !livingCodes(this.state).length ? 'done' : 'after';
   }
 
   /** Why step `act` can't be taken now, or null. */
@@ -134,6 +136,10 @@ export class CoopRun {
         return sellPrice(s.pack[a], s) ? null : 'He won’t take that';
       case 'town':
         return this.phase === 'camp' ? buildProblem(s, a) : 'Not now';
+      case 'raise': // Grave mode: by vote, since it spends everyone's gold
+        return this.phase === 'camp' ? canRaise(s, a) : 'Not now';
+      case 'recruit': // a player's own, for the seat they hold
+        return this.phase === 'camp' ? canRecruit(s, a, b) : 'Not now';
       default:
         return 'No such step';
     }
@@ -202,6 +208,14 @@ export class CoopRun {
       case 'town': // the village (town.js), by vote: it spends everyone's gold
         this.state = build(s, a);
         report = { built: a, stage: this.state.town[a] };
+        break;
+      case 'raise':
+        this.state = raiseHero(s, a);
+        report = { raised: a };
+        break;
+      case 'recruit':
+        this.state = recruitHero(s, a, b, c);
+        report = { recruited: a };
         break;
       default:
     }

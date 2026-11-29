@@ -150,7 +150,7 @@ export function fightEvents({ game, nodeId, campaign, mode, final, input }) {
 
 /** A new run: its difficulty, tier and party. */
 export const runEvent = (campaign, kind = 'new') => ['run-start', {
-  kind, difficulty: campaign.difficulty, tier: campaign.tier ?? 0, party: partyCode(campaign),
+  kind, difficulty: campaign.difficulty, tier: campaign.tier ?? 0, party: partyCode(campaign), grave: campaign.grave === true,
 }];
 
 /** A saved run picked up again: where it stands, and whether a fight was under way. */

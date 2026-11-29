@@ -29,7 +29,7 @@ const DEFAULT_DRAFT = { mode: 'fight', node: 'warren', difficulty: 'normal', cla
 export function fightFrom(draft, seed = newSeed()) {
   const classes = Object.fromEntries(HERO_SLOTS.filter((s) => CLASS_CHOICES[s].includes(draft?.classes?.[s]) && draft.classes[s] !== s).map((s) => [s, draft.classes[s]]));
   const difficulty = DIFFICULTIES[draft?.difficulty] ? draft.difficulty : 'normal';
-  if (draft?.mode === 'run') return { run: true, difficulty, classes, seed, rules: RULES };
+  if (draft?.mode === 'run') return { run: true, difficulty, classes, seed, rules: RULES, ...(draft.grave === true && { grave: true }) };
   const [node, level] = COOP_ROOMS.find(([n]) => n === draft?.node) ?? COOP_ROOMS.find(([n]) => n === DEFAULT_DRAFT.node);
   return { node, level, difficulty, classes, seed, rules: RULES };
 }
@@ -232,6 +232,7 @@ export class CoopLobby {
       <div class="coop-fight">
         <label class="coop-field coop-mode">Play ${choice('coop-mode', modes, run ? 'run' : 'fight', 'Play')}</label>
         <label class="coop-field">Difficulty ${choice('coop-diff', diffs, draft.difficulty, 'Difficulty')}</label>
+        ${run ? `<label class="coop-field" data-hint="Heroes who die stay dead. The temple can raise them at a long rest, for gold; recruits fill empty places.">Deaths ${choice('coop-grave', [['up', 'Heroes get up'], ['grave', 'Grave mode']], draft.grave ? 'grave' : 'up', 'Deaths')}</label>` : ''}
         ${run ? '<p class="muted coop-run-note">From the crypt’s gate to the end, camp between fights. Where to go and story choices are put to a vote; each player sees to their own heroes’ gear. The room is kept a month.</p>'
     : `<label class="coop-field coop-room">Room ${choice('coop-room', rooms, draft.node, 'Room')}</label>`}
       </div>
@@ -252,7 +253,7 @@ export class CoopLobby {
     const v = (id) => this.el.querySelector(`#${id}`)?.value;
     const classes = Object.fromEntries(HERO_SLOTS.map((s) => [s, v(`coop-class-${s}`)]).filter(([s, c]) => c && c !== s));
     const draft = { ...DEFAULT_DRAFT, ...(this.link?.room?.draft ?? {}) }; // a run keeps the room picked before
-    return { mode: v('coop-mode') ?? draft.mode, node: v('coop-room') ?? draft.node, difficulty: v('coop-diff'), classes };
+    return { mode: v('coop-mode') ?? draft.mode, node: v('coop-room') ?? draft.node, difficulty: v('coop-diff'), classes, grave: (v('coop-grave') ?? (draft.grave ? 'grave' : 'up')) === 'grave' };
   }
 
   onChange(ev) {
@@ -261,7 +262,7 @@ export class CoopLobby {
     const id = ev.target.id;
     if (id.startsWith('coop-seat-')) {
       link.send({ t: 'seats', seats: { [id.slice(-1)]: ev.target.value } });
-    } else if (id === 'coop-room' || id === 'coop-diff' || id === 'coop-mode' || id.startsWith('coop-class-')) {
+    } else if (id === 'coop-room' || id === 'coop-diff' || id === 'coop-mode' || id === 'coop-grave' || id.startsWith('coop-class-')) {
       link.send({ t: 'draft', draft: this.readDraft() });
     }
   }
