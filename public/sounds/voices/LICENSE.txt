@@ -1,0 +1,12 @@
+Voice clips, cut, levelled and recompressed for Crypt Skirmish. All CC0 1.0 (public domain):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+m-*     "Hurt / Death sound effect for character" by Badre-Eddine
+        https://opengameart.org/content/hurt-death-sound-effect-for-character
+f-*     "Female Hurt Grunts & Groans" by Nocturnal_Vanguard
+        https://opengameart.org/content/female-hurt-grunts-groans
+orc-*, gob-*, wolf-*, drag-*
+        "80 CC0 creature SFX" by rubberduck
+        https://opengameart.org/content/80-cc0-creature-sfx
+und-*   "Monster Sound Pack, Volume 1" by Ogrebane
+        https://opengameart.org/content/monster-sound-pack-volume-1

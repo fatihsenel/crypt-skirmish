@@ -604,6 +604,7 @@ const { frameParty, lookAt, keepInView, bossSweep, stairCamera, lastBlow, peekFl
 const unlockAudio = () => {
   sfx.unlock();
   music.start();
+  voices.warm(); // the recorded voices, loaded once
 };
 let audioKicks = 0;
 for (const type of ['pointerup', 'touchend', 'click', 'keydown']) {

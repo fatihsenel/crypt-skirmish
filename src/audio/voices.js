@@ -1,10 +1,10 @@
-// Synthesized character voices: short made-up barks, no audio files.
+// Character voices. Heroes and the monsters that shout, growl or bark play recorded CC0
+// clips (public/sounds/voices/, loaded once audio is on: `warm`), each speaker at its own
+// playback rate so the same voice sounds different on a dwarf and a bard. The rest keep the
+// synthesized sounds below (a specter's moan, a spider's chitter, a skeleton's rattle).
 //
-// A voice is a buzz (sawtooth at the speaker's pitch) sent through three resonant filters
-// tuned to a vowel's formants, the way a mouth shapes the sound of the vocal cords, plus
-// breath and consonant bursts made of filtered noise. Each speaker has a profile: pitch,
-// mouth size (scales the formants: small = bright, big = dark), rasp (a growl wobble),
-// breathiness and speed. Lines are strings of syllables like 'hrah' or 'ka-sei-tor'.
+// The ghosts' voices are a buzz sent through three resonant filters tuned to a vowel's
+// formants, plus breath made of filtered noise.
 //
 // Everything goes through sfx's reverb bus, so the sound toggle mutes voices too.
 
@@ -23,47 +23,6 @@ const VOWELS = {
 };
 
 /**
- * Speaker profiles. f0: pitch in Hz. size: formant scale (>1 a smaller, brighter mouth).
- * rasp: growl depth 0..1. breath: noise mixed into the voice. speed: syllable rate.
- */
-const PROFILES = {
-  F: { f0: 102, size: 0.88, rasp: 0.45, breath: 0.12, speed: 1 },     // the fighter: gruff, low
-  P: { f0: 118, size: 0.9, rasp: 0.12, breath: 0.1, speed: 0.95 },    // the paladin: clear, ringing
-  W: { f0: 212, size: 1.16, rasp: 0, breath: 0.22, speed: 1.15 },     // the wizard: crisp, quick
-  R: { f0: 182, size: 1.1, rasp: 0.05, breath: 0.35, speed: 1.3 },    // the rogue: breathy, fast
-  A: { f0: 150, size: 1.02, rasp: 0.1, breath: 0.3, speed: 1.1 },     // the ranger: low and even
-  C: { f0: 196, size: 1.12, rasp: 0, breath: 0.18, speed: 1 },        // the cleric: warm
-  B: { f0: 220, size: 1.1, rasp: 0, breath: 0.12, speed: 1.2 },       // the bard: bright and quick
-  Z: { f0: 96, size: 0.86, rasp: 0.6, breath: 0.15, speed: 1.05 },    // the barbarian: a roar
-  S: { f0: 204, size: 1.14, rasp: 0.04, breath: 0.16, speed: 1.1 },   // the sorcerer: proud, clear
-  M: { f0: 140, size: 1, rasp: 0, breath: 0.4, speed: 0.85 },         // the monk: soft and slow
-  D: { f0: 178, size: 1.06, rasp: 0.08, breath: 0.28, speed: 0.95 },  // the druid: earthy
-  g: { f0: 330, size: 1.38, rasp: 0.15, breath: 0.15, speed: 1.7 },   // goblins: high, nasal chatter
-  b: { f0: 228, size: 1.25, rasp: 0.4, breath: 0.15, speed: 1.4 },    // Grukk: a bigger goblin
-  o: { f0: 84, size: 0.78, rasp: 0.9, breath: 0.2, speed: 0.85 },     // the orc: a growl
-  n: { f0: 92, size: 0.9, rasp: 0.35, breath: 0.55, speed: 0.75 },    // the necromancer: a whispered chant
-  v: { f0: 66, size: 0.7, rasp: 1, breath: 0.25, speed: 0.8 },        // Tharok: a bull's bellow
-};
-
-/** Every hero class says these; letters are syllables, '-' joins them into one line. */
-const HERO_LINES = {
-  attack: ['hah', 'hyah', 'hrah', 'tah', 'heh'],
-  cast: ['ka-sei', 'vo-ra-tes', 'il-ka-nor', 'se-ta-ri', 'mo-ra-ka-te', 'ka-tor'],
-  hurt: ['nuh', 'uh', 'agh', 'oof'],
-  die: ['aaaoo'],
-  turn: ['ha', 'mm-hm', 'ri-ight', 'o-kay'],
-};
-
-/** Monster lines, where they have their own voice (others keep sfx.voice). */
-const MONSTER_LINES = {
-  g: { attack: ['ki-ki-yah', 'yi-yi', 'kah-ki', 'nye-he-he'], hurt: ['eek', 'yi'] },
-  b: { attack: ['grah-kah', 'gra-ka-ka', 'hrah'], hurt: ['agh', 'gruk'] },
-  o: { attack: ['graah', 'hrooah', 'grah'], hurt: ['hrung', 'grah'] },
-  n: { attack: ['heh-heh', 'ha'], cast: ['mor-va-thul', 'u-ma-ra-goth', 'se-ke-mor'], hurt: ['hah', 'agh'] },
-  v: { attack: ['hrrooo', 'graah', 'hruh-hruh'], hurt: ['hrung', 'mrooh'] },
-};
-
-/**
  * Every bark goes through one gain stage so voices can sit at the level of the hit
  * sounds (formant filters are narrow, so the raw voice is quiet). One per audio
  * context, made on first use.
@@ -79,20 +38,6 @@ function voiceBus() {
     voiceBuses.set(sfx.ctx, b);
   }
   return b;
-}
-
-/** Consonants: how each starts a syllable. Returns the time the vowel starts. */
-function consonant(t, ch, p) {
-  const out = voiceBus();
-  switch (ch) {
-    case 'h': sfx.noise(t, { dur: 0.06, filter: 'bandpass', freq: 1400 * p.size, q: 0.7, gain: 0.07, attack: 0.01, out }); return t + 0.045;
-    case 'k': case 'g': sfx.noise(t, { dur: 0.03, filter: 'bandpass', freq: 2200 * p.size, q: 2, gain: 0.16, out }); return t + 0.035;
-    case 't': case 'd': sfx.noise(t, { dur: 0.022, filter: 'highpass', freq: 3800, gain: 0.12, out }); return t + 0.028;
-    case 's': case 'z': sfx.noise(t, { dur: 0.09, filter: 'bandpass', freq: 6200, q: 3, gain: 0.1, attack: 0.015, out }); return t + 0.08;
-    case 'v': case 'f': sfx.noise(t, { dur: 0.06, filter: 'highpass', freq: 3000, gain: 0.05, attack: 0.01, out }); return t + 0.05;
-    case 'n': case 'm': case 'r': case 'l': case 'y': case 'w': return t; // voiced: they colour the vowel's attack instead
-    default: return t;
-  }
 }
 
 /** One voiced vowel through three formant filters. */
@@ -169,36 +114,6 @@ function vowel(t, p, { v, v2 = v, dur, f0, f1 = f0, gain = 1, glide = null, atta
   }
 }
 
-/**
- * Say a line like 'ka-sei' or 'hrah' in profile `p`. `shape` sets the pitch:
- * 'shout' falls, 'ask' rises, 'flat' stays, 'fall' sinks a long way (a dying cry).
- */
-function say(t, p, line, shape = 'shout', loud = 1) {
-  const syllables = line.split('-');
-  const len = (s) => (s.match(/[aeiou]/g)?.length ?? 1);
-  let at = t;
-  syllables.forEach((s, i) => {
-    const last = i === syllables.length - 1;
-    const onset = s.match(/^[^aeiou]+/)?.[0] ?? '';
-    const vowels = s.match(/[aeiou]+/)?.[0] ?? 'a';
-    for (const ch of onset) at = consonant(at, ch, p);
-    // A drawn-out vowel ('aaaoo') glides from its first letter to its last.
-    const dur = (shape === 'fall' ? 0.9 : 0.1 + 0.05 * len(s)) / p.speed;
-    const base = p.f0 * rand(0.96, 1.04) * (1 + (shape === 'ask' ? 0.06 * i : -0.03 * i));
-    const [f0, f1] = {
-      shout: [base * 1.25, base * (last ? 0.82 : 1.05)],
-      ask: [base, base * (last ? 1.3 : 1.05)],
-      flat: [base, base * 0.97],
-      fall: [base * 1.3, base * 0.55],
-    }[shape];
-    vowel(at, p, { v: vowels[0], v2: vowels.at(-1), dur, f0, f1, gain: 2.2 * loud }); // vowels lose most to the filters
-    at += dur * 0.92;
-    // a final consonant ('ngh', 'hss'): a short tail of breath
-    if (last && /[a-z]$/.test(s) && !/[aeiou]$/.test(s)) consonant(at, s.at(-1), p);
-  });
-  return at - t;
-}
-
 // --- monsters with voices that aren't speech ------------------------------------
 
 /** A specter's moan: a hollow, wavering "oooOOOooo". */
@@ -252,6 +167,43 @@ function rattle(t, len = 1) {
   sfx.noise(t + 0.05, { dur: 0.4 * len, filter: 'bandpass', freq: 900, freqEnd: 700, q: 4, gain: 0.15, attack: 0.08, out: voiceBus() });
 }
 
+// --- recorded clips --------------------------------------------------------------
+
+const CLIP_URL = `${import.meta.env.BASE_URL}sounds/voices/`;
+const KIND_FILE = { attack: 'atk', hurt: 'hurt', die: 'die' };
+/** Each bank's clips by kind: a count of `<bank>-<kind><n>.mp3`, or other files to borrow. */
+const BANKS = {
+  m: { attack: 4, hurt: 4, die: 4 },     // a man: efforts, pain, dying
+  f: { attack: 3, hurt: 3, die: 2 },     // a woman
+  orc: { attack: 3, hurt: 3, die: 2 },   // grunts and growls
+  gob: { attack: 4, hurt: 2, die: 1 },   // yaps and squeals
+  wolf: { attack: 3, hurt: ['gob-hurt2', 'orc-hurt1'], die: 1 },
+  drag: { attack: 3, hurt: 2, die: ['drag-atk1', 'drag-atk2'] },
+  und: { attack: 4, hurt: 2, die: ['und-atk2'] }, // dry, voiceless rasps
+};
+const clipsOf = (bank, kind) => {
+  const c = BANKS[bank]?.[kind];
+  if (Array.isArray(c)) return c;
+  return Array.from({ length: c ?? 0 }, (_, i) => `${bank}-${KIND_FILE[kind]}${i + 1}`);
+};
+export const ALL_CLIPS = [...new Set(Object.keys(BANKS).flatMap((b) => Object.keys(KIND_FILE).flatMap((k) => clipsOf(b, k))))];
+
+/** Heroes by class: which voice and how high (a playback rate). */
+export const HERO_VOICE = {
+  F: ['m', 0.95], P: ['m', 1.04], Z: ['m', 0.88], A: ['m', 1.08], M: ['m', 1.12], K: ['m', 1],
+  W: ['f', 1.06], S: ['f', 1], R: ['f', 0.94], C: ['f', 0.97], B: ['f', 1.1], D: ['f', 0.9],
+};
+/** Monsters with a recorded voice: bank, rate, loudness, and the kinds they use. */
+const MONSTER_VOICE = {
+  g: ['gob', 1.15, 0.8], b: ['gob', 0.95, 0.9], Y: ['gob', 1.35, 0.75],
+  o: ['orc', 1, 1], H: ['orc', 0.92, 1], v: ['orc', 0.74, 1.15],
+  O: ['wolf', 0.9, 1],
+  G: ['drag', 1.35, 0.85], V: ['drag', 0.8, 1.25],
+  w: ['und', 0.9, 0.9], x: ['und', 0.8, 0.9], l: ['und', 0.7, 0.9], d: ['und', 1.05, 0.8],
+  n: ['m', 0.85, 0.9, ['hurt', 'die']], // the necromancer: a man's voice, no battle cries
+};
+const CLIP_LEVEL = { attack: 0.5, hurt: 0.5, die: 0.62 };
+
 // --- who says what --------------------------------------------------------------
 
 const ACTIONS = new Set(['attack', 'cast', 'hurt', 'die', 'turn']);
@@ -266,6 +218,45 @@ class Voices {
   constructor() {
     this.busyUntil = 0;  // the end of the line being spoken, so barks don't pile up
     this.last = new Map(); // unit id -> when it last spoke
+    this.clips = new Map(); // file name -> AudioBuffer, once loaded
+    this.lastClip = new Map(); // bank and kind -> the clip played last, so it isn't played twice running
+    this.warming = null;
+  }
+
+  /** Load the recorded clips (once, after audio is unlocked). Until they're here, those voices are quiet. */
+  warm() {
+    if (this.warming || !sfx.ctx || typeof fetch !== 'function') return this.warming;
+    const ctx = sfx.ctx;
+    const decode = (data) => new Promise((ok, no) => {
+      const p = ctx.decodeAudioData(data, ok, no); // older Safari only takes callbacks
+      if (p?.then) p.then(ok, no);
+    });
+    this.warming = Promise.all(ALL_CLIPS.map((name) => fetch(`${CLIP_URL}${name}.mp3`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+      .then(decode)
+      .then((buf) => this.clips.set(name, buf))
+      .catch(() => {}))); // a clip that won't load leaves that bark silent
+    return this.warming;
+  }
+
+  /** Play a clip from `bank` for `kind` at `rate`; its length in seconds, or null if none is loaded. */
+  clip(bank, kind, t, rate, loud = 1) {
+    const names = clipsOf(bank, kind).filter((n) => this.clips.has(n));
+    if (!names.length) return null;
+    const key = `${bank}:${kind}`;
+    const fresh = names.length > 1 ? names.filter((n) => n !== this.lastClip.get(key)) : names;
+    const name = pick(fresh);
+    this.lastClip.set(key, name);
+    const c = sfx.ctx;
+    const src = c.createBufferSource();
+    src.buffer = this.clips.get(name);
+    const r = rate * rand(0.95, 1.05);
+    src.playbackRate.value = r;
+    const g = c.createGain();
+    g.gain.value = CLIP_LEVEL[kind] * loud;
+    src.connect(g).connect(sfx.voiceLevel);
+    src.start(t);
+    return src.buffer.duration / r;
   }
 
   /**
@@ -288,13 +279,18 @@ class Voices {
 
   /** Schedule the sound; returns its length in seconds, or null if this unit has nothing to say. */
   speak(code, hero, kind, t) {
+    this.warm();
     if (hero) {
-      const p = PROFILES[code] ?? PROFILES.F;
-      if (kind === 'turn' && Math.random() > 0.35) return null; // now and then, not every turn
-      const line = pick(HERO_LINES[kind]);
-      const shape = { attack: 'shout', cast: 'flat', hurt: 'shout', die: 'fall', turn: 'ask' }[kind];
-      const loud = { attack: 1, cast: 0.75, hurt: 0.9, die: 1, turn: 0.55 }[kind];
-      return say(t, p, line, shape, loud);
+      // Recorded efforts, pain and dying; a spell or a new turn says nothing (the spell has its sound).
+      if (!KIND_FILE[kind]) return null;
+      const [bank, rate] = HERO_VOICE[code] ?? HERO_VOICE.F;
+      return this.clip(bank, kind, t, rate);
+    }
+    const mv = MONSTER_VOICE[code];
+    if (mv) {
+      const [bank, rate, loud, kinds] = mv;
+      if (!KIND_FILE[kind] || (kinds && !kinds.includes(kind))) return null;
+      return this.clip(bank, kind, t, rate, loud);
     }
     switch (code) {
       case 'e': // specters
@@ -313,11 +309,8 @@ class Voices {
         if (kind !== 'attack') return null;
         rattle(t);
         return 0.45;
-      default: {
-        const lines = MONSTER_LINES[code]?.[kind];
-        if (!lines) return null;
-        return say(t, PROFILES[code], pick(lines), kind === 'cast' ? 'flat' : 'shout', 0.85);
-      }
+      default:
+        return null;
     }
   }
 }

@@ -415,7 +415,8 @@ server on 5173.
 - **Monster:** stat block in `game/units.js` (a free letter: the map reads every letter as a
   unit, and `m` is the mimic), model in `render/modelSpecs.js` (and a fallback builder in
   `render/models.js`), an icon in `ui/icons.js`, lore in `ui/bestiary.js` (its count is in
-  the `scholar` achievement), a sound alias in `audio/sfx.js`, and lines in `speech.js` if it
+  the `scholar` achievement), a sound alias in `audio/sfx.js` (and `MONSTER_VOICE` in
+  `audio/voices.js` if it shouts or growls), and lines in `speech.js` if it
   talks. Monster abilities are template fields that `combat.js` reads (`rider`, `charge`, `lurks`,
   `recklessBrute`, `rises`), never changes to `ai.js`.
 - **Condition:** add it to `CONDITIONS` in `combat.js` and a line in `attackMods`. Monsters
@@ -498,7 +499,7 @@ server on 5173.
   `pickOptions`, `choosePick`), and `enterRoom` settles open ones (`settlePicks`).
 - **Class:** `CLASS_CHOICES` and `PROGRESSION` in `units.js`, a model spec, and a policy in
   `scripts/sim.js` if the AI wouldn't use its abilities, its lines in `speech.js`, an icon, a voice
-  (`audio/voices.js`), a `CLASS_BLURB` in `ui/camp.js` and a URL flag in `main.js`. A daily or
+  (`HERO_VOICE` in `audio/voices.js`), a `CLASS_BLURB` in `ui/camp.js` and a URL flag in `main.js`. A daily or
   weekly may only pick it from a date on (`THIRD_FROM` in `daily.js` and `weekly.js`), so
   earlier days stay the same. A per-turn toggle (Reckless Attack, Quickened Spell, Stunning
   Strike) is an `ACTIONS` entry with `time: 'free'` through the `action` command; bonus attacks

@@ -684,13 +684,15 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
 
 ## Sound
 
-Everything is generated in the browser, with no recordings:
+The music and effects are generated in the browser; only the voices are recordings:
 
 - Music that grows from a quiet drone while exploring to drums and strings in a fight, with
   darker layers in boss rooms.
 - Sound effects and dungeon ambience.
-- Voices: every character shouts, chants and grunts in a made-up language, each class and
-  talking monster in its own voice.
+- Voices: heroes grunt as they strike, cry out when hurt and when they fall, a man's or a
+  woman's voice pitched to each class. Orcs and goblins growl and yap, the wolves bark and
+  howl, the dragons roar and the undead rasp; ghosts, spiders and skeletons keep their
+  generated moans, chitters and rattles.
 - Sound starts with your first tap or key press, with a low toll. On an iPhone it plays in
   silent mode too, like a video does (iOS 17 and later); the Sound button mutes it.
 - It goes quiet while the game is in the background (another tab or app, a locked screen) and
@@ -1119,7 +1121,7 @@ src/
     rollBadge.js     the d20 badge over attacks and saves
     tween.js         promise-based tweening and playback speed
     titleLogo.js     the 3D emblem (title and won campaign): the skull, its jaw, the mist and wisps
-  audio/             sfx.js, music.js, voices.js (all procedural)
+  audio/             sfx.js, music.js (procedural), voices.js (recorded clips, a few generated)
   ui/
     hud.js           initiative, action bar, combat log
     announce.js      what a screen reader hears: log lines, turns, the keyboard cursor, camp news
@@ -1207,6 +1209,9 @@ an open title offers it.
 - **Monsters:** the orc, specters, giant rats, spiders, the winter wolf and the white dragons by
   Quaternius (quaternius.com), CC0, via Poly Pizza.
 - **Dungeon tiles and props:** KayKit Dungeon Remastered by Kay Lousberg, CC0.
+- **Voices:** "Hurt / Death sound effect for character" (Badre-Eddine), "Female Hurt Grunts & Groans"
+  (Nocturnal_Vanguard), "80 CC0 creature SFX" (rubberduck) and "Monster Sound Pack, Volume 1"
+  (Ogrebane), all on OpenGameArt, CC0; cut and recompressed in `public/sounds/voices`.
 - **Logo and icons:** the flat emblem and the favicon are drawn for the game as SVG. The
   lettering uses Cinzel from Google Fonts. The title's 3D skull is "Human Skull" by CDmir on
   OpenGameArt, CC0, converted to glTF; the doorway, sword and staff around it are built in code. The app icons,
