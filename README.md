@@ -452,7 +452,7 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
 - **Daily crypt:** one room a day, the same for everyone. Your best result and win streak are
   kept. Win it and Copy result puts a short summary on the clipboard (on a phone, the share
   sheet); a won campaign has the same button. Watch your best replays the day's fastest win
-  from the title, and its Copy link and Copy challenge link share it. Over time it has drawn
+  from the title, and its Copy replay and Copy challenge share it. Over time it has drawn
   from more rooms and classes, each from a date on, so past days keep their room:
   - from 20 November 2026, the Throne, the Halls and the Armory;
   - from 23 November, the Bard in its party (and the weekly's);
