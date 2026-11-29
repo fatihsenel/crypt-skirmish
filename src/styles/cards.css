@@ -60,7 +60,7 @@
 #end-turn.spent { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(217, 180, 90, 0.35), 0 0 16px rgba(217, 180, 90, 0.35); animation: end-glow 1.8s ease-in-out infinite; }
 @keyframes end-glow { 50% { box-shadow: 0 0 0 1px rgba(217, 180, 90, 0.5), 0 0 24px rgba(217, 180, 90, 0.55); } }
 [data-motion=reduce] #end-turn.spent { animation: none; }
-#attacks-more { display: none; } /* phones only (phone.css) */
+#attacks-more, #attacks-less { display: none; } /* phones only (phone.css) */
 .turn-buttons { display: flex; gap: 6px; align-items: end; align-self: stretch; padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, 0.07); }
 #undo[hidden] { display: none; }
 kbd {

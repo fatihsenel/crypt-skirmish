@@ -137,12 +137,10 @@ export class Hud {
     place.observe($('#audio'));
     place.observe(document.body);
     UPRIGHT.addEventListener?.('change', placeInitiative);
-    // On a phone, an arrow beside End turn says the row goes on, and a tap scrolls it along.
-    $('#attacks-more').addEventListener('click', () => {
-      const row = $('#attacks');
-      const end = row.scrollLeft + row.clientWidth >= row.scrollWidth - 2;
-      row.scrollBy({ left: end ? -row.scrollWidth : row.clientWidth * 0.7, behavior: 'smooth' });
-    });
+    // On a phone, arrows at the row's ends say it goes on that way, and a tap scrolls it along.
+    const slide = (dir) => () => $('#attacks').scrollBy({ left: dir * $('#attacks').clientWidth * 0.7, behavior: 'smooth' });
+    $('#attacks-more').addEventListener('click', slide(1));
+    $('#attacks-less').addEventListener('click', slide(-1));
     for (const row of rows) {
       row.addEventListener('scroll', () => markOverflow(row), { passive: true });
       resized.observe(row);

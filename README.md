@@ -523,8 +523,8 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
 - **Tooltips:** hover or long-press any attack, spell or tag to see what it does. Small labels
   (spell slots, potions, Action / Bonus / Reaction, the replay buttons' keys) show a short note
   on hover, focus or a tap.
-- **Phones:** the action bar is one row that scrolls sideways; the gold arrow beside End turn
-  says there's more and slides it along. In camp, once the Enter button scrolls out of sight,
+- **Phones:** the action bar is one row that scrolls sideways; gold arrows at its ends say
+  there's more that way and slide it along. In camp, once the Enter button scrolls out of sight,
   a copy of it waits at the bottom of the screen.
 - **Combat log:** the same line again right after itself counts up on that line (×9) instead
   of filling the log. The round hangs as a ribbon under the turn order, and its number shows
