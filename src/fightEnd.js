@@ -8,7 +8,7 @@ import { relicFrom } from './game/items.js';
 import { NODES, DIFFICULTIES, completeFight, recordDefeat, easeOffer, runSummary, runShareText } from './game/campaign.js';
 import { fightCheck } from './game/replay.js';
 import { storyOutro } from './game/story.js';
-import { fightRecap, winRecap } from './game/recap.js';
+import { fightRecap, winRecap, fightNumbers } from './game/recap.js';
 import { recordBlows, loadBestiary, slainTotal, loadElitesSlain } from './game/bestiary.js';
 import { recordRun, saveLastFight } from './game/history.js';
 import { livingCodes } from './game/grave.js';
@@ -88,7 +88,7 @@ export function settleFight({ game, nodeId, campaign, record, daily, challenge, 
     longRest: deep ? restFloor(campaign.endless.floor) : !!NODES[nodeId]?.actBreak,
     deep: deep && { floor: campaign.endless.floor, best: loadBestFloor() }, links: !deep,
     summary, awards, relic, jar: !!campaign?.relics?.includes('jar') && !daily && !challenge, daily: dailyResult, challenge: versus, share, replay: !!record, recap: won ? null : fightRecap(game),
-    win: won && !summary ? winRecap(game) : null,
+    win: won && !summary ? { ...winRecap(game), numbers: fightNumbers(game) } : null,
     graveEnd, fallen: campaign?.grave ? campaign.fallen ?? [] : null,
     ngplus: !!summary && saving && !!campaign?.done,
     ease: ease && { to: ease, name: DIFFICULTIES[ease].name, desc: DIFFICULTIES[ease].desc },

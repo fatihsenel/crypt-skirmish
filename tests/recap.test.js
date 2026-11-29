@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Game } from '../src/game/combat.js';
-import { fightRecap, winRecap } from '../src/game/recap.js';
+import { fightRecap, winRecap, fightNumbers } from '../src/game/recap.js';
 
 describe('a lost fight’s recap', () => {
   it('logs each blow a hero takes, with the attack that dealt it', () => {
@@ -196,6 +196,17 @@ describe('a lost fight’s recap', () => {
       game.doAction(f, 'potion');
       expect(f.potions).toBe(0);
       expect(winRecap(game).potions).toBe('1 potion drunk.');
+    });
+  });
+
+  describe('fightNumbers', () => {
+    it('adds up the HP dealt and taken, with the rounds', () => {
+      const game = { round: 6, hurtBy: { 1: { monsters: 30, heroes: 10 }, 2: { monsters: 48, heroes: 15 } } };
+      expect(fightNumbers(game)).toEqual({ dealt: 78, took: 25, rounds: 6 });
+    });
+
+    it('is null before anything landed', () => {
+      expect(fightNumbers({ round: 1, hurtBy: {} })).toBeNull();
     });
   });
 });

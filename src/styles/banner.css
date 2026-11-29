@@ -16,14 +16,36 @@ body:has(#banner:not([hidden])) :is(#threats-toggle, #log-toggle, #photo-toggle,
 #banner .card:focus { outline: none; } /* focused for keyboard and screen readers, see hud.banner */
 #banner[hidden] { display: none; }
 #banner .card {
+  --tone: 217, 180, 90; /* the frame's colour: gold, or red after a defeat */
+  position: relative;
   margin: auto;
+  max-width: 500px;
+  box-sizing: border-box;
   text-align: center;
-  padding: 28px 40px;
-  background: rgb(22, 18, 24); /* --panel, solid: the HUD mustn't show through the text */
-  border: 1px solid var(--gold);
+  padding: 26px 34px 26px;
+  /* solid, so the HUD can't show through: a warm glow from the top over dark stone */
+  background:
+    radial-gradient(120% 60% at 50% -12%, rgba(var(--tone), 0.17), transparent 62%),
+    linear-gradient(180deg, #1d171f, #110d13);
+  border: 1px solid rgba(var(--tone), 0.75);
   border-radius: 14px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 22px 70px rgba(0, 0, 0, 0.75), 0 0 46px rgba(var(--tone), 0.12);
+  animation: banner-in 0.45s cubic-bezier(0.2, 0.8, 0.25, 1) both;
 }
-#banner h1 { margin: 0 0 6px; font: 700 40px var(--display); color: var(--gold); }
+/* An inner hairline frame, and a jewel on the top edge. */
+#banner .card::before {
+  content: ''; position: absolute; inset: 6px; pointer-events: none;
+  border: 1px solid rgba(var(--tone), 0.2); border-radius: 9px;
+}
+#banner .card::after {
+  content: ''; position: absolute; top: -6px; left: 50%; width: 10px; height: 10px; pointer-events: none;
+  transform: translateX(-50%) rotate(45deg);
+  background: linear-gradient(135deg, #f6e2a6, rgb(var(--tone)) 60%, #7a5a20);
+  box-shadow: 0 0 0 3px #161218, 0 0 14px rgba(var(--tone), 0.7);
+}
+#banner[data-result='defeat'] .card { --tone: 214, 84, 72; }
+@keyframes banner-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+[data-motion=reduce] #banner .card { animation: none; }
 /* The won campaign's skull: a still at first, then the 3D emblem (victorySkull in main.js). */
 #banner-emblem { margin: -12px auto -2px; }
 #banner-emblem[hidden] { display: none; }
@@ -31,22 +53,70 @@ body:has(#banner:not([hidden])) :is(#threats-toggle, #log-toggle, #photo-toggle,
 #banner .banner-emblem, #banner .banner-logo { display: block; height: clamp(90px, 15vh, 150px); width: auto; aspect-ratio: 1.15; max-width: 100%; margin: 0 auto; }
 #banner .banner-emblem { -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent); mask-image: radial-gradient(closest-side, #000 72%, transparent); }
 @media (max-height: 520px) { #banner .banner-emblem, #banner .banner-logo { height: 80px; } }
-#banner[data-result='defeat'] h1 { color: var(--monster); }
+#banner .banner-kicker {
+  margin: 0 auto 4px; max-width: none;
+  font: 600 12px var(--display); letter-spacing: 0.2em; text-transform: uppercase; color: rgba(var(--tone), 0.85);
+}
+#banner .banner-kicker[hidden] { display: none; }
+#banner h1 {
+  margin: 0; font: 700 40px/1.1 var(--display); letter-spacing: 0.02em; color: var(--gold);
+  background: linear-gradient(180deg, #fbe7ad 10%, #d9b45a 55%, #a87a2c);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(217, 180, 90, 0.3));
+}
+/* The rule under the title: two fading lines and a diamond. */
+#banner .banner-rule { display: flex; align-items: center; gap: 10px; width: min(240px, 70%); margin: 10px auto 18px; }
+#banner .banner-rule::before, #banner .banner-rule::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(var(--tone), 0.7)); }
+#banner .banner-rule::after { transform: scaleX(-1); }
+#banner .banner-rule i { width: 7px; height: 7px; transform: rotate(45deg); background: rgb(var(--tone)); box-shadow: 0 0 8px rgba(var(--tone), 0.8); }
+/* The won room's numbers. */
+#banner-tiles[hidden] { display: none; }
+#banner-tiles {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 16px; padding: 0;
+}
+#banner-tiles div {
+  padding: 9px 4px 8px; border-radius: 9px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+#banner-tiles dt { font: 600 9.5px var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+#banner-tiles dd { margin: 3px 0 0; font: 700 22px/1.1 var(--display); color: var(--ink); font-variant-numeric: tabular-nums; }
+#banner-tiles .tile-dealt dd { color: #f0c98a; }
+#banner-tiles .tile-took dd { color: #ff9a88; }
+#banner-tiles .nil dd { color: #b9ad97; }
+#banner-tiles .tile-xp { border-color: rgba(217, 180, 90, 0.45); background: linear-gradient(180deg, rgba(217, 180, 90, 0.16), rgba(217, 180, 90, 0.04)); }
+#banner-tiles .tile-xp dd { color: var(--gold); }
+#banner.tiled #banner-text { font-size: 14px; color: #cfc5b4; margin-bottom: 16px; }
+@media (max-width: 380px) { #banner-tiles { gap: 6px; } #banner-tiles dd { font-size: 19px; } }
+#banner[data-result='defeat'] h1 {
+  background: linear-gradient(180deg, #ffb3a6 10%, #ff7d6b 55%, #b33f33);
+  -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 2px 10px rgba(214, 84, 72, 0.35));
+}
 #banner p { margin: 0 auto 18px; color: var(--muted); max-width: 420px; }
 #banner p.banner-relic { color: var(--ink); padding: 8px 12px; border: 1px solid var(--panel-edge); border-radius: 8px; }
 #banner p.banner-relic b, b.relic { color: var(--gold); }
 #banner-recap[hidden] { display: none; }
 #banner-recap {
-  margin: -6px auto 18px; padding: 10px 14px; max-width: 420px; text-align: left; font-size: 13px; color: #d8cfc0;
-  border: 1px solid #b0484855; border-radius: 8px; background: #b0484814;
+  margin: -4px auto 18px; padding: 12px 16px; max-width: 420px; text-align: left; font-size: 13.5px; color: #d8cfc0;
+  border: 1px solid #b0484850; border-radius: 10px; background: linear-gradient(180deg, #b0484818, #b0484808);
 }
-#banner-recap h2 { margin: 0 0 6px; font: 600 13px var(--display); letter-spacing: 0.06em; color: var(--muted); }
+#banner-recap h2 { margin: 0 0 8px; font: 600 11px var(--display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+/* A won fight's lines, each with its own mark. */
+#banner-recap.won p { position: relative; padding-left: 18px; margin: 5px 0 0; line-height: 1.45; }
+#banner-recap.won p::before {
+  content: ''; position: absolute; left: 2px; top: 0.5em; width: 7px; height: 7px; transform: rotate(45deg);
+  background: var(--muted);
+}
+#banner-recap.won .recap-best::before { background: var(--gold); box-shadow: 0 0 6px rgba(217, 180, 90, 0.7); }
+#banner-recap.won .recap-closest::before { background: #ff7d6b; }
+#banner-recap.won .recap-fell::before { background: #8a8090; }
+#banner-recap.won .recap-potions::before { background: #6fcf8f; border-radius: 50%; transform: none; }
 #banner-recap ol { margin: 0 0 6px; padding-left: 18px; }
 #banner-recap li { margin: 2px 0; }
 #banner-recap p { margin: 2px 0 0; color: #d8cfc0; max-width: none; }
 #banner-recap .recap-tip { margin-top: 8px; padding-top: 6px; border-top: 1px solid #b0484833; }
 #banner-recap .recap-tip b { color: var(--gold); font-weight: 600; }
-#banner-recap.won { border-color: #d9b45a55; background: #d9b45a10; }
+#banner-recap.won { border-color: rgba(217, 180, 90, 0.3); background: linear-gradient(180deg, rgba(217, 180, 90, 0.08), rgba(217, 180, 90, 0.02)); }
 @media (max-height: 520px) {
   #banner-recap { margin-bottom: 10px; padding: 6px 10px; font-size: 12px; }
   #banner-recap h2, #banner-recap .recap-worst, #banner-recap .recap-potions, #banner-recap .recap-totals { display: none; }

@@ -144,9 +144,9 @@ export function winRecap(game) {
   return { best, closest, fell, potions, totals: fightTotals(game) };
 }
 
-/** The whole fight's HP in one line, from the same tally as the log's round headings:
-    "The party dealt 66 damage and took 28 over 5 rounds." (null before anything landed) */
-export function fightTotals(game) {
+/** The whole fight's HP and rounds as numbers, from the same tally as the log's round headings:
+    { dealt, took, rounds } (null before anything landed). */
+export function fightNumbers(game) {
   let dealt = 0;
   let took = 0;
   for (const r of Object.values(game.hurtBy ?? {})) {
@@ -154,6 +154,12 @@ export function fightTotals(game) {
     took += r.heroes ?? 0;
   }
   if (!dealt && !took) return null;
-  const rounds = Math.max(1, game.round ?? 1);
-  return `The party dealt ${dealt} damage and took ${took} over ${rounds} round${rounds === 1 ? '' : 's'}.`;
+  return { dealt, took, rounds: Math.max(1, game.round ?? 1) };
+}
+
+/** The whole fight's HP in one line: "The party dealt 66 damage and took 28 over 5 rounds." */
+export function fightTotals(game) {
+  const n = fightNumbers(game);
+  if (!n) return null;
+  return `The party dealt ${n.dealt} damage and took ${n.took} over ${n.rounds} round${n.rounds === 1 ? '' : 's'}.`;
 }

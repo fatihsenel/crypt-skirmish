@@ -67,11 +67,17 @@ export class EndBanner {
         ? 'catches its breath (short rest, with the Embalming Jar: three-quarters of the missing HP)'
         : 'catches its breath (short rest: regain half your missing HP)';
     $('#banner-title').textContent = won ? (final ? 'Victory' : 'Room cleared') : 'Defeat';
+    // A room's end: its name above the title, and once won, the fight's numbers as tiles (the
+    // text is then just the rest, and the recap leaves out the totals the tiles show).
+    const room = !summary && !!level;
+    $('#banner-kicker').hidden = !room;
+    $('#banner-kicker').textContent = room ? level : '';
+    const tiles = won && !final && !summary ? this.renderTiles(win?.numbers, round, xp) : false;
     $('#banner-emblem').hidden = won && !final; // the skull laughs or mocks there (bannerSkull in main.js)
     $('#banner-text').textContent = won
       ? final
         ? summary ? outro : `${outro}\n\nWon after ${rounds}. Well fought! (+${xp} XP)`
-        : `${level} is quiet after ${rounds}. The party shares ${xp} XP and ${rest}.`
+        : tiles ? `The room is quiet. The party ${rest}.` : `${level} is quiet after ${rounds}. The party shares ${xp} XP and ${rest}.`
       : `Your party has fallen in ${level}. Try the room again as you entered it, or go back to the map and pick another way.`
         + (ease ? ` A hard room: the rest of this run can go on at ${ease.name} instead (${ease.desc.replace(/[.:].*$/, '').toLowerCase()}).` : '');
     // A boss's relic: named under the result, with what it does.
@@ -106,6 +112,7 @@ export class EndBanner {
       $('#restart').hidden = true;
       $('#to-map').textContent = 'Back to the title';
     }
+    if (daily || challenge) this.renderTiles(null); // those say how it went in their own words
     if (daily) this.dailyBanner(daily, level);
     if (challenge) this.challengeBanner(challenge);
     $('#banner').dataset.result = result;
@@ -207,6 +214,28 @@ export class EndBanner {
   }
 
   /**
+   * The won room's numbers as tiles: rounds, damage dealt and taken, XP. False (and hidden)
+   * without them.
+   */
+  renderTiles(numbers, round, xp) {
+    const el = $('#banner-tiles');
+    $('#banner').classList.toggle('tiled', !!numbers);
+    el.hidden = !numbers;
+    if (!numbers) {
+      el.innerHTML = '';
+      return false;
+    }
+    const tiles = [
+      ['rounds', 'Rounds', numbers.rounds ?? round],
+      ['dealt', 'Dealt', numbers.dealt],
+      ['took', 'Taken', numbers.took],
+      ['xp', 'XP', `+${xp}`],
+    ];
+    el.innerHTML = tiles.map(([cls, k, v]) => `<div class="tile-${cls}${v === 0 ? ' nil' : ''}"><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
+    return true;
+  }
+
+  /**
    * The fight in a few lines (see game/recap.js). Lost: how each hero fell, then the foes.
    * Won: who led the way, the closest call, who fell and the potions drunk.
    */
@@ -214,7 +243,7 @@ export class EndBanner {
     const el = $('#banner-recap');
     el.classList.toggle('won', !!win);
     if (win) {
-      const lines = [['recap-totals', win.totals], ['recap-best', win.best], ['recap-closest', win.closest], ['recap-fell', win.fell], ['recap-potions', win.potions]].filter(([, l]) => l);
+      const lines = [['recap-totals', win.numbers ? null : win.totals], ['recap-best', win.best], ['recap-closest', win.closest], ['recap-fell', win.fell], ['recap-potions', win.potions]].filter(([, l]) => l);
       el.hidden = !win.totals && !win.best && !win.closest && !win.fell; // potions alone aren't a story
       el.innerHTML = el.hidden ? '' : `<h2>How it went</h2>${lines.map(([cls, l]) => `<p class="${cls}">${esc(l)}</p>`).join('')}`;
       return;

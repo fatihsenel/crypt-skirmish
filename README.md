@@ -1138,7 +1138,7 @@ src/
     shop.js          the pedlar's panel: buy and sell (loaded with the game, with styles/shop.css)
     town.js          the village's panel: rebuild the smith, temple and library (with styles/town.css)
     grave.js         Grave mode's switch, fallen cards, memorial and Past runs marks (with styles/grave.css)
-    banner.js        the end-of-fight banner: result, recap, run summary, Copy result, Save image, Copy log
+    banner.js        the end-of-fight banner: result, room, fight tiles, recap, run summary, Copy result, Save image, Copy log
     overlay.js       panels over the screen (bestiary, past runs, achievements, New Game+)
     icons.js         portrait icons for the turn order
     tips.js          tips for new players (their words in tipList.js, loaded with the game)
