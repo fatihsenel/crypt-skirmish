@@ -182,24 +182,24 @@ h3.sub { margin: 10px 0 6px; font: 600 12px var(--display); letter-spacing: 0.08
 #camp-room .room-gate h3::before, #camp-room .room-gate h3::after { content: ''; flex: 0 1 48px; height: 1px; background: linear-gradient(to var(--to, right), transparent, rgba(217, 180, 90, 0.6)); }
 #camp-room .room-gate h3::after { --to: left; }
 .room-gate p { max-width: 46ch; margin-inline: auto !important; }
-#camp-room button.enter-room {
+:is(#camp-room, #camp-dock) button.enter-room {
   display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 30px;
   font: 700 17px var(--display); letter-spacing: 0.04em; color: #1b140a;
   background: linear-gradient(180deg, #f0d48a, #c99a3e); border: 1px solid #f6e0a4; border-radius: 10px;
   box-shadow: 0 4px 18px rgba(217, 180, 90, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5);
   animation: gate-glow 2.4s ease-in-out infinite;
 }
-#camp-room button.enter-room:hover:not(:disabled) { background: linear-gradient(180deg, #f6dd9c, #d4a648); transform: translateY(-1px); }
-#camp-room button.enter-room .door-ico { width: 20px; height: 20px; flex: none; }
-.room-gate.boss button.enter-room { background: linear-gradient(180deg, #f2a48e, #c2553f); border-color: #f8c2b2; box-shadow: 0 4px 18px rgba(255, 110, 90, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+:is(#camp-room, #camp-dock) button.enter-room:hover:not(:disabled) { background: linear-gradient(180deg, #f6dd9c, #d4a648); transform: translateY(-1px); }
+:is(#camp-room, #camp-dock) button.enter-room .door-ico { width: 20px; height: 20px; flex: none; }
+:is(.room-gate.boss, #camp-dock.boss) button.enter-room { background: linear-gradient(180deg, #f2a48e, #c2553f); border-color: #f8c2b2; box-shadow: 0 4px 18px rgba(255, 110, 90, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
 @keyframes gate-glow { 50% { box-shadow: 0 4px 28px rgba(217, 180, 90, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.5); } }
-[data-motion=reduce] #camp-room button.enter-room { animation: none; }
+[data-motion=reduce] :is(#camp-room, #camp-dock) button.enter-room { animation: none; }
 @media (max-width: 640px) {
   .room-gate { padding: 14px 12px 16px; }
   #camp-room:has(.room-gate) { margin-top: 18px; }
   #camp-room .room-gate h3 { font-size: 19px; gap: 8px; }
   #camp-room .room-gate h3::before, #camp-room .room-gate h3::after { flex-basis: 18px; }
-  #camp-room button.enter-room { width: 100%; justify-content: center; padding: 12px 14px; font-size: 15px; letter-spacing: 0.02em; }
+  :is(#camp-room, #camp-dock) button.enter-room { width: 100%; justify-content: center; padding: 12px 14px; font-size: 15px; letter-spacing: 0.02em; }
 }
 #camp-map .node.event .glyph path { stroke-width: 2.2; }
 .item-chip.boon { border-color: rgba(255, 125, 107, 0.55); color: #ffb4a8; }
@@ -255,8 +255,8 @@ h3.sub { margin: 10px 0 6px; font: 600 12px var(--display); letter-spacing: 0.08
   #camp-party { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; }
 }
 /* The fight HUD steps back while the title or camp is up. */
-#app:has(#title:not([hidden])) :is(#log, #help, #actionbar, #initiative, #log-toggle, #threats-toggle, #photo-toggle, #turn-toggle, #floor-toggle),
-#app:has(#camp:not([hidden])) :is(#log, #help, #actionbar, #initiative, #log-toggle, #threats-toggle, #photo-toggle, #turn-toggle, #floor-toggle) { visibility: hidden; }
+#app:has(#title:not([hidden])) :is(#log, #help, #actionbar, #initiative, #round-mark, #round-flash, #log-toggle, #threats-toggle, #photo-toggle, #turn-toggle, #floor-toggle),
+#app:has(#camp:not([hidden])) :is(#log, #help, #actionbar, #initiative, #round-mark, #round-flash, #log-toggle, #threats-toggle, #photo-toggle, #turn-toggle, #floor-toggle) { visibility: hidden; }
 #app:has(#title:not([hidden])) :is(#threats-toggle, #photo-toggle, #turn-toggle, #floor-toggle),
 #app:has(#camp:not([hidden])) :is(#threats-toggle, #photo-toggle, #turn-toggle, #floor-toggle) { display: none; } /* no gap in the row */
 
@@ -301,7 +301,14 @@ h3.sub { margin: 10px 0 6px; font: 600 12px var(--display); letter-spacing: 0.08
 @keyframes loading-in { from { opacity: 0; transform: translate(-50%, -46%); } }
 [data-motion=reduce] #loading { animation: none; }
 [data-motion=reduce] #loading::before { animation: none; border-color: var(--gold); opacity: 0.6; }
-#app:has(#loading:not([hidden])) :is(#log, #help, #actionbar, #initiative) { visibility: hidden; }
+#app:has(#loading:not([hidden])) :is(#log, #help, #actionbar, #initiative, #round-mark) { visibility: hidden; }
 #app:has(#loading:not([hidden])) :is(#log-toggle, #threats-toggle, #photo-toggle, #turn-toggle, #floor-toggle) { display: none; }
-.room-gate.boss button.enter-room { animation-name: gate-glow-red; }
+:is(.room-gate.boss, #camp-dock.boss) button.enter-room { animation-name: gate-glow-red; }
 @keyframes gate-glow-red { 50% { box-shadow: 0 4px 28px rgba(255, 110, 90, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.45); } }
+/* The way on's copy, held at the bottom of the camp on a phone while the real one is out of sight. */
+#camp-dock {
+  position: sticky; bottom: -18px; z-index: 3; margin: 10px -16px -18px; padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, rgba(18, 14, 20, 0), rgba(18, 14, 20, 0.92) 30%, rgba(18, 14, 20, 0.98));
+}
+#camp-dock button.enter-room { margin-top: 0; }
+@media (min-width: 641px) { #camp-dock { display: none; } }

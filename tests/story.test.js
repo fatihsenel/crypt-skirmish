@@ -85,7 +85,7 @@ describe('the story between fights', () => {
   it('the ending follows the threads', () => {
     expect(storyOutro({}, 'The end.')).toBe('The end.');
     const end = storyOutro({ story: { gravedigger: 'take', hesk: 'stay', lament: 'vow', journal: 'keep', bargain: 'bargain' } }, 'The end.');
-    expect(end).toMatch(/^The end\. /);
+    expect(end).toMatch(/^The end\.\n\n\S/);
     expect(end).toMatch(/Corin/);
     expect(end).toMatch(/whispers/);
     expect(end).toMatch(/Hesk leads you up/);

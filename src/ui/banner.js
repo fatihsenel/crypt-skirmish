@@ -18,6 +18,26 @@ export class EndBanner {
     $('#share').addEventListener('click', () => this.share());
     $('#copy-log').addEventListener('click', () => this.copyLog(logText()));
     $('#save-card').addEventListener('click', () => this.saveCard());
+    // The Share list folds again once a link is picked (after its "Copied" shows), on a tap
+    // anywhere else, or on Escape; its summary toggles it as well.
+    const menu = $('#share-menu');
+    const fold = () => { menu.open = false; };
+    menu.querySelector('summary').addEventListener('click', (ev) => {
+      ev.preventDefault(); // toggled here, so a tap on a phone never leaves it half-open
+      menu.open = !menu.open;
+    });
+    menu.querySelector('.share-list').addEventListener('click', (ev) => {
+      if (ev.target.closest('button')) setTimeout(fold, 700);
+    });
+    document.addEventListener('pointerdown', (ev) => {
+      if (menu.open && !menu.contains(ev.target)) fold();
+    }, true);
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && menu.open) {
+        fold();
+        menu.querySelector('summary').focus();
+      }
+    });
   }
 
   /** End-of-fight banner. `final`: the last room of the campaign. */
@@ -50,7 +70,7 @@ export class EndBanner {
     $('#banner-emblem').hidden = won && !final; // the skull laughs or mocks there (bannerSkull in main.js)
     $('#banner-text').textContent = won
       ? final
-        ? summary ? outro : `${outro} Won after ${rounds}. Well fought! (+${xp} XP)`
+        ? summary ? outro : `${outro}\n\nWon after ${rounds}. Well fought! (+${xp} XP)`
         : `${level} is quiet after ${rounds}. The party shares ${xp} XP and ${rest}.`
       : `Your party has fallen in ${level}. Try the room again as you entered it, or go back to the map and pick another way.`
         + (ease ? ` A hard room: the rest of this run can go on at ${ease.name} instead (${ease.desc.replace(/[.:].*$/, '').toLowerCase()}).` : '');

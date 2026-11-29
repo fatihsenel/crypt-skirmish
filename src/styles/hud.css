@@ -30,21 +30,59 @@
      under the buttons, full width, and the controls panel moves down to match. */
   #initiative { top: 56px; max-width: calc(100% - 24px); gap: 4px; }
   /* Four chips across, so the whole party shows; monsters past them scroll. */
-  #initiative .chip { width: calc((100vw - 24px - 14px - 12px - 30px) / 4); column-gap: 4px; padding: 3px 4px 3px 2px; } /* 30px: the round */
-  #initiative .round { min-width: 26px; }
+  #initiative .chip { width: calc((100vw - 24px - 14px - 12px) / 4); column-gap: 4px; padding: 3px 4px 3px 2px; }
   #initiative .chip .pic { width: 24px; height: 24px; }
   #initiative .chip .pic svg { width: 16px; height: 16px; }
 }
-/* The round number, pinned at the start of the turn order while the portraits scroll. */
-#initiative .round {
-  position: sticky; left: 0; z-index: 1;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  min-width: 32px; padding: 0 4px; border-radius: 7px;
-  background: var(--panel); border: 1px solid var(--panel-edge);
-  line-height: 1.05;
+/* The round: a gold ribbon hung from the middle of the turn order's lower edge (placed by
+   hud.js placeRound), and its title through the middle of the screen as a round begins. */
+#round-mark {
+  position: absolute; z-index: 4; transform: translateX(-50%); pointer-events: none;
+  display: flex; align-items: center; gap: 8px; padding: 3px 14px 4px;
+  font: 600 11px var(--display); letter-spacing: 0.2em; text-transform: uppercase; color: #cdb07a; white-space: nowrap;
+  background: linear-gradient(180deg, rgba(40, 30, 18, 0.96), rgba(22, 16, 12, 0.96));
+  border: 1px solid rgba(232, 184, 74, 0.5); border-top: 0; border-radius: 0 0 10px 10px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(255, 220, 150, 0.12);
 }
-#initiative .round small { font-size: 9px; letter-spacing: 0.04em; color: #a89c84; text-transform: uppercase; }
-#initiative .round b { font-size: 15px; color: var(--gold); }
+#round-mark[hidden] { display: none; }
+#round-mark b {
+  font: 700 15px var(--display); letter-spacing: 0.04em; margin-left: 2px;
+  background: linear-gradient(180deg, #ffe6a3, #e8b84a 55%, #b8862c); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+#round-mark i { width: 14px; height: 1px; background: linear-gradient(to var(--to, right), transparent, rgba(232, 184, 74, 0.8)); position: relative; }
+#round-mark i:last-child { --to: left; }
+#round-mark i::after { content: ''; position: absolute; top: -2px; width: 5px; height: 5px; transform: rotate(45deg); background: #e8b84a; }
+#round-mark i:first-child::after { right: -2px; }
+#round-mark i:last-child::after { left: -2px; }
+#round-mark.fresh { animation: round-ring 1s ease-out; }
+@keyframes round-ring {
+  0% { box-shadow: 0 0 0 0 rgba(232, 184, 74, 0.75), 0 4px 12px rgba(0, 0, 0, 0.45); border-color: #ffe2a0; }
+  100% { box-shadow: 0 0 0 12px rgba(232, 184, 74, 0), 0 4px 12px rgba(0, 0, 0, 0.45); }
+}
+#round-flash {
+  position: absolute; left: 50%; top: 120px; z-index: 6; transform: translateX(-50%); pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 70px 14px;
+  background: radial-gradient(closest-side, rgba(10, 7, 6, 0.7), rgba(10, 7, 6, 0));
+}
+#round-flash[hidden] { display: none; }
+#round-flash small { font: 600 13px var(--display); letter-spacing: 0.5em; margin-right: -0.5em; text-transform: uppercase; color: #d8bf8a; }
+#round-flash b {
+  font: 700 64px/1 var(--display); filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.8));
+  background: linear-gradient(180deg, #fff0c2, #e8b84a 55%, #a8762a); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+#round-flash::before, #round-flash::after {
+  content: ''; position: absolute; left: 50%; width: 180px; height: 1px; transform: translateX(-50%);
+  background: linear-gradient(to right, transparent, rgba(232, 184, 74, 0.85), transparent);
+}
+#round-flash::before { top: 4px; }
+#round-flash::after { bottom: 6px; }
+#round-flash.show { animation: round-flash 1.6s ease-out forwards; }
+#round-flash.show b { animation: round-drop 0.6s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes round-flash { 0% { opacity: 0; transform: translate(-50%, -8px) scale(0.92); } 15% { opacity: 1; transform: translateX(-50%) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -6px); } }
+@keyframes round-drop { from { transform: translateY(-10px) scale(1.25); opacity: 0; } to { transform: none; opacity: 1; } }
+[data-motion=reduce] #round-mark.fresh { animation: none; }
+[data-motion=reduce] #round-flash { display: none; }
+@media (max-width: 600px) { #round-flash b { font-size: 52px; } #round-mark { font-size: 10px; padding: 2px 12px 3px; } #round-mark b { font-size: 14px; } }
 /* More portraits or buttons past an edge: that edge fades (hud.js sets the classes). */
 #initiative.more-right, #attacks.more-right, #who.more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 #initiative.more-left, #attacks.more-left, #who.more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
@@ -218,6 +256,11 @@
 #log-list .lit { background: rgba(255, 201, 60, 0.14); box-shadow: inset 2px 0 var(--gold); }
 #log-list li.sys { color: var(--gold); }
 #log-list li.death { color: var(--monster); font-style: italic; }
+#log-list li > .times {
+  display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 9px; font-style: normal;
+  font-size: 0.82em; font-weight: 600; line-height: 1.5; color: var(--gold); background: rgba(232,184,74,0.14);
+  border: 1px solid rgba(232,184,74,0.35); vertical-align: 1px;
+}
 #log-list .heroes { color: var(--hero); font-weight: 600; }
 #log-list .monsters { color: var(--monster); font-weight: 600; }
 #log-list .dice { color: var(--muted); font-variant-numeric: tabular-nums; }

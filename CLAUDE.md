@@ -237,9 +237,7 @@ server on 5173.
   order's portraits are the figures' models drawn once a kind by a throwaway renderer
   (`render/portraits.js`, `hud.portrait`; the icon until it's ready, `onReady` redraws).
   A figure holding a weapon mesh (`rig.blade`, `bladeOf` in `render/weaponTrail.js`) leaves a
-  `weaponTrail` through its melee clip; the rest keep `slashFx`. Breath in the cold is
-  `render/breath.js` (`board.coldAt`: the first act, or by `setIce`'s tiles; `breathe` from
-  `UnitView.animate`, the living only, none under `calm()`).
+  `weaponTrail` through its melee clip; the rest keep `slashFx`.
   `render/floors.js` (`board.floors`) draws damp stone by water, frost from `setIce`
   (`setFrost`) and glowing seams from `setFire` (`setSeams`); blood marks dry through
   `marks.age()` on the `round` event, updating the fog's `base` colour, not the material's.

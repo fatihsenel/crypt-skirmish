@@ -6,7 +6,6 @@ import { tween, wait, easeOut, easeInOut, linear, keepAwake, calm } from './twee
 import { dustFx, glintFx } from './effects.js';
 import { Motes } from './motes.js';
 import { gust } from './gust.js';
-import { setCold, dropCold } from './breath.js';
 import { Marks } from './marks.js';
 import { Floors } from './floors.js';
 import { ditherable } from './dither.js';
@@ -491,9 +490,6 @@ export class Board {
   constructor(grid, stage, { act = 0 } = {}) {
     this.grid = grid;
     this.act = act;
-    this.icy = new Set();
-    this.cold = (x, z) => this.coldAt(x, z);
-    setCold(this.cold); // breath mists in the cold (breath.js)
     this.group = new THREE.Group();
 
     const floorGeo = new THREE.BoxGeometry(0.98, 0.2, 0.98);
@@ -919,18 +915,7 @@ export class Board {
     this.fogDirty = true;
   }
 
-  /** How cold it is at (x, z), 0..1: the first act's crypts, and by Ice Storm's frozen ground. */
-  coldAt(x, z) {
-    if (this.act === 0) return 1;
-    if (!this.icy.size) return 0;
-    const cx = Math.round(x);
-    const cz = Math.round(z);
-    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (this.icy.has(key(cx + dx, cz + dz))) return 1;
-    return 0;
-  }
-
   setIce(keys) {
-    this.icy = new Set(keys);
     this.ice.set([...keys].map((k) => {
       const [x, z] = k.split(',').map(Number);
       return { x, z };
@@ -1028,6 +1013,7 @@ export class Board {
       this.cells.set(k, cell);
     }
     cell.applied = null; // the fog is applied to the new parts on the next tick
+    this.fogDirty = true; // even when nothing else is easing (parts added after the first fog)
     for (const obj of objects) {
       cell.objects.push(obj);
       obj.traverse((o) => {
@@ -2218,7 +2204,6 @@ export class Board {
   }
 
   dispose() {
-    dropCold(this.cold);
     this.group.traverse((o) => {
       o.geometry?.dispose();
       if (o.isMesh) o.material.dispose();

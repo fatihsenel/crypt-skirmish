@@ -403,7 +403,9 @@ export class Hud {
 
   log(html, cls = '') {
     if (this.held) return void this.held.push([html, cls]);
+    if (this.repeat(html, cls)) return;
     const li = document.createElement('li');
+    li.dataset.line = html;
     li.className = cls;
     li.innerHTML = html;
     const reading = !this.atLogEnd(); // scrolled up to an earlier line: leave it there
@@ -424,6 +426,33 @@ export class Hud {
     if (this.only != null) this.applyFilter();
     if (this.litUnit) this.markLine(this.litUnit, false); // the figure under the mouse may be in this line
     announce(li.textContent); // read out even while the log panel is closed
+  }
+
+  /**
+   * The same line again right after itself ("Something falls in the dark." nine times) counts
+   * up on the one line instead: "×9". Returns whether it did.
+   */
+  repeat(html, cls) {
+    if (cls === 'round') return false;
+    const turn = this.turn;
+    const list = turn ? (turn.li.isConnected ? turn.list : null) : (this.round?.list ?? $('#log-list'));
+    const last = list?.lastElementChild;
+    if (!last || last.dataset.line !== html || last.className !== cls) return false;
+    const n = Number(last.dataset.times ?? 1) + 1;
+    last.dataset.times = n;
+    let badge = last.querySelector(':scope > .times');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'times';
+      last.appendChild(badge);
+    }
+    badge.textContent = `×${n}`;
+    badge.setAttribute('aria-label', `${n} times`);
+    if (cls === 'death' && this.round) this.round.fallen.push(html.replace(/ falls\.$/, ''));
+    if (turn && cls === 'death') this.turnNote(html.replace(/\.$/, ''));
+    if (this.atLogEnd()) this.logToEnd();
+    announce(`${last.textContent.replace(/×\d+$/, '').trim()} ${n} times`);
+    return true;
   }
 
   /** Whether the log shows its last line (or can't be seen, so it has nowhere to be). */
@@ -1193,11 +1222,53 @@ export class Hud {
     this.log(`${who(r.unit)} makes a <b>death save</b> ${roll}${tail}`, r.result === 'dead' ? 'death' : '');
   }
 
+  /** The round's ribbon under the turn order; `fresh` (a round just begun) also flashes its title. */
+  markRound(n, fresh) {
+    const mark = $('#round-mark');
+    mark.hidden = !(n >= 1);
+    if (mark.hidden) return;
+    mark.querySelector('b').textContent = n;
+    this.placeRound();
+    if (!this.roundWatch) { // follows the turn order as it grows, wraps or moves
+      this.roundWatch = new ResizeObserver(() => this.placeRound());
+      this.roundWatch.observe($('#initiative'));
+      addEventListener('resize', () => this.placeRound());
+    }
+    if (!fresh) return;
+    mark.classList.remove('fresh');
+    void mark.offsetWidth; // restart its ring
+    mark.classList.add('fresh');
+    if (n < 2 || document.documentElement.dataset.motion === 'reduce') return;
+    const flash = $('#round-flash');
+    flash.querySelector('b').textContent = n;
+    flash.hidden = false;
+    flash.classList.remove('show');
+    void flash.offsetWidth;
+    flash.classList.add('show');
+    clearTimeout(this.flashTimer);
+    this.flashTimer = setTimeout(() => { flash.hidden = true; }, 1700);
+  }
+
+  /** Hang the ribbon from the middle of the turn order's lower edge. */
+  placeRound() {
+    const bar = $('#initiative').getBoundingClientRect();
+    const app = $('#app').getBoundingClientRect();
+    const mark = $('#round-mark');
+    mark.style.left = `${bar.left - app.left + bar.width / 2}px`;
+    mark.style.top = `${bar.bottom - app.top - 1}px`;
+    const flash = $('#round-flash'); // the round's title hangs just under the ribbon
+    flash.style.left = mark.style.left;
+    flash.style.top = `${bar.bottom - app.top + 30}px`;
+  }
+
   renderInitiative(game) {
     this.game = game;
     this.unitTip.refresh();
     // The round, first and pinned while the portraits scroll: timed effects count by it.
-    const round = game.round >= 1 ? `<div class="round"><span class="sr-only">Round ${game.round}</span><small aria-hidden="true">Rd</small><b aria-hidden="true">${game.round}</b></div>` : '';
+    // The round: a ribbon under the turn order, and a title through the middle as one begins.
+    const round = game.round >= 1 ? `<span class="sr-only">Round ${game.round}</span>` : '';
+    this.markRound(game.round, game.round === (this.shownRound ?? -1) + 1);
+    this.shownRound = game.round;
     $('#initiative').innerHTML = round + game.order
       .map((u) => {
         const cls = ['chip', u.team, u === game.current ? 'current' : '', u.alive ? '' : 'dead', u.dying ? 'dying' : ''].join(' ');

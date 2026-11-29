@@ -166,5 +166,7 @@ export function storyOutro(state, base = '') {
   if (a.gravedigger === 'take' && a.hesk !== 'home') lines.push('Hesk leads you up into the daylight, then goes back down with his spade to bury the last of the dead, slowly and carefully, as they should have been buried all along.');
   if (a.hesk === 'home') lines.push('In the village churchyard Hesk has dug a proper grave for Varek’s crown, and has the ale waiting.');
   if (a.gravedigger === 'send') lines.push('In the village, Hesk tells anyone who’ll listen that you saved his life.');
-  return lines.filter(Boolean).join(' ');
+  // The room's own ending, then the threads the run left (their own paragraph on the banner).
+  const [first, ...rest] = lines.filter(Boolean);
+  return [first, rest.join(' ')].filter(Boolean).join('\n\n');
 }

@@ -106,6 +106,14 @@ export class Camp {
     for (const b of document.querySelectorAll('.map-pan')) {
       b.addEventListener('click', () => map.scrollBy({ left: Number(b.dataset.dir) * map.clientWidth * 0.6, behavior: 'smooth' }));
     }
+    // On a phone the way on can sit far down under the report and the party: once its button
+    // scrolls out of sight, a copy of it waits at the bottom of the camp.
+    this.dockSeen = true;
+    this.dockWatch = new IntersectionObserver(([e]) => {
+      this.dockSeen = e.isIntersecting;
+      this.markDock();
+    }, { root: $('#camp .camp-card'), threshold: 0.6 });
+    $('#camp-dock button').addEventListener('click', () => this.enterButton()?.click());
     // A room on the map names itself on hover in a card of the camp's own, not the browser's
     // tooltip, which would stay up over the fight when the room is entered.
     this.mapTip = new UnitTip();
@@ -421,6 +429,10 @@ export class Camp {
     $('#camp-trade').hidden = !canTrade(state);
     $('#camp-town').hidden = !canBuild(state); // and the village above can be rebuilt (town.js)
     const returned = had?.includes('data-unequip') && document.querySelector('#camp-pack .pack-item:last-child [data-equip]:not([disabled])');
+    this.dockWatch.disconnect();
+    const enter = this.enterButton();
+    if (enter) this.dockWatch.observe(enter);
+    this.markDock();
     this.h.onShown?.(); // Play together marks the votes
     if (had) (document.querySelector(had) ?? (returned || this.firstControl()))?.focus();
   }
@@ -435,6 +447,21 @@ export class Camp {
       .map((e) => e.textContent.replace(/\s+/g, ' ').trim()).join(' ');
     announce(`Camp. Party level ${lvl}, ${state.xp}${next ? ` of ${next}` : ''} XP. ${news}`
       + (state.endless ? ` Next: floor ${state.endless.floor}.` : pendingScene(state) ? ` ${SCENES[pendingScene(state)].title}. ${SCENES[pendingScene(state)].text} Choose below.` : this.selected ? ` Next: ${nodeName(this.selected)}.` : ''));
+  }
+
+  /** The way on's button (the next room or floor), if there is one to press. */
+  enterButton() {
+    return document.querySelector('#camp-room .enter-room:not([disabled])');
+  }
+
+  /** The copy of the way on at the bottom: shown while the real one is out of sight. */
+  markDock() {
+    const enter = this.enterButton();
+    const dock = $('#camp-dock');
+    dock.hidden = !enter || this.dockSeen;
+    if (!enter) return;
+    dock.firstElementChild.innerHTML = enter.innerHTML;
+    dock.classList.toggle('boss', !!enter.closest('.room-gate.boss'));
   }
 
   /** Where focus goes when the camp opens or a focused control is gone: the way on, or the pack. */

@@ -495,7 +495,11 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
   (spell slots, potions, Action / Bonus / Reaction, the replay buttons' keys) show a short note
   on hover, focus or a tap.
 - **Phones:** the action bar is one row that scrolls sideways; the gold arrow beside End turn
-  says there's more and slides it along.
+  says there's more and slides it along. In camp, once the Enter button scrolls out of sight,
+  a copy of it waits at the bottom of the screen.
+- **Combat log:** the same line again right after itself counts up on that line (×9) instead
+  of filling the log. The round hangs as a ribbon under the turn order, and its number shows
+  under it for a moment as each round begins.
 - **Character cards:** hover a figure or a portrait (on a phone, tap a portrait or hold a
   figure) for its HP, AC, speed, attacks with to-hit and damage, conditions and traits, and a
   monster's charge, Reckless or petrifying bite.
@@ -531,8 +535,7 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
   mist with dust falling in. A Fireball, Shatter, Thunderwave or a quake blows the mist, haze
   and dust aside and they drift back, and a door opening onto a room not yet seen spills a
   wedge of light and dust through the doorway. The turn order shows each figure's own model. A sword, axe or knife leaves a pale
-  trail along the path of its swing (gold on a critical hit), and in the first act's crypts and
-  by frozen ground the living breathe out small puffs of mist, quicker when walking or hurt. A blow knocks off what the target is made of: bone chips, rot,
+  trail along the path of its swing (gold on a critical hit). A blow knocks off what the target is made of: bone chips, rot,
   ooze, stone dust, linen, splinters, ichor, or sparks off heavy armour, and a heavy blow
   splashes the wall behind with it. A critical hit or a kill lands with a heartbeat thump and,
   with Glow, a moment of split colour at the screen's edges. A monster first seen
@@ -1023,7 +1026,6 @@ src/
     gust.js          a blast's shockwave, pushing the mist, haze and dust aside for a while
     portraits.js     the figures' models drawn small for the turn order
     weaponTrail.js   a melee weapon's trail through its swing
-    breath.js        breath mist in the cold
     floors.js        damp stone by water, frost round Ice Storm, glowing seams under coals
     dither.js        walls fading out of the way in a screen-door pattern
     rim.js           each figure's rim of light and the soft shadow at its feet
