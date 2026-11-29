@@ -1,6 +1,7 @@
 // Controller: wires the rules engine (game/) to the renderer (render/) and HUD (ui/).
 // The engine resolves everything instantly; animate.js plays the results back as animations.
 
+import { portraits } from './render/portraits.js';
 import { camp, later, loadSave, loadWonRun, hideBoot, SAVE_KEY, WON_KEY } from './boot.js';
 import { Game, ELITE_TRAITS, RULES, TORCH } from './game/combat.js';
 import { LEVELS } from './game/maps.js';
@@ -190,6 +191,8 @@ const hud = new Hud({
   onToggleMusic: () => toggleMusic(),
   onToggleSound: () => toggleSound(),
 });
+portraits.onReady = () => game && hud.renderInitiative(game); // a figure's portrait is drawn
+
 
 // The pedlar's panel: a trade is saved at once, like handing out an item.
 const shop = new Shop(() => campaign, (state, act) => {
@@ -1040,6 +1043,7 @@ function startFight(resume, watch = null) {
   // A monster first seen where it began (not on a restored fight) makes an entrance (render/entrance.js).
   homes = new Map(resume ? [] : game.units.filter((u) => u.team === 'monsters').map((u) => [u.id, `${u.x},${u.z}`]));
   hud.unknown = (u) => u.team === 'monsters' && !seenIds.has(u.id);
+  hud.portrait = (u) => portraits.get(u);
   hud.hidden = (u) => unseen(u);
   hud.reset();
   hud.levelIntro(level, party.F.level);
@@ -1307,6 +1311,7 @@ function startFight(resume, watch = null) {
     hud.logLair(r);
     const at = r.unit;
     board.lairShake(); // the torches gutter and dust comes down
+    if (r.kind === 'quake' && at) board.gust(at, 5, 0.5); // the ground's shudder stirs the haze (gust.js)
     if (r.kind !== 'quake') stage.shake(0.12, 500);
     if (r.kind === 'hands') {
       sfx.necro();

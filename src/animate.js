@@ -1195,6 +1195,7 @@ export function createAnimations(app) {
             stage.shake(0.45, 650);
             stage.warp?.(r.center, 'ring', { radius: 3, ms: 650 }); // the blast bends the air (post.js)
             stage.warp?.(r.center, 'heat', { radius: 2.2, ms: 1600 });
+            app.board()?.gust(r.center, 3.5, 0.8); // the mist and dust blown back (gust.js)
             mark('scorch', r.tiles, { chance: 0.85 });
           });
         });
@@ -1326,6 +1327,7 @@ export function createAnimations(app) {
           sfx.shatter();
           stage.shake(0.3, 450);
           stage.warp?.(r.center, 'ring', { radius: r.spell.radius + 1, ms: 550 });
+          app.board()?.gust(r.center, r.spell.radius + 1.5, 0.55);
           await turnFx(stage.scene, r.center, r.spell.radius + 0.5, SHATTER_TINT);
           crackWalls(r.center, r.spell.radius);
         });
@@ -1341,6 +1343,7 @@ export function createAnimations(app) {
           sfx.shatter();
           stage.shake(0.3, 400);
           stage.warp?.(caster, 'ring', { radius: 2.5, ms: 550 });
+          app.board()?.gust(caster, 3, 0.7);
           await turnFx(stage.scene, caster, 1.5, SHATTER_TINT);
           crackWalls(caster, 1);
         });

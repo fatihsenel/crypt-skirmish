@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { calm } from './tween.js';
+import { push } from './gust.js';
 
 let dotMap = null;
 /** A soft round dot (points are square otherwise). */
@@ -102,7 +103,8 @@ export class Motes {
       const k = Math.max(0, m.age) / m.life;
       const { x, y, z } = m.s.pos;
       const sway = Math.sin(t * 3 + m.ph) * 0.06 * k;
-      ep.setXYZ(i, x + m.ox + sway, y + m.up * Math.max(0, m.age), z + m.oz + sway * 0.6);
+      const g = push(x, z); // a blast scatters them (gust.js)
+      ep.setXYZ(i, x + m.ox + sway + g.dx, y + m.up * Math.max(0, m.age), z + m.oz + sway * 0.6 + g.dz);
       const a = m.age < 0 ? 0 : Math.sin(Math.PI * k) * m.s.level();
       ec.setXYZ(i, EMBER[0] * a, EMBER[1] * a, EMBER[2] * a);
     });
@@ -121,7 +123,8 @@ export class Motes {
         return;
       }
       const w = t * 0.25 + m.ph;
-      dp.setXYZ(i, x + m.ox + Math.sin(w) * 0.12, y + m.oy + Math.sin(w * 1.3) * 0.08, z + m.oz + Math.cos(w * 0.8) * 0.12);
+      const g = push(x + m.ox, z + m.oz); // a blast scatters it (gust.js)
+      dp.setXYZ(i, x + m.ox + Math.sin(w) * 0.12 + g.dx * 1.4, y + m.oy + Math.sin(w * 1.3) * 0.08, z + m.oz + Math.cos(w * 0.8) * 0.12 + g.dz * 1.4);
       const a = 0.55 * (0.6 + 0.4 * Math.sin(t * 0.9 + m.ph)) * (1 - m.r / (m.s.spread * 1.1)) * m.s.level();
       dc.setXYZ(i, DUST[0] * a, DUST[1] * a, DUST[2] * a);
     });

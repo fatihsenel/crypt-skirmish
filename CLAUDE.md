@@ -230,7 +230,16 @@ server on 5173.
   frost crystals in `effects.js` run on after the spell's own effect without being awaited,
   and skip under `calm()` where they'd drift; GTAO leaves out sprites as well as see-through
   meshes. Mist in chasms and over the lower hall and, with Glow, the torches' and braziers'
-  light shafts are `render/haze.js` (`board.haze`; `setReflections` toggles the shafts).
+  light shafts are `render/haze.js` (`board.haze`; `setReflections` toggles the shafts); a door
+  opened onto unseen ground spills light through it (`haze.doorBeam`, from `openDoor`). A blast
+  calls `board.gust(at, radius, strength)` (`render/gust.js`, none under `calm()`): the mist,
+  wisps and motes read `push(x, z)` each frame and are blown aside, then drift back. The turn
+  order's portraits are the figures' models drawn once a kind by a throwaway renderer
+  (`render/portraits.js`, `hud.portrait`; the icon until it's ready, `onReady` redraws).
+  A figure holding a weapon mesh (`rig.blade`, `bladeOf` in `render/weaponTrail.js`) leaves a
+  `weaponTrail` through its melee clip; the rest keep `slashFx`. Breath in the cold is
+  `render/breath.js` (`board.coldAt`: the first act, or by `setIce`'s tiles; `breathe` from
+  `UnitView.animate`, the living only, none under `calm()`).
   `render/floors.js` (`board.floors`) draws damp stone by water, frost from `setIce`
   (`setFrost`) and glowing seams from `setFire` (`setSeams`); blood marks dry through
   `marks.age()` on the `round` event, updating the fog's `base` colour, not the material's.

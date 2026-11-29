@@ -5,6 +5,8 @@ import { key } from '../game/grid.js';
 import { tween, wait, easeOut, easeInOut, linear, keepAwake, calm } from './tween.js';
 import { dustFx, glintFx } from './effects.js';
 import { Motes } from './motes.js';
+import { gust } from './gust.js';
+import { setCold, dropCold } from './breath.js';
 import { Marks } from './marks.js';
 import { Floors } from './floors.js';
 import { ditherable } from './dither.js';
@@ -489,6 +491,9 @@ export class Board {
   constructor(grid, stage, { act = 0 } = {}) {
     this.grid = grid;
     this.act = act;
+    this.icy = new Set();
+    this.cold = (x, z) => this.coldAt(x, z);
+    setCold(this.cold); // breath mists in the cold (breath.js)
     this.group = new THREE.Group();
 
     const floorGeo = new THREE.BoxGeometry(0.98, 0.2, 0.98);
@@ -914,7 +919,18 @@ export class Board {
     this.fogDirty = true;
   }
 
+  /** How cold it is at (x, z), 0..1: the first act's crypts, and by Ice Storm's frozen ground. */
+  coldAt(x, z) {
+    if (this.act === 0) return 1;
+    if (!this.icy.size) return 0;
+    const cx = Math.round(x);
+    const cz = Math.round(z);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (this.icy.has(key(cx + dx, cz + dz))) return 1;
+    return 0;
+  }
+
   setIce(keys) {
+    this.icy = new Set(keys);
     this.ice.set([...keys].map((k) => {
       const [x, z] = k.split(',').map(Number);
       return { x, z };
@@ -1729,6 +1745,7 @@ export class Board {
     if (!d || d.opened) return;
     d.opened = true;
     d.bar.visible = false;
+    this.haze?.doorBeam(x, z, liftAt(x, z)); // a dark room's light falls through (haze.js)
     if (calm()) {
       await tween(300, (t) => { d.hinge.rotation.y = -1.7 * t; }, easeOut);
       return;
@@ -1862,6 +1879,12 @@ export class Board {
    * A lair action shakes the room: the torches gutter and dust sifts down from the ceiling over
    * what the party can see, raising puffs where it lands. Reduced motion: only the guttering.
    */
+  /** A blast's shockwave through the room's mist, haze and dust (gust.js), drawn only. */
+  gust(at, radius = 3, strength = 0.6) {
+    const ms = gust(at.x, at.z, radius, strength);
+    if (ms) keepAwake(ms);
+  }
+
   async lairShake(ms = 1500) {
     tween(ms, (t) => { this.torchDim = 1 - 0.55 * Math.sin(Math.PI * t) * (0.8 + 0.2 * Math.sin(t * 40)); }, linear)
       .then(() => { this.torchDim = 1; });
@@ -2195,6 +2218,7 @@ export class Board {
   }
 
   dispose() {
+    dropCold(this.cold);
     this.group.traverse((o) => {
       o.geometry?.dispose();
       if (o.isMesh) o.material.dispose();

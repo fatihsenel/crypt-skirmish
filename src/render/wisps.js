@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { key } from '../game/grid.js';
 import { calm } from './tween.js';
+import { push } from './gust.js';
 
 const MAX = 900;
 const PER_EDGE = 3;
@@ -151,15 +152,16 @@ export class Wisps {
       const k = still ? 0 : 1;
       const breathe = Math.sin(t * 0.5 + w.ph);
       // Curling out of the dark and back: along the edge's normal, and a little along it.
+      const g = push(w.x, w.z); // a blast shoves it outward (gust.js)
       this.p.set(
-        w.x + (w.dx * breathe * 0.12 + Math.sin(t * 0.23 + w.ph) * 0.1 * (1 - Math.abs(w.dx))) * k,
+        g.dx * 1.6 + w.x + (w.dx * breathe * 0.12 + Math.sin(t * 0.23 + w.ph) * 0.1 * (1 - Math.abs(w.dx))) * k,
         w.y,
-        w.z + (w.dz * breathe * 0.12 + Math.sin(t * 0.23 + w.ph) * 0.1 * (1 - Math.abs(w.dz))) * k,
+        g.dz * 1.6 + w.z + (w.dz * breathe * 0.12 + Math.sin(t * 0.23 + w.ph) * 0.1 * (1 - Math.abs(w.dz))) * k,
       );
       this.q.setFromAxisAngle(this.up, w.ph + t * w.spin * k);
       this.s.setScalar(w.size * (1 + breathe * 0.08 * k));
       this.mesh.setMatrixAt(n, this.m.compose(this.p, this.q, this.s));
-      this.mesh.instanceColor.setXYZ(n, want * (0.85 + 0.15 * Math.sin(t * 0.7 + w.ph * 2) * k), 0, 0);
+      this.mesh.instanceColor.setXYZ(n, want * (1 - g.clear) * (0.85 + 0.15 * Math.sin(t * 0.7 + w.ph * 2) * k), 0, 0);
       n++;
       return true;
     });

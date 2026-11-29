@@ -6,6 +6,7 @@
 // A model that fails to load falls back to the unit's procedural figure.
 
 import * as THREE from 'three';
+import { bladeOf } from './weaponTrail.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -43,6 +44,7 @@ const specFor = (unit) => (unit.code === 's' && unit.name.startsWith('Risen') ? 
 /** Bone-tied weapons for the skeletons, built in the model's own units (blade along +Y). */
 function skeletonBlade() {
   const g = new THREE.Group();
+  g.name = 'skeleton-blade';
   const steel = new THREE.MeshStandardMaterial({ color: 0x8d8a80, metalness: 0.6, roughness: 0.55 });
   const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.15, 0.04), steel);
   blade.position.y = 0.75;
@@ -137,6 +139,9 @@ function necroStaff() {
  * A ready-to-place figure for `unit`, or null if this unit has no .glb (or it failed to load).
  * Returns { root, height, gltf: rig } where rig plays clips (see GltfRig).
  */
+/** The figure's .glb spec, or undefined for one drawn by models.js (render/portraits.js). */
+export const gltfSpec = (unit) => specFor(unit);
+
 export function buildGltfModel(unit) {
   const spec = specFor(unit);
   const src = spec && loaded.get(spec.file);
@@ -197,6 +202,7 @@ export function buildGltfModel(unit) {
   const root = new THREE.Group();
   root.add(scene);
   const rig = new GltfRig(scene, src.animations, { ...DEFAULT_CLIPS, ...spec.clips }, { ranged, melee });
+  rig.blade = spec.quadruped ? null : bladeOf(scene, melee);
   return { root, height: spec.height, gltf: rig, flare, dieAxis: spec.quadruped ? 'z' : undefined };
 }
 

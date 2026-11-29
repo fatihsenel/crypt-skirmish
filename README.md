@@ -522,7 +522,11 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
   around them, a cold haze curls where the explored map meets the dark and lies over a lower
   hall, water ripples and throws a wavering web of light over itself and the stones beside it,
   a figure wading through leaves rings and a splash at each step, and chasms drop away into
-  mist with dust falling in. A blow knocks off what the target is made of: bone chips, rot,
+  mist with dust falling in. A Fireball, Shatter, Thunderwave or a quake blows the mist, haze
+  and dust aside and they drift back, and a door opening onto a room not yet seen spills a
+  wedge of light and dust through the doorway. The turn order shows each figure's own model. A sword, axe or knife leaves a pale
+  trail along the path of its swing (gold on a critical hit), and in the first act's crypts and
+  by frozen ground the living breathe out small puffs of mist, quicker when walking or hurt. A blow knocks off what the target is made of: bone chips, rot,
   ooze, stone dust, linen, splinters, ichor, or sparks off heavy armour, and a heavy blow
   splashes the wall behind with it. A critical hit or a kill lands with a heartbeat thump and,
   with Glow, a moment of split colour at the screen's edges. A monster first seen
@@ -1008,7 +1012,12 @@ src/
     sconces.js       each act's wall lights: lantern, skull lamp, oil lamp, fire basket
     moths.js         moths round the wall lights, steam off the water
     merge.js         joins a piece's small parts into one mesh a material
-    haze.js          mist in chasms and the lower hall; torch and brazier light shafts (with Glow)
+    haze.js          mist in chasms and the lower hall; torch and brazier light shafts (with Glow);
+                     light through a door opened onto an unseen room
+    gust.js          a blast's shockwave, pushing the mist, haze and dust aside for a while
+    portraits.js     the figures' models drawn small for the turn order
+    weaponTrail.js   a melee weapon's trail through its swing
+    breath.js        breath mist in the cold
     floors.js        damp stone by water, frost round Ice Storm, glowing seams under coals
     dither.js        walls fading out of the way in a screen-door pattern
     rim.js           each figure's rim of light and the soft shadow at its feet

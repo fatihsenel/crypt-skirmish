@@ -1202,9 +1202,10 @@ export class Hud {
           </div>`;
         }
         const color = `#${(u.color ?? 0x777777).toString(16).padStart(6, '0')}`;
+        const pic = this.portrait?.(u); // the figure itself (render/portraits.js), else its icon
         // New Game+ 2 and deeper: the elite's portrait wears the same gold as its band.
         return `<div class="${cls}${u.elite ? ' elite' : ''}" data-unit="${u.id}" aria-label="${esc(u.name)} (${esc(u.cls)})${u.elite ? ' · elite' : ''} · initiative ${u.initiative}${u.dying ? ` · ${dyingText(u.dying)}` : ''}">
-          <span class="pic" style="--c:${color}">${unitIcon(u)}<b class="init">${u.initiative}</b></span>
+          <span class="pic${pic ? ' shot' : ''}" style="--c:${color}">${pic ? `<img src="${pic}" alt="" draggable="false">` : unitIcon(u)}<b class="init">${u.initiative}</b></span>
           <span class="nm">${chipName(u.name)}</span>
           ${u.dying ? savePips(u.dying) : `<span class="mini"><i style="width:${pct}%"></i></span>`}
         </div>`;

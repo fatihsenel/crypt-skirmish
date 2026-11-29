@@ -14,6 +14,8 @@ import { dissolvable, edgeColor } from './dissolve.js';
 import { rimLight, contactShadow } from './rim.js';
 import { SpellLight } from './lights.js';
 import { slashFx, dustFx } from './effects.js';
+import { weaponTrail } from './weaponTrail.js';
+import { breathes, breathe as breatheOut } from './breath.js';
 import { Auras } from './auras.js';
 import { bonePile } from './bones.js';
 import { castGlyphs, schoolColor } from './glyphs.js';
@@ -129,6 +131,9 @@ export class UnitView {
     this.phase = 0;
     this.armsBusy = false;
     this.seed = Math.random() * 10;
+    this.breather = breathes(unit); // mist on the breath where it's cold (breath.js)
+    this.breath = {};
+    this.mouth = new THREE.Vector3();
     this.tick = (t, dt) => this.animate(t, dt);
     stage.tickers.add(this.tick);
 
@@ -508,6 +513,14 @@ export class UnitView {
     this.animateHurt(t, dt);
     if (this.torch) this.animateTorch(t, dt);
     if (this.auras.busy) this.auras.tick(t, dt, this.group.visible && !this.ghost && !this.gone);
+    if (this.breather && this.unit.alive && this.group.visible && !this.gone && !this.down && !this.ghost) {
+      const p = this.group.position;
+      const yaw = this.figure.rotation.y;
+      // In front of the face: the figures' heads are big, so a good way out and low on the head.
+      const out = 0.12 + this.model.height * 0.16;
+      this.mouth.set(p.x + Math.sin(yaw) * out, this.raise.position.y + Math.max(0, p.y) + this.model.height * (this.unit.prone ? 0.25 : 0.68), p.z + Math.cos(yaw) * out);
+      breatheOut(this.stage, this.breath, { mouth: this.mouth, facing: yaw, walking: this.walking, hurt: this.hurt, dt });
+    }
     if (this.rig) {
       // A badly hurt figure's walk drags.
       this.rig.update(this.walking && this.hurt ? dt * (this.hurt === 2 ? 0.7 : 0.82) : dt, this.walking);
@@ -904,9 +917,12 @@ export class UnitView {
     if (this.rig) {
       const { hit, done } = this.rig.play('melee', { at: 0.45, speed: 1.15 });
       wait(180).then(() => sfx.whoosh(this.unit.code === 'F' || this.unit.code === 'P'));
-      wait(150).then(() => this.trail(target, crit));
+      // A weapon in hand leaves its own trail through the clip; bare claws the plain arc.
+      const cut = this.rig.blade && this.group.visible ? weaponTrail(this.stage.scene, this.rig.blade, { crit }) : null;
+      if (!cut) wait(150).then(() => this.trail(target, crit));
       await hit;
       onImpact?.();
+      wait(120).then(() => cut?.stop());
       await done;
       return;
     }
