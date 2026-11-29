@@ -46,12 +46,17 @@
   }
   #attacks-less { left: 4px; bottom: 14px; }
   #attacks.more-right ~ .turn-buttons #attacks-more, #attacks.more-left ~ #attacks-less { display: grid; place-items: center; }
+  /* Can still attack: in the gap over End turn, clear of the hero's pips. */
+  #end-nudge { top: -2px; bottom: auto; font-size: 11px; padding: 2px 8px 2px 18px; }
+  #end-nudge .who { display: none; }
+  #end-nudge .cap { display: inline; }
   #hint { font-size: 12px; max-width: 100%; }
   #undo .wide { display: none; }
   body.touch #undo { padding: 8px 10px; }
 }
 @media (max-height: 520px) {
   #help { display: none; }
+  #end-nudge { top: -13px; } /* no gap over End turn here: it sits on the button's edge */
   #actionbar { gap: 4px; }
   #actionbar .bar { grid-template-columns: minmax(0, 1fr) auto; }
   /* One line of name, stats and tags, scrolling sideways like the abilities. */

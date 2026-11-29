@@ -1364,6 +1364,15 @@ export class Hud {
     $('#end-turn').disabled = !mine || busy;
     // Nothing left this turn (no action, attack, bonus or move): End turn glows to say so.
     $('#end-turn').classList.toggle('spent', mine && !busy && u.actionUsed && !(u.attacksLeft > 0) && u.bonusUsed && u.movesLeft <= 0);
+    // A foe in reach and an attack left: say so above End turn, so a turn isn't wasted by mistake.
+    const foe = mine && !busy && game.canAttack(u) && !u.turned
+      ? game.units.find((m) => m.alive && m.team !== u.team && !this.hidden?.(m) && game.bestAttack(u, m))
+      : null;
+    const nudge = $('#end-nudge');
+    nudge.hidden = !foe;
+    if (foe) nudge.innerHTML = `<span class="who">${esc(u.name)} can</span><span class="cap">Can</span> still attack`;
+    if (foe) $('#end-turn').setAttribute('aria-description', `${u.name} can still attack`);
+    else $('#end-turn').removeAttribute('aria-description');
     $('#undo').hidden = !mine || busy || !this.canUndo;
     // Rendered as a string and only written when it changes: hover refreshes call this
     // constantly, and replacing buttons mid-click would swallow the click.

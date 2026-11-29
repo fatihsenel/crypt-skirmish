@@ -60,6 +60,22 @@
 #end-turn.spent { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(217, 180, 90, 0.35), 0 0 16px rgba(217, 180, 90, 0.35); animation: end-glow 1.8s ease-in-out infinite; }
 @keyframes end-glow { 50% { box-shadow: 0 0 0 1px rgba(217, 180, 90, 0.5), 0 0 24px rgba(217, 180, 90, 0.55); } }
 [data-motion=reduce] #end-turn.spent { animation: none; }
+/* A foe still in reach (renderActionBar): a small tag over End turn, no dialog. */
+.turn-buttons { position: relative; }
+#end-nudge {
+  position: absolute; right: 0; bottom: calc(100% + 8px);
+  padding: 3px 10px 3px 20px; border-radius: 999px; white-space: nowrap; pointer-events: none;
+  font-size: 12px; font-weight: 600; color: #ffd9c4;
+  background: linear-gradient(180deg, rgba(70, 26, 20, 0.95), rgba(42, 16, 14, 0.95));
+  border: 1px solid rgba(232, 120, 90, 0.55); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  animation: nudge-in 0.25s ease-out;
+}
+#end-nudge::before { content: ''; position: absolute; left: 8px; top: 50%; width: 6px; height: 6px; margin-top: -3px; transform: rotate(45deg); background: #f08a6a; }
+#end-nudge::after { content: ''; position: absolute; right: 22px; top: 100%; border: 5px solid transparent; border-top-color: rgba(232, 120, 90, 0.55); }
+#end-nudge[hidden] { display: none; }
+#end-nudge .cap { display: none; }
+@keyframes nudge-in { from { opacity: 0; transform: translateY(4px); } }
+[data-motion=reduce] #end-nudge { animation: none; }
 #attacks-more, #attacks-less { display: none; } /* phones only (phone.css) */
 .turn-buttons { display: flex; gap: 6px; align-items: end; align-self: stretch; padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, 0.07); }
 #undo[hidden] { display: none; }

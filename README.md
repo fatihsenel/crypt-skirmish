@@ -716,7 +716,7 @@ The music and effects are generated in the browser; only the voices are recordin
 | R | Read out the hero, enemies in sight (distance, HP, in range) and who's down |
 | V | In a room on two floors, look down (or up) the stair nearest your hero; V again looks back (or the Floor button) |
 | Q / E | Turn the view a quarter round the room, one way or the other (or the Turn button) |
-| Space or Enter | End turn (or throw the die when it's waiting); the button glows once a hero has nothing left to do |
+| Space or Enter | End turn (or throw the die when it's waiting); the button glows once a hero has nothing left to do, and a tag over it says when a foe is still in reach of an attack |
 | Esc | Un-pick the tile, cancel the selected attack or spell, then put the cursor away |
 | Z | Undo the last move |
 | T | Show or hide enemy reach |
