@@ -137,6 +137,12 @@ export class Hud {
     place.observe($('#audio'));
     place.observe(document.body);
     UPRIGHT.addEventListener?.('change', placeInitiative);
+    // On a phone, an arrow beside End turn says the row goes on, and a tap scrolls it along.
+    $('#attacks-more').addEventListener('click', () => {
+      const row = $('#attacks');
+      const end = row.scrollLeft + row.clientWidth >= row.scrollWidth - 2;
+      row.scrollBy({ left: end ? -row.scrollWidth : row.clientWidth * 0.7, behavior: 'smooth' });
+    });
     for (const row of rows) {
       row.addEventListener('scroll', () => markOverflow(row), { passive: true });
       resized.observe(row);
@@ -1270,6 +1276,8 @@ export class Hud {
       </div>`);
 
     $('#end-turn').disabled = !mine || busy;
+    // Nothing left this turn (no action, attack, bonus or move): End turn glows to say so.
+    $('#end-turn').classList.toggle('spent', mine && !busy && u.actionUsed && !(u.attacksLeft > 0) && u.bonusUsed && u.movesLeft <= 0);
     $('#undo').hidden = !mine || busy || !this.canUndo;
     // Rendered as a string and only written when it changes: hover refreshes call this
     // constantly, and replacing buttons mid-click would swallow the click.
@@ -1277,6 +1285,7 @@ export class Hud {
     this.setHtml($('#attacks'), mine ? this.abilityButtons(game, u, selected, busy)
       : game.over ? '' : `<span class="waiting">${esc(u.name)} ${u.unaware ? "hasn't noticed you yet…" : 'is acting…'}</span>`);
     this.abilityTip.refresh();
+    markOverflow($('#attacks'));
     // On a phone the row scrolls sideways: keep the chosen attack or spell in view.
     const chosen = $('#attacks .selected');
     if (chosen) chosen.scrollIntoView({ block: 'nearest', inline: 'nearest' });

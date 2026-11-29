@@ -53,10 +53,29 @@ body:has(#banner:not([hidden])) :is(#threats-toggle, #log-toggle, #photo-toggle,
   #banner-recap li, #banner-recap p { margin: 1px 0; }
 }
 #banner .banner-buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+/* The way on is the gold one; the copy buttons fold under Share, which opens upward. */
+#share-menu { position: relative; display: flex; }
+#share-menu:not(:has(button:not([hidden]))) { display: none; }
+#share-menu > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
+  padding: 7px 14px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.06);
+}
+#share-menu > summary::-webkit-details-marker { display: none; }
+#share-menu > summary::after { content: '▾'; font-size: 11px; color: var(--muted); }
+#share-menu[open] > summary { border-color: var(--gold); }
+#share-menu[open] > summary::after { content: '▴'; }
+#share-menu .share-list {
+  position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 2;
+  display: flex; flex-direction: column; gap: 6px; min-width: 210px; padding: 8px;
+  background: rgba(22, 17, 24, 0.98); border: 1px solid var(--panel-edge); border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+#share-menu .share-list button { text-align: left; }
 /* on a phone: two even columns, an odd last button across both */
 @media (max-width: 560px) {
   #banner .card { padding-left: 18px; padding-right: 18px; }
-  #banner .banner-buttons > button { flex: 1 1 calc(50% - 5px); min-width: 0; padding-left: 8px; padding-right: 8px; }
+  #banner .banner-buttons > :is(button, #share-menu) { flex: 1 1 calc(50% - 5px); min-width: 0; padding-left: 8px; padding-right: 8px; }
+  #banner .banner-buttons > #share-menu { padding: 0; }
 }
 
 /* the run's ending */

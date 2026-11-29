@@ -32,7 +32,7 @@ export class Shop {
     this.el.setAttribute('aria-modal', 'true');
     this.el.setAttribute('aria-labelledby', 'shop-head');
     this.el.innerHTML = `<div class="overlay-card narrow">
-      <header class="camp-head"><h2 id="shop-head">The Pedlar</h2><button type="button" class="quiet" data-close>Close</button></header>
+      <header class="camp-head"><h2 id="shop-head">The Pedlar</h2><button type="button" class="close-x" data-close aria-label="Close">✕</button></header>
       <p class="shop-line muted"></p><p class="shop-gold"></p>
       <h3 class="sub">For sale</h3><ul class="shop-list buy"></ul>
       <div class="shop-sell"><h3 class="sub">Sell from the pack</h3><ul class="shop-list sell"></ul></div>

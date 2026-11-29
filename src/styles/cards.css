@@ -43,8 +43,25 @@
 .tipcard .tip-conds li:not(.cond) { color: var(--gold); }
 .tipcard .tip-conds li b { color: inherit; }
 .tipcard .tip-conds li span { color: var(--muted); }
-#end-turn { font-weight: 600; }
-.turn-buttons { display: flex; gap: 6px; align-items: end; }
+/* End turn: the bar's main button, gold, set apart from the abilities by a rule. It glows
+   when the hero has nothing left to do (.spent); while a monster acts it's a dim outline. */
+#end-turn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  border-color: rgba(217, 180, 90, 0.6);
+  background: linear-gradient(180deg, rgba(217, 180, 90, 0.24), rgba(217, 180, 90, 0.1));
+  color: #f3e2b6;
+}
+#end-turn:hover:not(:disabled) { background: linear-gradient(180deg, rgba(217, 180, 90, 0.36), rgba(217, 180, 90, 0.18)); }
+#end-turn:disabled { border-color: rgba(255, 255, 255, 0.12); background: none; color: var(--muted); opacity: 0.6; }
+#end-turn .end-ico { width: 15px; height: 15px; flex: none; opacity: 0.85; }
+#end-turn.spent { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(217, 180, 90, 0.35), 0 0 16px rgba(217, 180, 90, 0.35); animation: end-glow 1.8s ease-in-out infinite; }
+@keyframes end-glow { 50% { box-shadow: 0 0 0 1px rgba(217, 180, 90, 0.5), 0 0 24px rgba(217, 180, 90, 0.55); } }
+[data-motion=reduce] #end-turn.spent { animation: none; }
+#attacks-more { display: none; } /* phones only (phone.css) */
+.turn-buttons { display: flex; gap: 6px; align-items: end; align-self: stretch; padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, 0.07); }
 #undo[hidden] { display: none; }
 kbd {
   font: 10px var(--body);

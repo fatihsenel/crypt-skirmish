@@ -36,6 +36,7 @@ export class EndBanner {
     $('#watch-theirs').hidden = !challenge; // the link's fight, once yours is done
     $('#ngplus').hidden = !ngplus;
     $('#copy-log').hidden = false;
+    $('#share-menu').open = false; // the copy buttons fold under Share
     $('#copy-log').textContent = 'Copy log';
     this.renderAwards(awards);
     const rounds = `${round} round${round === 1 ? '' : 's'}`;

@@ -51,7 +51,7 @@ export class CoopLobby {
     this.el.setAttribute('aria-modal', 'true');
     this.el.setAttribute('aria-labelledby', 'coop-head');
     this.el.innerHTML = `<div class="overlay-card narrow">
-      <header class="camp-head"><h2 id="coop-head">Play together</h2><button type="button" class="quiet" data-close>Close</button></header>
+      <header class="camp-head"><h2 id="coop-head">Play together</h2><button type="button" class="close-x" data-close aria-label="Close">✕</button></header>
       <div class="coop-body"></div>
     </div>`;
     document.body.append(this.el);

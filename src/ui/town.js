@@ -25,7 +25,7 @@ export class Town {
     this.el.setAttribute('aria-modal', 'true');
     this.el.setAttribute('aria-labelledby', 'town-head');
     this.el.innerHTML = `<div class="overlay-card narrow">
-      <header class="camp-head"><h2 id="town-head">The Village</h2><button type="button" class="quiet" data-close>Close</button></header>
+      <header class="camp-head"><h2 id="town-head">The Village</h2><button type="button" class="close-x" data-close aria-label="Close">✕</button></header>
       <p class="muted">The village above the crypt lies half in ruins. Gold sent up rebuilds it, and what it rebuilds helps you below.</p>
       <p class="town-gold"></p><p class="town-news" hidden></p>
       <ul class="town-list"></ul>

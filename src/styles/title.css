@@ -144,8 +144,12 @@
 .history .run-party small { color: #9d927f; font-size: 11.5px; }
 .history .watch-run { margin-top: 8px; font-size: 12px; padding: 5px 10px; }
 .history .watch-run small { color: var(--muted); margin-left: 4px; }
+.awards-progress { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
+.awards-bar { flex: 1; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.awards-bar i { display: block; height: 100%; background: linear-gradient(90deg, #c99a3e, #f0d48a); }
+#title-awards h3.sub { margin-top: 16px; }
 .awards {
-  list-style: none; margin: 8px 0 0; padding: 0; text-align: left;
+  list-style: none; margin: 4px 0 0; padding: 0; text-align: left;
   border-top: 1px solid #c9b07a33;
   display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 14px;
 }

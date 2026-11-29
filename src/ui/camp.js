@@ -32,6 +32,13 @@ const ordinal = (n) => ['', '1st', '2nd', '3rd'][n] ?? `${n}th`;
 const COLS = Math.max(...Object.values(NODES).map((n) => n.col)) + 1;
 const COL_W = 104;
 const MAP_W = COL_W * COLS;
+const MAP_SCALE = 0.82;
+/** Marks which sides of the camp map have more past the edge (its fades and arrows). */
+function markMapEdges(map) {
+  const wrap = map.parentElement;
+  wrap.classList.toggle('more-left', map.scrollLeft > 2);
+  wrap.classList.toggle('more-right', map.scrollLeft + map.clientWidth < map.scrollWidth - 2);
+}
 const pos = (id) => ({ x: COL_W / 2 + NODES[id].col * COL_W, y: 40 + NODES[id].row * 82 });
 
 /** Small glyphs drawn inside the map nodes. */
@@ -71,7 +78,7 @@ const CLASS_BLURB = {
 /** A selector for a camp control that a redraw replaces, to focus its new copy (null: leave focus). */
 function focusKey(el) {
   if (!el?.closest?.('#camp')) return null;
-  for (const a of ['data-node', 'data-enter', 'data-equip', 'data-unequip', 'data-pick', 'data-style', 'data-path']) {
+  for (const a of ['data-node', 'data-enter', 'data-equip', 'data-unequip', 'data-pick', 'data-style', 'data-path', 'data-build']) {
     if (el.hasAttribute(a)) return `#camp [${a}="${el.getAttribute(a)}"]`;
   }
   return el.id ? `#${el.id}` : null;
@@ -86,6 +93,19 @@ export class Camp {
     this.selected = null;
     this.confirmNew = false;
     $('#camp').addEventListener('click', (ev) => this.onClick(ev));
+    // Each hero's path and style fold away; the camp redraws on every change, so remember which are open.
+    this.openBuild = new Set();
+    $('#camp-party').addEventListener('toggle', (ev) => {
+      const code = ev.target.dataset?.buildOf;
+      if (code) (ev.target.open ? this.openBuild.add(code) : this.openBuild.delete(code));
+    }, true);
+    // The map is wider than the panel: arrows at its edges scroll it, and the edges fade.
+    const map = $('#camp-map');
+    map.addEventListener('scroll', () => markMapEdges(map), { passive: true });
+    new ResizeObserver(() => markMapEdges(map)).observe(map);
+    for (const b of document.querySelectorAll('.map-pan')) {
+      b.addEventListener('click', () => map.scrollBy({ left: Number(b.dataset.dir) * map.clientWidth * 0.6, behavior: 'smooth' }));
+    }
     // A room on the map names itself on hover in a card of the camp's own, not the browser's
     // tooltip, which would stay up over the fight when the room is entered.
     this.mapTip = new UnitTip();
@@ -315,13 +335,20 @@ export class Camp {
     const n = ACHIEVEMENTS.filter((a) => have[a.id]).length;
     $('#title-achievements').textContent = `Achievements (${n}/${ACHIEVEMENTS.length})`;
     $('#awards-head').textContent = `Achievements (${n}/${ACHIEVEMENTS.length})`;
-    box.querySelector('.awards').innerHTML = ACHIEVEMENTS.map((a) => {
+    // A bar of how many are earned, then the earned ones (newest first), then the rest as goals.
+    box.querySelector('.awards-progress').innerHTML = `<div class="awards-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${ACHIEVEMENTS.length}" aria-valuenow="${n}" aria-label="Achievements earned"><i style="width:${(n / ACHIEVEMENTS.length) * 100}%"></i></div>
+      <span>${n ? `${n} of ${ACHIEVEMENTS.length} earned` : `None earned yet: ${ACHIEVEMENTS.length} to go`}</span>`;
+    const item = (a) => {
       const when = have[a.id] && new Date(have[a.id]).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
       return `<li class="${when ? 'got' : 'locked'}">
         <span class="award-mark" aria-hidden="true">${when ? '★' : '☆'}</span>
         <span><b>${esc(a.name)}</b>${when ? `<span class="muted"> · ${when}</span>` : '<span class="sr-only"> (locked)</span>'}<small>${esc(a.desc)}</small></span>
       </li>`;
-    }).join('');
+    };
+    const got = ACHIEVEMENTS.filter((a) => have[a.id]).sort((a, b) => have[b.id] - have[a.id]);
+    const left = ACHIEVEMENTS.filter((a) => !have[a.id]);
+    box.querySelector('.awards-body').innerHTML = (got.length ? `<h3 class="sub">Earned</h3><ul class="awards">${got.map(item).join('')}</ul>` : '')
+      + (left.length ? `<h3 class="sub">${got.length ? 'Still to earn' : 'To earn'}</h3><ul class="awards">${left.map(item).join('')}</ul>` : '');
   }
 
   /** Past runs, newest first: how each ended, how far the party got, and who was in it. */
@@ -377,6 +404,7 @@ export class Camp {
     // The acts don't fit a narrow panel at a readable size: scroll to where the party is.
     const here = state.at && !deep ? pos(state.at).x : 0;
     map.scrollLeft = Math.max(0, here * (map.scrollWidth / MAP_W) - map.clientWidth / 2);
+    markMapEdges(map);
     $('#camp-room').innerHTML = deep ? this.floorHtml(state) : this.roomHtml(state);
     $('#camp-party').innerHTML = this.partyHtml(state);
     $('#camp-pack').innerHTML = this.packHtml(state);
@@ -501,7 +529,8 @@ export class Camp {
         <text y="${kind === 'boss' ? 38 : 34}">${esc(label)}</text>
       </g>`;
     }).join('');
-    return `<svg viewBox="0 0 ${MAP_W} 248" role="group" aria-label="Dungeon map">${edges}${nodes}</svg>`;
+    // Drawn at a fixed, readable scale (not squeezed to the panel), so it scrolls sideways.
+    return `<svg viewBox="0 0 ${MAP_W} 248" style="width:${Math.round(MAP_W * MAP_SCALE)}px" role="group" aria-label="Dungeon map">${edges}${nodes}</svg>`;
   }
 
   roomHtml(state) {
@@ -533,11 +562,16 @@ export class Camp {
     const intro = n.kind === 'rest' ? n.intro : levelById(n.level).intro;
     const verb = n.verb ?? `Enter ${nodeName(id)}`;
     const elite = roomElite(id, state.tier);
-    return `<h3>${esc(nodeName(id))}</h3>
+    // The way on: centred, under a lit arch, with the big gold door button.
+    const kind = n.kind === 'rest' ? 'A rest' : n.boss ? 'The boss room' : 'Next room';
+    return `<div class="room-gate${n.boss ? ' boss' : ''}${n.kind === 'rest' ? ' rest' : ''}">
+      <small class="gate-kind">${kind}</small>
+      <h3>${esc(nodeName(id))}</h3>
       <p>${esc(intro)}</p>
       ${n.teaser ? `<p class="teaser">${esc(n.teaser)}</p>` : ''}
       ${elite ? `<p class="elite-note"><b>Elite here: ${esc(elite.name)}</b> (${esc(elite.desc)}).</p>` : ''}
-      <button type="button" class="primary" data-enter="${id}">${esc(verb)}</button>`;
+      <button type="button" class="primary enter-room" data-enter="${id}"><svg class="door-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V10a7 7 0 0 1 14 0v11M3 21h18M12 3v18M9.5 14v1.5M14.5 14v1.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${esc(verb)}</span></button>
+    </div>`;
   }
 
   /** The Endless Crypt's floors around the party's: cleared, this one, and the next few. */
@@ -559,10 +593,10 @@ export class Camp {
     const floor = state.endless.floor;
     const level = levelOf(nextFloor(state));
     const tier = floorTier(floor);
-    return `<h3>${esc(level.name)}</h3>
+    return `<div class="room-gate"><small class="gate-kind">Floor ${floor}</small><h3>${esc(level.name)}</h3>
       <p>${esc(level.intro)}</p>
       <p class="teaser">${tier ? `Monsters here are as tough as New Game+ ${tier}${tier >= 2 ? ', and one is an elite' : ''}. ` : ''}${restFloor(floor) ? 'A long rest after this floor, and the pedlar.' : `A long rest after floor ${Math.ceil(floor / 3) * 3}.`}</p>
-      <button type="button" class="primary" data-enter="deep">Go down to floor ${floor}</button>`;
+      <button type="button" class="primary enter-room" data-enter="deep"><svg class="door-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V10a7 7 0 0 1 14 0v11M3 21h18M12 3v18M9.5 14v1.5M14.5 14v1.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Go down to floor ${floor}</span></button></div>`;
   }
 
   partyHtml(state) {
@@ -582,11 +616,28 @@ export class Camp {
         <div class="hp-line"><span class="hpbar"><i style="width:${pct}%"></i></span><span>${u.hp}/${u.maxHp} HP</span><span>AC ${u.ac + u.acBonus}</span></div>
         <div class="hero-meta">${slots}<span data-hint="Potions of healing">Potions ${u.potions}</span>${u.flasks > 0 ? `<span data-hint="Flasks of alchemist’s fire">Fire ${u.flasks}</span>` : ''}${u.caltrops > 0 ? `<span data-hint="Bags of caltrops">Caltrops ${u.caltrops}</span>` : ''}${u.scrolls?.length ? `<span data-hint="${esc(u.scrolls.map((x) => ITEMS[x].name).join(', '))}">Scrolls ${u.scrolls.length}</span>` : ''}</div>
         ${items ? `<div class="hero-items">${items}</div>` : ''}
-        ${this.pathHtml(state, code, u)}
-        ${this.styleHtml(state, code, u)}
+        ${this.buildHtml(state, code, u)}
         ${this.pickHtml(state, code, u)}
       </div>`;
     }).join('');
+  }
+
+  /** A hero's path and fighting style, folded to one line ("Change" opens the choices). */
+  buildHtml(state, code, u) {
+    const path = this.pathHtml(state, code, u);
+    const style = this.styleHtml(state, code, u);
+    if (!path && !style) return '';
+    const id = PATH_CLASSES[u.code];
+    const now = heroPath(state, code);
+    const st = heroStyle(state, code);
+    const bits = [
+      id ? `<span>Path <b>${esc(now ? PATHS[id].name : SRD_PATH[u.code])}</b></span>` : '',
+      st ? `<span>Style <b>${esc(FIGHTING_STYLES[st].name)}</b></span>` : '',
+    ].join('');
+    return `<details class="hero-build" data-build-of="${code}"${this.openBuild.has(code) ? ' open' : ''}>
+      <summary data-build="${code}" aria-label="${esc(u.name)}: path and style">${bits}<span class="change">Change</span></summary>
+      ${path}${style}
+    </details>`;
   }
 
   /** Rules 13: the hero's path, the SRD one or the class's second (ours), the one taken pressed. */

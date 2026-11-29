@@ -35,6 +35,17 @@
   #attacks::-webkit-scrollbar { display: none; }
   #attacks .group { flex: none; }
   #attacks .buttons { flex-wrap: nowrap; }
+  /* The arrow that says the row goes on (hud.js): at the row's right edge, flipped at its end. */
+  .turn-buttons { position: relative; }
+  #attacks-more {
+    display: none; position: absolute; left: -38px; bottom: 6px; z-index: 2;
+    width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%;
+    font: 700 20px/1 var(--body); color: var(--gold);
+    background: rgba(28, 22, 30, 0.95); border: 1px solid rgba(217, 180, 90, 0.55);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  }
+  #attacks.more-right ~ .turn-buttons #attacks-more, #attacks.more-left ~ .turn-buttons #attacks-more { display: grid; place-items: center; }
+  #attacks.more-left:not(.more-right) ~ .turn-buttons #attacks-more { transform: scaleX(-1); left: auto; right: calc(100% + 8px); }
   #hint { font-size: 12px; max-width: 100%; }
   #undo .wide { display: none; }
   body.touch #undo { padding: 8px 10px; }

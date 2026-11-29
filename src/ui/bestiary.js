@@ -86,18 +86,18 @@ export class Bestiary {
     $('#bestiary-count').textContent = met.length === MONSTERS.length
       ? 'Every creature of the crypt, met and survived.'
       : `${met.length} of ${MONSTERS.length} met. The rest wait deeper down.`;
-    $('#bestiary .beasts').innerHTML = MONSTERS.map((code) => {
-      if (!met.includes(code)) {
-        return `<li class="beast unknown"><span class="pic">${unknownIcon()}</span>
-          <div class="tipcard"><div class="tip-head"><b>???</b><small>Not met yet</small></div></div></li>`;
-      }
+    // The ones not met yet fold into one line at the end, not a card each.
+    const unmet = MONSTERS.length - met.length;
+    const rest = !unmet ? '' : `<li class="beast-rest"><span class="pics" aria-hidden="true">${unknownIcon().repeat(Math.min(unmet, 12))}</span>
+      <span>${unmet === MONSTERS.length ? 'Each one fills in here once you’ve fought it.' : `${unmet} more not met yet.`}</span></li>`;
+    $('#bestiary .beasts').innerHTML = MONSTERS.filter((code) => met.includes(code)).map((code) => {
       const u = createUnit(code, 0, 0);
       const color = `#${(u.color ?? 0x777777).toString(16).padStart(6, '0')}`;
       const isNew = fresh.includes(code) ? '<span class="new-tag">New</span>' : '';
       return `<li class="beast"><span class="pic" style="--c:${color}">${unitIcon(u)}</span>${isNew}
         <div class="tipcard">${unitCard(OUT_OF_FIGHT, u)}<p class="lore">${esc(LORE[code] ?? '')}</p>${heard[code] ? `<p class="lore">“${esc(heard[code])}”</p>` : ''}
         <p class="slain">${slain[code] ? `Slain: ${slain[code]}` : 'None slain yet'}${hurt[code] ? ` · Dealt you ${hurtText(hurt[code])}` : ''}</p></div></li>`;
-    }).join('');
+    }).join('') + rest;
     this.panel.open(opener);
   }
 }

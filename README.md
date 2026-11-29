@@ -49,8 +49,8 @@ It runs on desktop and on phones, and once it has loaded it plays offline too.
   by 2 in camp. The class's usual pick comes first; Constitution, Dexterity or Wisdom can take
   its place, and each button says what changes. A pick left open takes the usual one when the
   next fight starts.
-- **Fighting styles:** the Fighter and the Paladin each pick one in camp, and can change it
-  between rooms:
+- **Fighting styles:** the Fighter and the Paladin each pick one in camp (Change, on the
+  hero's card), and can change it between rooms:
   - Defense: +1 AC (the Fighter starts with it).
   - Dueling: +2 damage with a one-handed melee weapon (the Paladin starts with it).
   - Great Weapon Fighting: the longsword in two hands, 1d10, rerolling 1s and 2s; a Paladin
@@ -58,7 +58,7 @@ It runs on desktop and on phones, and once it has loaded it plays offline too.
   - Protection: a reaction that gives a foe disadvantage on its attack against an ally next to
     you.
 - **Paths:** each class plays its SRD path (Champion, Life Domain, Thief…) unless you pick its
-  second, this game's own, on the hero's card in camp. It can change between rooms; Snare and
+  second, this game's own, under Change on the hero's card in camp. It can change between rooms; Snare and
   Bone Servant come with their own buttons.
 
   | Class | Second path | What it does |
@@ -300,6 +300,8 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
 - **Five acts**, each a map with forks: choose which room to clear next, and whether to rest
   or push on for more XP and loot.
 - **Camp:** between rooms the party takes a short rest, shares XP and hands out magic items.
+  The map scrolls sideways (the arrows at its edges, or a drag) and starts where the party is;
+  each hero's path and style fold to one line until you press Change.
 - **Magic items:** Runed Weapons +1 and +2, Rings and Cloaks of Protection, Bracers of Defense
   (only for a hero in no armor), Gauntlets of Ogre Power, an Amulet of Health, a Periapt of
   Proof against Poison and, from the Saint's Reliquary, a Periapt of Wound Closure. Each hero's
@@ -443,10 +445,12 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
   room, party, difficulty and starting dice. The end screen compares your rounds with the
   link's, Try again starts from the same dice, and Copy replay link sends your fight back.
   Nothing is saved and no achievements are unlocked.
-- **Challenge links:** Copy challenge link on the end screen makes a link that opens straight
+- **Challenge links:** Copy challenge link (under Share on the end screen) makes a link that opens straight
   into the same fight, without showing yours first. The end screen then compares the rounds,
   and Watch yours and Watch theirs play both fights.
-- **Achievements:** 40 goals that carry across runs. Open them from the title screen.
+- **Achievements:** 40 goals that carry across runs. Open them from the title screen: a bar
+  shows how many are earned, and the earned ones come first, newest on top. Every panel closes
+  with its ✕, Escape or a tap outside it.
 - **Bestiary:** every monster you've met, with its character card, a line of lore, its last
   words to you and how many you've slain, and how much damage each kind has dealt your heroes
   and how many it dropped (the three deadliest at the top). A note and a soft chime say when a
@@ -490,6 +494,8 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
 - **Tooltips:** hover or long-press any attack, spell or tag to see what it does. Small labels
   (spell slots, potions, Action / Bonus / Reaction, the replay buttons' keys) show a short note
   on hover, focus or a tap.
+- **Phones:** the action bar is one row that scrolls sideways; the gold arrow beside End turn
+  says there's more and slides it along.
 - **Character cards:** hover a figure or a portrait (on a phone, tap a portrait or hold a
   figure) for its HP, AC, speed, attacks with to-hit and damage, conditions and traits, and a
   monster's charge, Reckless or petrifying bite.
@@ -669,7 +675,7 @@ Everything is generated in the browser, with no recordings:
 | R | Read out the hero, enemies in sight (distance, HP, in range) and who's down |
 | V | In a room on two floors, look down (or up) the stair nearest your hero; V again looks back (or the Floor button) |
 | Q / E | Turn the view a quarter round the room, one way or the other (or the Turn button) |
-| Space or Enter | End turn (or throw the die when it's waiting) |
+| Space or Enter | End turn (or throw the die when it's waiting); the button glows once a hero has nothing left to do |
 | Esc | Un-pick the tile, cancel the selected attack or spell, then put the cursor away |
 | Z | Undo the last move |
 | T | Show or hide enemy reach |
