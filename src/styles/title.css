@@ -26,13 +26,13 @@
 @media (max-width: 560px) { #title .card { max-width: calc(100vw - 24px); } }
 /* The emblem: a still of it (the boot screen's), then the 3D one (render/titleLogo.js) in its
    place once that loads. One size for both, so the swap doesn't show. */
-#title .title-emblem, #title .title-logo { display: block; height: clamp(130px, 26vh, 240px); width: auto; aspect-ratio: 1.15; max-width: 100%; margin: -6px auto -2px; }
+#title .title-emblem, #title .title-logo { display: block; height: clamp(100px, 17vh, 180px); width: auto; aspect-ratio: 1.15; max-width: 100%; margin: -10px auto -6px; }
 #title .title-emblem { -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent); mask-image: radial-gradient(closest-side, #000 72%, transparent); }
 @media (max-height: 520px) { #title .title-emblem, #title .title-logo { height: 96px; } }
 /* An upright phone: a smaller emblem, so the run buttons and the daily and weekly crypts show without scrolling. */
 @media (max-width: 600px) and (min-height: 521px) { #title .title-emblem, #title .title-logo { height: clamp(104px, 17vh, 150px); margin: -10px auto -6px; } }
-#title h1 { margin: 0; font: 700 clamp(36px, 7vw, 64px) var(--display); color: var(--gold); letter-spacing: 0.04em; }
-#title .tagline { margin: 6px 0 26px; color: var(--ink); opacity: 0.85; }
+#title h1 { margin: 0; font: 700 clamp(32px, min(5.5vw, 5.6vh), 54px) var(--display); color: var(--gold); letter-spacing: 0.04em; }
+#title .tagline { margin: 4px 0 18px; color: var(--ink); opacity: 0.85; }
 #title .difficulty { border: 0; margin: 14px 0 6px; padding: 0; }
 #title .difficulty legend,
 #title .names summary {
