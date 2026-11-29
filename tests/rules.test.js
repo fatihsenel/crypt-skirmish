@@ -1348,7 +1348,7 @@ describe('act two', () => {
     for (const u of game.units) if (u.team === 'monsters') u.alive = false;
     const { state, report } = completeFight(rested, 'throne', game);
     expect([state.done, report.longRest, choices(state)]).toEqual([false, true, ['halls']]);
-    expect(LEVELS.filter((l) => l.final).map((l) => l.id)).toEqual(['labyrinth']);
+    expect(LEVELS.filter((l) => l.final).map((l) => l.id)).toEqual(['hoard']);
   });
 
   it('a save that finished at the barrow before act three carries on, rested', () => {
@@ -2184,7 +2184,7 @@ describe('act four and levels 7–8', () => {
     expect([state.done, report.longRest, choices(state)]).toEqual([false, true, ['bridge']]);
   });
 
-  it('after the tomb: the bridge, then the den, the undercroft or the grotto, then the labyrinth, which ends the campaign', () => {
+  it('after the tomb: the bridge, then the den, the undercroft or the grotto, then the labyrinth, which ends the act', () => {
     const base = { ...newCampaign(), at: 'bridge', cleared: [...ACT_THREE, 'halls', 'hearth', 'tomb', 'bridge'] };
     expect(choices(base)).toEqual(['lair', 'undercroft', 'grotto']);
     expect(choices({ ...base, at: 'lair', cleared: [...base.cleared, 'lair'] })).toEqual(['labyrinth']);
@@ -2194,7 +2194,29 @@ describe('act four and levels 7–8', () => {
     const game = new Game(levelById('labyrinth'), { party: rested.party });
     expect(game.units.find((u) => u.code === 'v')).toMatchObject({ name: 'Tharok', cls: 'Minotaur', recklessBrute: true });
     for (const u of game.units) if (u.team === 'monsters') u.alive = false;
-    expect(completeFight(rested, 'labyrinth', game).state.done).toBe(true);
+    const { state, report } = completeFight(rested, 'labyrinth', game);
+    expect([state.done, report.longRest, choices(state)]).toEqual([false, true, ['rimegate']]);
+  });
+
+  it('after the labyrinth: the rime gate, then the icefall or the springs, then the hoard, which ends the campaign', () => {
+    const base = { ...newCampaign(), at: 'rimegate', cleared: [...ACT_THREE, 'halls', 'hearth', 'tomb', 'bridge', 'grotto', 'labyrinth', 'rimegate'] };
+    expect(choices(base)).toEqual(['icefall', 'springs']);
+    expect(choices({ ...base, at: 'icefall', cleared: [...base.cleared, 'icefall'] })).toEqual(['hoard']);
+    const rested = takeRest(base, 'springs');
+    expect(choices(rested)).toEqual(['hoard']);
+    const game = new Game(levelById('hoard'), { party: rested.party });
+    expect(game.units.find((u) => u.code === 'V')).toMatchObject({ name: 'Skarnvald', cls: 'White Dragon', lair: 'icefall' });
+    for (const u of game.units) if (u.team === 'monsters') u.alive = false;
+    expect(completeFight(rested, 'hoard', game).state.done).toBe(true);
+  });
+
+  it('a run that ended at the labyrinth before act six carries on, rested', () => {
+    const finished = { ...newCampaign(), at: 'labyrinth', cleared: [...ACT_THREE, 'halls', 'hearth', 'tomb', 'bridge', 'grotto', 'labyrinth'], done: true };
+    finished.party.F.hp = 3;
+    const s = parseSave(serialize(finished));
+    expect(s.done).toBe(false);
+    expect(s.party.F.hp).toBeGreaterThan(3);
+    expect(choices(s)).toEqual(['rimegate']);
   });
 
   it('a run that ended at the tomb before act five carries on, rested', () => {

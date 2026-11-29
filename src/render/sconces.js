@@ -1,7 +1,7 @@
 // The wall lights of each act after the first (which keeps the kit's mounted torch): an iron
 // cage lantern on an arm in the catacombs, a skull with a candle in its crown in the nest and
 // throne, a bronze oil lamp in the sunken halls, and an iron fire basket on the bridge and in the
-// den. Built in the wall's frame: the group stands on the wall's face, +z out into the room.
+// den, and a cup of rime with a witch-flame in the Frozen Deep. Built in the wall's frame: the group stands on the wall's face, +z out into the room.
 // `sconce(act)` gives the holder, where its flame burns and the flame's and light's colours.
 
 import * as THREE from 'three';
@@ -150,10 +150,39 @@ function fireBasket(g) {
   return { at: new THREE.Vector3(0, 0.96, 0.24), scale: 1.15, flame: 0xff9a4a, light: 0xff7432 };
 }
 
-const BIG = 1.4;
-const KINDS = [null, lantern, skullLamp, oilLamp, fireBasket];
+/** The Frozen Deep: an iron bracket holding a cup of rime, a pale blue witch-flame in it. */
+function rimeLamp(g) {
+  const iron = IRON();
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.02), iron);
+  plate.position.set(0, 0.72, 0.01);
+  g.add(plate);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.2), iron);
+  arm.position.set(0, 0.74, 0.11);
+  g.add(arm);
+  const rime = std(0xcfeeff, { emissive: 0x3a7aa8, emissiveIntensity: 0.7, roughness: 0.15, metalness: 0.05 });
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.05, 0.1, 6), rime);
+  cup.position.set(0, 0.79, 0.22);
+  g.add(cup);
+  for (let i = 0; i < 5; i++) { // icicles hanging from the cup's rim
+    const a = (i / 5) * Math.PI * 2;
+    const ic = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.1 + (i % 2) * 0.05, 4).rotateX(Math.PI), rime);
+    ic.position.set(Math.cos(a) * 0.07, 0.7 - (i % 2) * 0.025, 0.22 + Math.sin(a) * 0.07);
+    g.add(ic);
+  }
+  for (let i = 0; i < 3; i++) { // crystals jutting up round the flame
+    const a = (i / 3) * Math.PI * 2 + 0.4;
+    const c = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.09, 4), rime);
+    c.position.set(Math.cos(a) * 0.06, 0.87, 0.22 + Math.sin(a) * 0.06);
+    c.rotation.set(Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4);
+    g.add(c);
+  }
+  return { at: new THREE.Vector3(0, 0.88, 0.22), scale: 0.95, flame: 0xa8dcff, light: 0x8ec8ff };
+}
 
-/** The act's wall light (an index into the acts, 1–4), or null for the first act's kit torch. */
+const BIG = 1.4;
+const KINDS = [null, lantern, skullLamp, oilLamp, fireBasket, rimeLamp];
+
+/** The act's wall light (an index into the acts, 1–5), or null for the first act's kit torch. */
 export function sconce(act) {
   const make = KINDS[act % KINDS.length];
   if (!make) return null;

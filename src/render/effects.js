@@ -1,7 +1,7 @@
 // Spell and ability effects: short-lived meshes animated with tweens.
 
 import * as THREE from 'three';
-import { tween, wait, easeOut, linear, calm } from './tween.js';
+import { tween, wait, easeOut, linear, calm, keepAwake } from './tween.js';
 import { SpellLight } from './lights.js';
 import { softGround } from './soft.js';
 
@@ -87,9 +87,10 @@ export async function missileFx(scene, from, to, i = 0, total = 3) {
 /** Burning Hands: flames roll outward across the cone tiles. */
 export async function coneFx(scene, origin, tiles, kind = 'fire') {
   const fear = kind === 'fear'; // Fear: the same cone in a dark violet
+  const frost = kind === 'frost'; // a white dragon's breath: pale blue, low and rolling
   const group = new THREE.Group();
   scene.add(group);
-  const light = new SpellLight(fear ? 0x9a5cff : 0xff7a1a, 0, 6, 1.4);
+  const light = new SpellLight(fear ? 0x9a5cff : frost ? 0x9fd8ff : 0xff7a1a, 0, 6, 1.4);
   const center = tiles.reduce((c, t) => c.add(new THREE.Vector3(t.x, 0, t.z)), new THREE.Vector3())
     .divideScalar(Math.max(1, tiles.length));
   light.position.set(center.x, 0.8, center.z);
@@ -99,8 +100,9 @@ export async function coneFx(scene, origin, tiles, kind = 'fire') {
   for (const t of tiles) {
     const d = Math.hypot(t.x - origin.x, t.z - origin.z);
     for (let k = 0; k < 4; k++) {
-      const color = (fear ? [0xc9a6ff, 0x8a4fe0, 0x5a2aa8, 0x7a3fd0] : [0xffd36b, 0xff9a3c, 0xff5a1a, 0xff7a1a])[k];
-      const m = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.55, 7), glow(color, 0));
+      const color = (fear ? [0xc9a6ff, 0x8a4fe0, 0x5a2aa8, 0x7a3fd0]
+        : frost ? [0xbfe6ff, 0x6cb8f0, 0x4a98e0, 0x9fd4ff] : [0xffd36b, 0xff9a3c, 0xff5a1a, 0xff7a1a])[k];
+      const m = new THREE.Mesh(frost ? new THREE.SphereGeometry(0.17, 8, 6) : new THREE.ConeGeometry(0.16, 0.55, 7), glow(color, 0));
       m.position.set(t.x + (Math.random() - 0.5) * 0.6, 0.2, t.z + (Math.random() - 0.5) * 0.6);
       m.userData = { delay: d * 0.12 + Math.random() * 0.08, h: 0.6 + Math.random() * 0.7 };
       group.add(m);
@@ -112,8 +114,13 @@ export async function coneFx(scene, origin, tiles, kind = 'fire') {
     for (const m of flames) {
       const lt = Math.min(1, Math.max(0, (t - m.userData.delay) / 0.55));
       const s = Math.sin(lt * Math.PI);
-      m.scale.set(0.6 + s, m.userData.h * (0.3 + s * 1.4), 0.6 + s);
-      m.position.y = 0.15 + lt * 0.5;
+      if (frost) {
+        m.scale.set(0.5 + s * 1.3, 0.4 + s * 0.7, 0.5 + s * 1.3);
+        m.position.y = 0.12 + lt * 0.25;
+      } else {
+        m.scale.set(0.6 + s, m.userData.h * (0.3 + s * 1.4), 0.6 + s);
+        m.position.y = 0.15 + lt * 0.5;
+      }
       m.material.opacity = s * 0.85;
     }
   }, linear);
@@ -607,6 +614,7 @@ const STUFF = {
   k: 'venom', // giant spider
   m: 'wood', // mimic
   x: 'knight', // the fallen knight: dark blood in plate
+  E: 'frost', // the ice mephit: shards
 };
 
 const MAKEUP = {
@@ -622,6 +630,7 @@ const MAKEUP = {
   venom: [{ colors: [0x9bb23a, 0x6f8a24, 0xc0d050], size: 0.045 }],
   wood: [{ colors: [0x7a5530, 0x5c3e22, 0x9a7044], size: 0.06, speed: 2.8 }, { colors: [0x4a1a2a, 0x6a2236], size: 0.04, share: 0.5 }],
   knight: [{ colors: [0x3a0c10, 0x5a1014], size: 0.045, share: 0.6 }],
+  frost: [{ colors: [0xdff4ff, 0xa8dcff, 0xffffff], size: 0.05, speed: 2.6, glowing: true, life: 800 }, { colors: [0xcfeeff], size: 0.022, speed: 1.2, share: 0.5, life: 1000, lift: true }],
 };
 
 /** What a heavy blow splashes on the wall behind, by what the creature is made of (render/scars.js). */
@@ -1082,4 +1091,71 @@ export function ghostWisp(scene, at, color, height = 1.2) {
     scene.remove(s);
     s.material.dispose();
   });
+}
+
+/**
+ * Grave mode: a hero's soul leaving the body, a pale glow rising and thinning with a few motes
+ * trailing it. Drawn only, no light; the caller skips it under calm().
+ */
+export function soulFx(scene, at, { color = 0xcfe4ff, rise = 1.7, ms = 2600 } = {}) {
+  keepAwake(ms + 100);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff(), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glow.raycast = () => {};
+  scene.add(glow);
+  const motes = Array.from({ length: 9 }, (_, i) => {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff(), color: 0xeaf4ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    m.raycast = () => {};
+    m.userData = { lag: 0.08 + i * 0.05, ph: Math.random() * 6.3, r: 0.06 + Math.random() * 0.12 };
+    scene.add(m);
+    return m;
+  });
+  const at0 = (t) => Math.max(0, Math.min(1, t));
+  return tween(ms, (t) => {
+    const k = easeOut(t);
+    const y = at.y + k * rise;
+    const sway = Math.sin(t * 7) * 0.06 * (1 - t);
+    glow.position.set(at.x + sway, y, at.z);
+    const w = 0.55 + t * 0.35;
+    glow.scale.set(w, w * (1.6 - t * 0.4), 1);
+    glow.material.opacity = Math.min(1, t * 5) * (1 - t) ** 1.3;
+    for (const m of motes) {
+      const { lag, ph, r } = m.userData;
+      const u = at0((t - lag) / (1 - lag));
+      m.position.set(at.x + Math.sin(ph + u * 9) * r, at.y + easeOut(u) * rise * 0.92, at.z + Math.cos(ph + u * 9) * r);
+      m.scale.setScalar(0.1 * (1 - u * 0.5));
+      m.material.opacity = u > 0 ? 0.9 * Math.min(1, u * 8) * (1 - u) : 0;
+    }
+  }, linear).then(() => {
+    for (const s of [glow, ...motes]) {
+      scene.remove(s);
+      s.material.dispose();
+    }
+  });
+}
+
+const ICICLE = new THREE.ConeGeometry(0.06, 0.5, 5).rotateX(Math.PI);
+/** Act six's icefall: icicles drop from the roof onto `at` and shatter in a spray of shards. */
+export async function iceShardsFx(scene, at) {
+  const group = new THREE.Group();
+  group.position.set(at.x, 0, at.z);
+  scene.add(group);
+  const ice = new THREE.MeshStandardMaterial({ color: 0xdff4ff, emissive: 0x3a6a90, emissiveIntensity: 0.5, roughness: 0.1, transparent: true, opacity: 0.9 });
+  const spikes = Array.from({ length: 4 }, (_, i) => {
+    const m = new THREE.Mesh(ICICLE, ice);
+    m.position.set((Math.random() - 0.5) * 0.6, 3, (Math.random() - 0.5) * 0.6);
+    m.scale.setScalar(0.7 + Math.random() * 0.6);
+    m.userData.delay = i * 0.12;
+    group.add(m);
+    return m;
+  });
+  await tween(520, (t) => {
+    for (const m of spikes) {
+      const lt = Math.min(1, Math.max(0, (t - m.userData.delay) / (1 - m.userData.delay)));
+      m.position.y = 3 - lt * lt * 2.7;
+      m.visible = lt < 1;
+    }
+  }, linear);
+  burstFx(scene, { x: at.x, z: at.z }, { colors: [0xf2fbff, 0xbfe6ff, 0x8fcaf0], count: 16, speed: 2, size: 0.045, y: 0.35, life: 550 });
+  scene.remove(group);
+  ice.dispose();
 }

@@ -145,6 +145,16 @@ server on 5173.
   Rules-12 fights are replayed by `tests/fixtures/v12-fights.json` (`scripts/v12-fixtures.mjs`);
   `tests/paths.test.js` checks each path.
   `RULES` lives in `game/elites.js`.
+  Act six (the Frozen Deep: `rimegate`, `icefall`, `hoard`) needed no bump: its rules are
+  template and room fields older fights never had. Black ice is `level.ice` rects (`this.frozen`:
+  difficult unless `icewalk`, and `slippery` steps make a DEX save, `ICE_DC`, a slip with `ice`;
+  drawn by `board.frozen` through `setIce`, the `blackIce` layer and frost). A breath weapon is
+  a template's `breath` (`breathe`: it takes the whole Attack action in `attack()` while charged
+  and the foe is within `range`, a cone that spares its own side, `shake`s cracked ceilings,
+  recharges as `spent.breath`; the `breath` event, `playBreath` in `animate.js`, `coneFx`'s
+  `frost`). Skarnvald's lair is `icefall` (`iceShardsFx`), her relic `scale`. The wolf and the
+  dragons are Quaternius models recoloured by a spec's `paint` (a material name to a colour, set
+  before `tint`).
 - `src/render/` is three.js only. Animations use `tween`/`wait` from `render/tween.js`, so
   they follow the monster-turn speed setting (`playback.rate`). `calm()` there is reduced
   motion (the Motion setting, or the system's on System; `data-motion` on `<html>` for CSS):
@@ -242,9 +252,15 @@ server on 5173.
   light shafts are `render/haze.js` (`board.haze`; `setReflections` toggles the shafts); a door
   opened onto unseen ground spills light through it (`haze.doorBeam`, from `openDoor`). A blast
   calls `board.gust(at, radius, strength)` (`render/gust.js`, none under `calm()`): the mist,
-  wisps and motes read `push(x, z)` each frame and are blown aside, then drift back. The turn
+  wisps and motes read `push(x, z)` each frame and are blown aside, then drift back; the
+  hangings swing after it as damped pendulums and banners and webs stir (`blown` in `life.js`). The turn
   order's portraits are the figures' models drawn once a kind by a throwaway renderer
   (`render/portraits.js`, `hud.portrait`; the icon until it's ready, `onReady` redraws).
+  The camp's hearth (`render/hearth.js`, `mountHearth`, lazily from `showHearth` in `main.js`,
+  styles in `styles/hearth.css`) is a third renderer: the living party seated round a fire at
+  the foot of the camp's left column (held mid `rise` clip, `SIT`), drawn only while `#camp`
+  shows, at most 30 frames a second; its fire is a PointLight of its own scene, its flames a
+  `flameShader(material, time)` on its own clock.
   A figure holding a weapon mesh (`rig.blade`, `bladeOf` in `render/weaponTrail.js`) leaves a
   `weaponTrail` through its melee clip; the rest keep `slashFx`.
   `render/floors.js` (`board.floors`) draws damp stone by water, frost from `setIce`
@@ -386,7 +402,8 @@ server on 5173.
   control (`focusKey`), and `arrive` focuses the way on and announces the room's results.
   A short note on a small label is `data-hint="…"`, never `title=`: `ui/hints.js` shows it
   as a card on hover, focus or a tap, and gives it to screen readers (a control's
-  `aria-description`, else hidden text in a `.hint-read` span). The Text size setting is CSS `zoom` on the panels
+  `aria-description`, else hidden text in a `.hint-read` span). A tip's words are `ui/tipList.js`
+  (`pickTip`, set as `tips.pick` by `main.js`), off the title's budget. The Text size setting is CSS `zoom` on the panels
   (`data-text` on `<html>`), so cards placed by script divide by the element's zoom; the
   board's labels scale their type by `--t` instead, since zoom would move them. Copying text
   goes through `copyText` (`ui/copyBox.js`), which falls back to a panel with it selected.
@@ -457,6 +474,11 @@ server on 5173.
   left. The screens are `ui/grave.js` with `styles/grave.css`, loaded lazily (`graveSwitch`,
   `fillGrave` filling `partyHtml`'s empty `data-fallen` cards, `markRuns`), since the title is
   at its budget. In a run together `raise` is a vote and `recruit` a player's own step.
+  A true death in a fight is drawn by `graveDeath` in `main.js` (from the `death` event's
+  `!dying` and a `deathSave`'s `dead`, and `restoreBoard` with `instant`): `UnitView.passAway`
+  waits for the fall (`this.fell`), greys the body to stone (`stoneSkin` in `render/stone.js`,
+  swapping maps only, so no shader recompiles), raises `soulFx` with `sfx.soul`, then
+  `board.graveCandle` leaves a candle (a flame card with no light, in the tile's cell).
 - **Stop with no fight:** a node of `kind: 'event'` in `NODES`, its words and options in
   `EVENTS`, and its rule in `takeEvent` and `eventProblem` (`game/campaign.js`); the camp
   draws its options as buttons (`data-enter="altar:offer"`) and `EVENT_NEWS` in `camp.js` says

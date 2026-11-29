@@ -15,7 +15,7 @@ Turn-based, isometric dungeon tactics in the browser, built with three.js and SR
 | ![Gargoyles crowd Ilsa at the chasm's edge on the Broken Bridge, a Fallen Knight waiting across the span](docs/screenshots/bridge.jpg) | ![Brannoc toe to toe with Tharok the minotaur, Reckless, in the Labyrinth](docs/screenshots/labyrinth.jpg) |
 | <img src="docs/screenshots/phone.jpg" alt="The boss room on a phone, with the specters' reach striped red" width="240"> | <img src="docs/screenshots/phone-card.jpg" alt="Holding Nekhet on a phone opens his character card" width="240"> |
 
-A party of four fights its way down a crypt on a 5-ft grid, room by room, across five acts.
+A party of four fights its way down a crypt on a 5-ft grid, room by room, across six acts.
 It runs on desktop and on phones, and once it has loaded it plays offline too.
 
 **Contents:** [The party](#the-party) · [Rules](#rules) · [Monsters](#monsters) ·
@@ -201,8 +201,14 @@ Some have tricks of their own:
 
 **Bosses:** **Grukk** the goblin chief, **Morvath** the necromancer (raises the dead),
 **Varek** the wight, **Ysolde** the banshee, **Nekhet** the mummy lord (at half HP his dead rise
-again and his glare frightens heroes near him) and **Tharok** the minotaur, who charges down
-the labyrinth's corridors and can knock a hero flat and throw them back.
+again and his glare frightens heroes near him), **Tharok** the minotaur, who charges down
+the labyrinth's corridors and can knock a hero flat and throw them back, and **Skarnvald** the
+white dragon, at the bottom of the Frozen Deep.
+
+**The Frozen Deep (act six):** ice mephits (they fly), winter wolves (pack tactics; a bite can
+knock a hero prone) and white dragon wyrmlings. Each has a breath weapon: a cone of cold in
+place of its whole attack, a save for half, then it must recharge (a 5 or 6 on a d6 as its turn
+starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
 
 **Lair actions:** as each round begins, once they know you're there:
 
@@ -210,6 +216,8 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
 - Every other round a sandstorm blows through Nekhet's tomb (ranged attacks past 5 ft at
   disadvantage that round).
 - Every other round Tharok's labyrinth shakes (DEX save DC 12 or prone).
+- Every other round ice breaks from Skarnvald's roof over up to three heroes she can see,
+  nearest first: 3d6, a DEX save (DC 13) for half.
 
 **How they behave:**
 
@@ -265,8 +273,12 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
   In a pit you shoot at disadvantage and are hard to hit from afar. As your turn starts a STR
   check (DC 10) climbs out with half your movement. An open pit is difficult terrain.
 - **Cracked ceilings** (the dark lines on the floor) in the Spider Nest, the Sunken Halls and
-  the Labyrinth: a charge under one, Shatter or Thunderwave brings it down, 2d6 to everyone
+  the Labyrinth, and icicles over the Icefall and the Frozen Hoard: a charge under one, Shatter,
+  Thunderwave or a breath weapon brings it down, 2d6 to everyone
   within 5 ft (DEX save DC 13 for half, prone on a failure). Its rubble is difficult terrain.
+- **Black ice** in the Frozen Deep (the pale blue sheen): difficult terrain, and stepping onto it
+  takes a DEX save (DC 10) or you fall prone and stop. Fliers pass over it, and the wolves and
+  dragons walk it like plain floor.
 - **Chasms** in the fifth act: no one crosses one, not even a flier, but you can see and shoot
   over it. Push a foe over the edge and it's gone. Gargoyles and Tharok can throw a hero back
   too: a hero thrown toward the edge gets a DEX save to catch it.
@@ -315,8 +327,9 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
     until they attack or cast, get hurt, or a sharp-eyed monster spots them.
   - Nekhet's Embalming Jar: the rest after each room gives back three-quarters of the missing
     HP, not half.
-  - Tharok's Red Thread: every hero moves one tile further each turn (New Game+ and the
-    Endless Crypt only, since Tharok is the last boss).
+  - Tharok's Red Thread: every hero moves one tile further each turn.
+  - Skarnvald's Frost Scale: every hero has +1 AC (New Game+ and the Endless Crypt only, since
+    she is the last boss).
 - **Gold and the pedlar:** every room cleared pays gold, more the deeper it is and twice for a
   boss. A pedlar follows the party down and trades at the rest stops, and in camp after each
   act's boss (Visit the pedlar). He sells potions (30 gold), alchemist's fire (40) and caltrops
@@ -362,10 +375,10 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
   record and achievements count it at that difficulty.
 - **Saving:** the run saves after every room and in the middle of a fight. Continue picks up on
   the same turn.
-- **Victory:** beating Tharok shows a tally of the run and each hero's stats. Save image
+- **Victory:** beating Skarnvald shows a tally of the run and each hero's stats. Save image
   downloads it as a picture with the party's gear and the way down (on a phone, the share
   sheet). A run that ended at an act's boss before the next act existed carries on into it.
-- **New Game+:** after beating Tharok, go back down with the same heroes from the first room,
+- **New Game+:** after beating Skarnvald, go back down with the same heroes from the first room,
   from the end screen or the title (until you start a new campaign). Each hero keeps a magic
   item of your choice from the run, or nothing, and the relics come along. Every win adds a
   tier (Hard NG+1, NG+2, …): monsters get 10% more hit points per tier, and +1 to hit and
@@ -379,6 +392,8 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
     quarter off).
   - Or a recruit takes their place for good, any time between fights: one of that place's
     three classes, two levels below the party (level 3 at least), with no gear.
+  - A hero who dies for good turns to stone where they fell, a pale soul rises from them, and
+    a candle stays burning by the body for the rest of the fight.
   - The camp shows the fallen on tombstone cards and the memorial under the party; the end
     banner and Past runs remember them. When the last hero dies, the run is over.
   - New Game+ keeps the mode. In a run together, raising is a vote and a recruit is the seat's
@@ -396,7 +411,7 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
 
 ## Modes and extras
 
-- **Endless Crypt:** after beating Tharok, the title also offers a dive below the labyrinth
+- **Endless Crypt:** after beating Skarnvald, the title also offers a dive below her hoard
   with the same heroes, their gear, relics and gold. Each floor is a room made from the dive's
   seed: six chambers joined by doors and gaps, with barrels, crates, columns, water, traps,
   chests and more monsters the deeper it goes.
@@ -584,7 +599,8 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
   through water leaves wet footprints, and one that walked through blood red ones; they dry
   over a few rounds. Pools mirror the figures and flames above them (with Glow on), new ground
   comes into sight in a wave out from the hero who sees it, and pebbles, bones and pot shards
-  lying about are kicked aside by passing feet and thrown out by a blast. Runes spin up round
+  lying about are kicked aside by passing feet and thrown out by a blast, which also swings
+  the chains, chandeliers, banners and cobwebs near it. Runes spin up round
   a caster, coloured by the spell's school (fire orange, healing gold, warding blue, the dead
   green). Fire and lightning blacken and crack the walls beside them, and Shatter and
   Thunderwave crack them; an arrow or javelin that misses flies on and sticks in a wall, a
@@ -834,6 +850,11 @@ A few things differ from the SRD to keep the game simple.
   11) or be thrown 5 ft away, and a hero Tharok's charge knocks down is thrown too. Thrown
   toward a chasm, the hero makes a DEX save (DC 10): success catches the edge (prone at the
   lip), failure is a fall.
+- Breath weapons spare the breather's own side: a white dragon's cone of cold only catches its
+  foes. A breath is used in place of the whole Attack action, at a foe within its reach.
+- Skarnvald is a young white dragon built up as a boss (more hit points, a bigger breath), with
+  a lair action of falling ice. The winter wolf's and wyrmling's breaths follow the SRD; the ice
+  mephit's Frost Breath recharges on a 6.
 - Ghouls and basilisks keep to their own floor of a two-floor room until a hero sets foot there
   or they're hurt.
 - The ochre jelly splits on any melee weapon hit, whatever the damage type, and has no
@@ -928,14 +949,15 @@ anyone the day before (`scripts/crash-check.mjs`).
 
 **Jump into a room:** `http://localhost:5173/?level=4` (1 Crypt, 2 Warren, 3 Ossuary,
 4 Sanctum, 5 Catacombs, 6 Vault, 7 Barrow, 8 Larder, 9 Nest, 10 Gallery, 11 Throne, 12 Halls,
-13 Armory, 14 Tomb, 15 Bridge, 16 Den, 17 Labyrinth, 18 Cistern, 19 Undercroft). This doesn't
+13 Armory, 14 Tomb, 15 Bridge, 16 Den, 17 Labyrinth, 18 Cistern, 19 Undercroft, 20 Rime Gate,
+21 Icefall, 22 Frozen Hoard). This doesn't
 touch the save. Add:
 
 - `&difficulty=hard` or `story`, `&party=5` for another level (3 to 8), `&tier=1` for New Game+
   (elites from 2), `&seed=7` for the same dice every time;
 - `&paladin`, `&barbarian`, `&warlock`, `&sorcerer`, `&ranger`, `&monk`, `&bard` or `&druid`
   for another class;
-- `&relics=veil,horn` for boss relics (`phylactery`, `horn`, `veil`, `jar`, `thread`).
+- `&relics=veil,horn` for boss relics (`phylactery`, `horn`, `veil`, `jar`, `thread`, `scale`).
 
 **See the ending:** `http://localhost:5173/?victory` shows the won-campaign screen for a
 made-up run, to try Copy result and Save image. Add `&tier=2` for a New Game+ run with elites
@@ -950,9 +972,9 @@ to a room (or an Endless floor, `level('deep:3:4:3')`).
 `scripts/sim.js` plays the campaign without graphics and prints win rates.
 
 - `npm run sim -- 300` plays 300 campaigns down each route.
-- `npm run sim -- 300 act2`, `act3`, `act4` or `act5` plays just that act, starting from real parties
+- `npm run sim -- 300 act2`, `act3`, `act4`, `act5` or `act6` plays just that act, starting from real parties
   that finished the act before.
-- `npm run sim -- 300 full` plays whole runs, first room to the Labyrinth, and says where they end.
+- `npm run sim -- 300 full` plays whole runs, first room to the Frozen Hoard, and says where they end.
 - `npm run sim -- 100 endless` dives into the Endless Crypt with parties that won the Labyrinth, and
   shows each floor's win rate and where the dives end.
 - Runs are split over one worker thread per core; `JOBS=1` plays them on one thread (the same
@@ -969,9 +991,10 @@ party that skipped the rest. On Normal the Throne is won about 98% of the time a
 and about 80% without one. The Tomb is the same: about 95% after the Hearth and 75% after the
 Armory. The Labyrinth is about 100% after the Grotto and 85% after the Den. On Hard the Throne
 drops to about 95% and 60%, the Tomb to about 80% and 35%, and the Labyrinth to about 96% and
-50%. A whole run (300 simulated, relics earned from the bosses along the way) wins about 99% of
-the time on Story, 77% on Normal and 35% on Hard (monsters get +20% HP and +1 to hit and
-damage). At New Game+ 3 with all five relics it's about 23%. Samples
+50%. The Frozen Hoard is about 96% after the Warm Springs and 85% after the Icefall. A whole run
+(300 simulated, relics earned from the bosses along the way) now ends at the Frozen Hoard and wins
+about 50% of the time on Normal; the Barrow ends the most runs (about 17%), Skarnvald about 7%.
+On Hard monsters get +20% HP and +1 to hit and damage. Samples
 of 300 runs swing by about 5 points either way.
 
 [docs/stats.md](docs/stats.md) lists the play stats' events and how to read real players' win
@@ -1041,7 +1064,8 @@ src/
     stone.js         cut stone for raised ground: block courses, worn flags, a damp foot
     bedrock.js       the rock under the room's edge: cliff, foundations, roots, mist; chasm rubble
     wallDecor.js     cracks, fallen bricks, alcoves, chains and moss on the walls
-    hangings.js      chains, a broken chandelier, roots and webs hanging from above
+    hangings.js      chains, a broken chandelier, roots and webs hanging from above, swung by blasts
+    hearth.js        the camp's hearth: the party sitting round a fire, in its own small renderer
     sconces.js       each act's wall lights: lantern, skull lamp, oil lamp, fire basket
     moths.js         moths round the wall lights, steam off the water
     merge.js         joins a piece's small parts into one mesh a material
@@ -1115,7 +1139,7 @@ src/
     banner.js        the end-of-fight banner: result, recap, run summary, Copy result, Save image, Copy log
     overlay.js       panels over the screen (bestiary, past runs, achievements, New Game+)
     icons.js         portrait icons for the turn order
-    tips.js          tips for new players
+    tips.js          tips for new players (their words in tipList.js, loaded with the game)
     hints.js         the short notes on small labels (data-hint), on hover, focus or a tap
     copyBox.js       copying text: the clipboard, else a panel with it selected
     appStatus.js     the title's line about offline play, installing and a new version
@@ -1180,8 +1204,8 @@ an open title offers it.
 
 - **Characters:** KayKit Adventurers and KayKit Skeletons by Kay Lousberg
   (www.kaylousberg.com), CC0.
-- **Monsters:** the orc, specters, giant rats and spiders by Quaternius (quaternius.com), CC0,
-  via Poly Pizza.
+- **Monsters:** the orc, specters, giant rats, spiders, the winter wolf and the white dragons by
+  Quaternius (quaternius.com), CC0, via Poly Pizza.
 - **Dungeon tiles and props:** KayKit Dungeon Remastered by Kay Lousberg, CC0.
 - **Logo and icons:** the flat emblem and the favicon are drawn for the game as SVG. The
   lettering uses Cinzel from Google Fonts. The title's 3D skull is "Human Skull" by CDmir on

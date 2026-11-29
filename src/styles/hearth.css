@@ -1,0 +1,23 @@
+/* The camp's hearth (render/hearth.js, loaded with it): a window onto the party round the fire,
+   filling what's left of the camp's left column. */
+.camp-left:has(.camp-hearth) { display: flex; flex-direction: column; }
+.camp-hearth {
+  position: relative; flex: 1 0 170px; min-height: 170px; max-height: 340px; margin: 14px 0 0; overflow: hidden;
+  border: 1px solid #c9b07a33; border-radius: 10px; background: #07060a;
+  box-shadow: 0 0 0 1px #000a, 0 10px 30px #0008, inset 0 1px 0 #ffffff0a;
+}
+.camp-hearth[hidden] { display: none; }
+.camp-hearth canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.camp-hearth::after { /* the dark closing in at the edges, a warm floor of light from the fire */
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(120% 90% at 50% 70%, transparent 45%, #07060acc 100%), linear-gradient(0deg, #ff8a3d14, transparent 40%);
+}
+.camp-hearth figcaption {
+  position: absolute; left: 12px; bottom: 9px; z-index: 1; display: flex; align-items: center; gap: 7px;
+  font: 600 10.5px var(--display); letter-spacing: 0.16em; text-transform: uppercase; color: #d9b45acc;
+  text-shadow: 0 1px 3px #000;
+}
+.camp-hearth figcaption::before { content: ''; width: 18px; height: 1px; background: linear-gradient(90deg, transparent, #d9b45a); }
+@media (max-width: 760px) {
+  .camp-hearth { flex-basis: 150px; min-height: 150px; margin-top: 10px; }
+}

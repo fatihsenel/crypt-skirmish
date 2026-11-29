@@ -166,7 +166,10 @@ export function buildGltfModel(unit) {
       } else if (o.visible) melee.push(o);
     }
     if (spec.hide?.includes(o.name)) o.visible = false;
-    if (spec.tint || spec.recolor || spec.ghost) o.material = o.material.clone();
+    if (spec.tint || spec.recolor || spec.ghost || spec.paint) o.material = o.material.clone();
+    // `paint`: a new colour per material name (a dark pack model dyed for the frozen deep).
+    const paint = spec.paint?.[o.material.name];
+    if (paint != null) o.material.color.set(paint);
     if (spec.tint) o.material.color.multiply(new THREE.Color(spec.tint));
     if (spec.ghost) { // see-through and faintly glowing (specters, the banshee)
       Object.assign(o.material, { transparent: true, opacity: spec.ghost, depthWrite: false });

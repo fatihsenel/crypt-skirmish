@@ -11,7 +11,7 @@ import { loadSettings, levelGain } from '../game/settings.js';
 const STORAGE_KEY = 'crypt-skirmish:muted';
 const rand = (a, b) => a + Math.random() * (b - a);
 /** Monsters that borrow another's voice: the ghast and the ghosts hiss like ghouls, spiders and the basilisk like rats, gargoyles like the wight, the ochre jelly like the mimic, zombies like ghouls and a swarm like the rats. */
-const SOUND_ALIAS = { h: 'u', e: 'u', q: 'u', k: 'r', y: 'u', t: 'u', x: 'w', l: 'w', z: 'r', a: 'w', v: 'o', j: 'm', i: 'm', d: 'u', c: 'r', f: 'n', p: 'u', H: 'o', Y: 'g' };
+const SOUND_ALIAS = { h: 'u', e: 'u', q: 'u', k: 'r', y: 'u', t: 'u', x: 'w', l: 'w', z: 'r', a: 'w', v: 'o', j: 'm', i: 'm', d: 'u', c: 'r', f: 'n', p: 'u', H: 'o', Y: 'g', E: 'u', O: 'r', G: 'o', V: 'o' };
 
 function loadMuted() {
   try {
@@ -633,6 +633,15 @@ class Sfx {
         this.tone(t, { type: 'sine', freq: f, freqEnd: f * 0.97, dur: 2.6, gain: g, attack: 0.01 });
       }
       this.noise(t + 0.05, { dur: 2.2, filter: 'bandpass', freq: 900, freqEnd: 400, q: 4, gain: 0.06, attack: 0.05 });
+    });
+  }
+
+  /** Grave mode: a soul leaving, a soft rising shimmer with a low bell under it. */
+  soul() {
+    this.play((t) => {
+      this.tone(t, { type: 'sine', freq: 523, freqEnd: 1046, dur: 1.6, gain: 0.05, attack: 0.3 });
+      this.tone(t + 0.15, { type: 'sine', freq: 784, freqEnd: 1568, dur: 1.4, gain: 0.03, attack: 0.3 });
+      this.tone(t, { type: 'triangle', freq: 131, dur: 1.8, gain: 0.08, attack: 0.01 });
     });
   }
 

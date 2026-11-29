@@ -27,6 +27,7 @@ float dNoise(vec3 x) {
 export function edgeColor(unit) {
   if (unit.undead) return 0x7fd4ff;
   if (unit.code === 'j' || unit.code === 'i') return 0x8cff5a;
+  if ('EGOV'.includes(unit.code)) return 0x9fe8ff; // act six's frost creatures melt away blue
   return 0xff6a14;
 }
 

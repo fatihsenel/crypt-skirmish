@@ -24,11 +24,12 @@ export function flameMaterial(color) {
   return m;
 }
 
-export function flameShader(material) {
+/** `time` is the uniform the flame reads (the board's clock, or a renderer's own: hearth.js). */
+export function flameShader(material, time = flameTime) {
   if (done.has(material)) return material;
   done.add(material);
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uFlameTime = flameTime;
+    shader.uniforms.uFlameTime = time;
     shader.vertexShader = shader.vertexShader
       .replace('void main() {', 'attribute vec2 fuv;\nvarying vec2 vFuv;\nvarying float vFseed;\nvoid main() {')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFuv = fuv;\nvFseed = dot(modelMatrix[3].xz, vec2(1.7, 3.1));');

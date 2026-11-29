@@ -124,3 +124,30 @@ export function stoneBlock(tall, steps) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return geo;
 }
+
+let skinTex = null;
+/** Grey weathered stone with no warmth in it, for a body turned to stone (Grave mode). */
+export function stoneSkin() {
+  if (!skinTex) {
+    const c = canvas(128, 128);
+    const ctx = c.getContext('2d');
+    const r = prng(23);
+    ctx.fillStyle = '#c9c7c2';
+    ctx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 900; i++) {
+      const v = 150 + Math.floor(r() * 90);
+      ctx.fillStyle = `rgba(${v},${v},${v - 4},0.35)`;
+      ctx.fillRect(Math.floor(r() * 128), Math.floor(r() * 128), 1 + Math.floor(r() * 3), 1 + Math.floor(r() * 3));
+    }
+    ctx.strokeStyle = 'rgba(90,88,84,0.35)';
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      let x = r() * 128, y = r() * 128;
+      ctx.moveTo(x, y);
+      for (let k = 0; k < 5; k++) ctx.lineTo((x += (r() - 0.5) * 30), (y += (r() - 0.5) * 30));
+      ctx.stroke();
+    }
+    skinTex = texture(c);
+  }
+  return skinTex;
+}

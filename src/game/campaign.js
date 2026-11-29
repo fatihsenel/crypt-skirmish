@@ -189,8 +189,28 @@ export const NODES = {
     teaser: 'A long rest: full HP and every spell slot back. No XP, no loot.',
   },
   labyrinth: {
-    kind: 'fight', level: 'labyrinth', short: 'Labyrinth', col: 16, row: 1, next: [], boss: true,
-    teaser: 'Tharok the minotaur, who charges down the corridors. The end of the road.',
+    kind: 'fight', level: 'labyrinth', short: 'Labyrinth', col: 16, row: 1, next: ['rimegate'], boss: true,
+    actBreak: true,
+    teaser: 'Tharok the minotaur, who charges down the corridors, the end of the fifth act. Afterwards the party takes a long rest.',
+  },
+  // Act six: below the labyrinth, the Frozen Deep: the gate, then the icefall's loot or the springs' rest, then the white dragon.
+  rimegate: {
+    kind: 'fight', level: 'rimegate', short: 'Rime Gate', col: 17, row: 1, next: ['icefall', 'springs'],
+    teaser: 'Ice mephits and a winter wolf, on a floor of black ice where every step may slip.',
+  },
+  icefall: {
+    kind: 'fight', level: 'icefall', short: 'Icefall', col: 18, row: 0, next: ['hoard'],
+    teaser: 'White dragon wyrmlings under a ceiling of hanging ice. A Cloak of Protection, but no rest before the hoard.',
+  },
+  springs: {
+    kind: 'rest', col: 18, row: 2, next: ['hoard'],
+    name: 'The Warm Springs', short: 'Springs', verb: 'Rest by the springs',
+    intro: 'Steam rises from a pool the ice never reaches. The party thaws out and takes a long rest.',
+    teaser: 'A long rest: full HP and every spell slot back. No XP, no loot.',
+  },
+  hoard: {
+    kind: 'fight', level: 'hoard', short: 'Hoard', col: 19, row: 1, next: [], boss: true,
+    teaser: 'Skarnvald the white dragon, whose breath freezes the blood and whose cave drops its ice on you. The end of the road.',
   },
 };
 

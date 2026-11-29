@@ -167,6 +167,25 @@ const ICONS = {
     <circle cx="9.4" cy="11.6" r="1.2" fill="var(--icon-hole)" stroke="none"/>
     <circle cx="14.6" cy="11.6" r="1.2" fill="var(--icon-hole)" stroke="none"/>
     <path fill="none" stroke="var(--icon-hole)" stroke-width="1.2" d="M10.5 18.6c.9.4 2.1.4 3 0"/>`),
+  // --- the Frozen Deep ------------------------------------------------------------
+  // Ice mephit: a small winged imp with a frost spike for a head.
+  E: svg(`<path stroke="none" d="M12 2l2.2 5.2L12 9.5 9.8 7.2z"/>
+    <path stroke="none" d="M12 9c2.6 0 4 1.8 4 4.2 0 2.6-1.6 4.8-4 6.8-2.4-2-4-4.2-4-6.8C8 10.8 9.4 9 12 9z"/>
+    <path stroke="none" d="M8.4 11.5 2 7.5l1.6 6 4.6 1.4zM15.6 11.5 22 7.5l-1.6 6-4.6 1.4z"/>
+    <circle cx="10.6" cy="12.6" r=".9" fill="var(--icon-hole)" stroke="none"/>
+    <circle cx="13.4" cy="12.6" r=".9" fill="var(--icon-hole)" stroke="none"/>`),
+  // Winter wolf: a wolf's head with tall ears and a frosted ruff.
+  O: svg(`<path stroke="none" d="M5 2.5 9 8h6l4-5.5.8 8.2c.6 1.4.7 2.9.2 4.3L16.5 20 12 22l-4.5-2L3 15c-.5-1.4-.4-2.9.2-4.3z"/>
+    <path fill="var(--icon-hole)" stroke="none" d="M7.4 11.6l2.6.9-.6 1.3zM16.6 11.6l-2.6.9.6 1.3z"/>
+    <path fill="var(--icon-hole)" stroke="none" d="M10.6 17.2h2.8L12 19z"/>`),
+  // White wyrmling: a small dragon's head in profile, horns swept back.
+  G: svg(`<path stroke="none" d="M3 13.5c0-3.6 3-6.5 7-6.5h3.5L20 9.5l1.5 2.5-3 1H13l-1.5 2 6 .5-1.5 2.5H9.5C5.9 18 3 16.3 3 13.5z"/>
+    <path stroke="none" d="M8 7.5 5 2.5l6 4zM11 7l1-5 2.5 5.2z"/>
+    <circle cx="12.6" cy="10.4" r="1" fill="var(--icon-hole)" stroke="none"/>`),
+  // Skarnvald: a great dragon's head facing out, horns and frill.
+  V: svg(`<path stroke="none" d="M2 3l5.5 5.2L9 7l3 1 3-1 1.5 1.2L22 3l-2.6 7.2 1.6 2.3-3.5.5L15 21h-6l-2.5-8L3 12.5l1.6-2.3z"/>
+    <path fill="var(--icon-hole)" stroke="none" d="M7.6 11.2l3 1.2-.8 1.4zM16.4 11.2l-3 1.2.8 1.4z"/>
+    <path fill="var(--icon-hole)" stroke="none" d="M10 17.5h1v2h-1zM13 17.5h1v2h-1z"/>`),
   unknown: svg(`<path fill="none" stroke-width="2.4" d="M8.8 8.6c0-2 1.5-3.4 3.4-3.4 2 0 3.4 1.3 3.4 3.1 0 2.6-3.4 2.8-3.4 5.6"/>
     <circle stroke="none" cx="12.2" cy="18.3" r="1.6"/>`),
 };

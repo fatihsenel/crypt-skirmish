@@ -570,6 +570,60 @@ export const TEMPLATES = {
       { name: 'Sling', stat: 'dex', damage: '1d4', reach: 6, projectile: 'javelin' },
     ],
   },
+  // --- act six: the Frozen Deep below the labyrinth ---------------------------
+  // A `breath` (Game.breathe) takes the place of a whole Attack action while it's charged: a cone
+  // `range` tiles long, a `save` against `dc` for half, back on a d6 of `recharge` or more. The
+  // game has no damage types, so cold neither hurts nor spares anyone more. `icewalk`: black ice
+  // is plain floor to it (SRD Ice Walk; a house rule for the wolf and the mephit's kin).
+  // SRD ice mephit: claws (1d4+1 slashing and 1d4 cold, one roll) and its Frost Breath.
+  E: {
+    name: 'Ice Mephit', cls: 'Ice Mephit', team: 'monsters', color: 0xa8d8f0,
+    hp: 21, ac: 11, speed: 6, prof: 2, xp: 100, cr: 0.5,
+    flies: true,
+    ai: 'brute',
+    breath: { name: 'Frost Breath', save: 'dex', dc: 10, damage: '2d4', range: 3, recharge: 6 },
+    stats: { str: 7, dex: 13, con: 10, int: 9, wis: 11, cha: 12 },
+    attacks: [{ name: 'Claws', stat: 'dex', damage: '2d4', reach: 1 }],
+  },
+  // SRD winter wolf: a bite that knocks prone (STR save), Pack Tactics and its Cold Breath.
+  O: {
+    name: 'Winter Wolf', cls: 'Winter Wolf', team: 'monsters', color: 0xdfe8ee,
+    hp: 75, ac: 13, speed: 10, prof: 2, xp: 700, cr: 3,
+    passives: ['packTactics'],
+    icewalk: true,
+    ai: 'brute',
+    breath: { name: 'Cold Breath', save: 'dex', dc: 12, damage: '4d8', range: 3, recharge: 5 },
+    stats: { str: 18, dex: 13, con: 14, int: 7, wis: 12, cha: 8 },
+    attacks: [{ name: 'Bite', stat: 'str', damage: '2d6', reach: 1, rider: { save: 'str', dc: 14, condition: 'prone' } }],
+  },
+  // SRD white dragon wyrmling: a bite (1d10+2 piercing and 1d4 cold, one roll) and Cold Breath.
+  G: {
+    name: 'White Wyrmling', cls: 'Dragon Wyrmling', team: 'monsters', color: 0xe6eef5,
+    hp: 32, ac: 16, speed: 6, prof: 2, xp: 450, cr: 2,
+    flies: true,
+    icewalk: true,
+    ai: 'brute',
+    breath: { name: 'Cold Breath', save: 'con', dc: 12, damage: '5d8', range: 3, recharge: 5 },
+    stats: { str: 14, dex: 10, con: 14, int: 5, wis: 10, cha: 11 },
+    attacks: [{ name: 'Bite', stat: 'str', damage: '2d8', reach: 1 }],
+  },
+  // The last boss: an SRD young white dragon made the queen of the deep for a level 8 party.
+  // Bite twice (her claws folded in), Cold Breath down a long cone, Ice Walk, and her lair's
+  // falling ice every other round (rules 10).
+  V: {
+    name: 'Skarnvald', cls: 'White Dragon', team: 'monsters', color: 0xd8e6f2,
+    hp: 170, ac: 17, speed: 8, prof: 3, xp: 3900, cr: 7,
+    multiattack: 2,
+    flies: true,
+    icewalk: true,
+    ai: 'brute',
+    size: 2, // Large
+    surefooted: true, // no push sends her over an edge
+    lair: 'icefall',
+    breath: { name: 'Cold Breath', save: 'con', dc: 15, damage: '8d8', range: 5, recharge: 5 },
+    stats: { str: 18, dex: 10, con: 18, int: 6, wis: 11, cha: 12 },
+    attacks: [{ name: 'Bite', stat: 'str', damage: '2d10', reach: 1 }],
+  },
 };
 
 let nextId = 1;

@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { key } from '../game/grid.js';
 import { calm } from './tween.js';
+import { push } from './gust.js';
 
 const PASS = 1.6; // how near (in tiles) a moving figure stirs a banner or a web
 const REMEMBERED = 0.3; // the fog's level for explored tiles out of sight (board.js)
@@ -224,6 +225,12 @@ export class Life {
     return s;
   }
 
+  /** How hard a blast's gust (gust.js) stirs a banner or web here now, 0-1.6. */
+  blown(x, z) {
+    const air = push(x, z);
+    return Math.min(1.6, Math.hypot(air.dx, air.dz) * 3);
+  }
+
   tick(t, dt) {
     if (!this.shafts) this.addShafts();
     for (const s of this.shafts) {
@@ -241,13 +248,13 @@ export class Life {
     const movers = this.movers();
     const decay = Math.exp(-dt * 1.4);
     for (const b of this.board.banners) {
-      b.kick = Math.max(b.kick * decay, this.stir(movers, b.x, b.z));
+      b.kick = Math.max(b.kick * decay, this.stir(movers, b.x, b.z), this.blown(b.x, b.z));
       // Hanging still but for a draught, swinging out from the wall when someone passes.
       const amp = 0.012 + 0.14 * b.kick;
       b.pivot.rotation.x = -amp * (0.5 + 0.5 * Math.sin(t * 2.6 + b.ph));
     }
     for (const w of this.webs) {
-      w.kick = Math.max(w.kick * decay, this.stir(movers, w.x, w.z));
+      w.kick = Math.max(w.kick * decay, this.stir(movers, w.x, w.z), this.blown(w.x, w.z));
       const a = (0.02 + 0.12 * w.kick) * Math.sin(t * 3.1 + w.ph);
       w.pivot.rotation.set(a, 0, -a);
     }

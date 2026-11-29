@@ -7,8 +7,8 @@ import { ITEMS } from './game/items.js';
 import { remainsOf } from './render/marks.js';
 import { shootProjectile, floatText } from './render/unitView.js';
 import { rollBadge, attackRoll, saveRoll } from './render/rollBadge.js';
-import { lobFx, missileFx, coneFx, mistFx, shieldFx, healFx, alertFx, radiantFx, turnFx, raiseFx, fireballFx, iceStormFx, hitFx, splashOf, fireBurstFx, d20Fx, lightningFx, spiritWeapon, burstFx, SHATTER_TINT, ENTANGLE_TINT, STORM_TINT, CAVE_TINT, FOG_TINT, GREASE_TINT } from './render/effects.js';
-import { wait, tween, easeOut } from './render/tween.js';
+import { lobFx, missileFx, coneFx, mistFx, shieldFx, healFx, alertFx, radiantFx, turnFx, raiseFx, fireballFx, iceStormFx, hitFx, splashOf, fireBurstFx, frostCrystalsFx, d20Fx, lightningFx, spiritWeapon, burstFx, SHATTER_TINT, ENTANGLE_TINT, STORM_TINT, CAVE_TINT, FOG_TINT, GREASE_TINT } from './render/effects.js';
+import { wait, tween, easeOut, calm } from './render/tween.js';
 import { JELLY_SCALE } from './render/models.js';
 import { lootFx } from './render/loot.js';
 import { sfx } from './audio/sfx.js';
@@ -96,6 +96,7 @@ export function createAnimations(app) {
    * `at` overrides the target's position (opportunity attacks happen mid-move).
    */
   async function animateAttack(r, at = r.target) {
+    if (r.breath) return playBreath(r); // act six: a breath weapon in place of the attack
     const { attacker, target, attack } = r;
     const av = view(attacker);
     const tv = view(target);
@@ -223,6 +224,29 @@ export function createAnimations(app) {
   }
 
   /** Rules 10: cracked ceilings come down: dust, the saves, the hurt, and rubble left on the floor. */
+  /** Act six: a breath of frost rolls out in a cone, rime springs up, then each caught saves. */
+  async function playBreath(r) {
+    const { attacker, target } = r;
+    const av = view(attacker);
+    if (!unseen(attacker)) {
+      floatText(stage.scene, { x: attacker.x, z: attacker.z - 0.5 }, r.breath.name, 'spell');
+      await av.turnTowards(target.x, target.z);
+      av.cry?.('attack');
+      sfx.whoosh(true);
+      stage.warp?.(target, 'ring', { radius: 1.6, ms: 900 });
+      await coneFx(stage.scene, attacker, r.tiles, 'frost');
+      if (!calm()) frostCrystalsFx(stage.scene, r.tiles); // rime springs up, then shatters (not awaited)
+    }
+    await showSaves(r.saves, r.breath.save.toUpperCase(), r.dc);
+    await Promise.all(r.saves.map((s) => {
+      if (unseen(s.unit)) { view(s.unit)?.updateHp(); if (!s.unit.alive) view(s.unit)?.die(); return null; }
+      floatText(stage.scene, s.unit, s.success ? `Save −${s.damage}` : `−${s.damage}`, 'crit');
+      if (s.damage) hitFx(stage.scene, s.unit, attacker);
+      return damageReaction(s.unit);
+    }));
+    if (r.caveIns?.length) await playCaveIns(r.caveIns);
+  }
+
   async function playCaveIns(list) {
     for (const c of list) {
       const b = app.board();

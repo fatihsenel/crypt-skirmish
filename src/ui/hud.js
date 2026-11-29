@@ -927,12 +927,14 @@ export class Hud {
   }
 
   /** Rules 10: a boss's lair acts as the round begins. */
-  logLair({ unit, kind, saves }) {
+  logLair({ unit, kind, saves, roll }) {
     if (kind === 'hands') {
       const s = saves[0];
       this.log(`<b class="crit">Lair:</b> grasping hands claw up from the floor around ${who(s.unit)}. STR save DC ${s.dc}: ${saveText(s, 'is held fast')}${s.success ? '.' : ' (restrained until their turn ends).'}`, 'sys');
     } else if (kind === 'sandstorm') {
       this.log(`<b class="crit">Lair:</b> a sandstorm howls through ${who(unit)}’s tomb. Ranged attacks past 5 ft have disadvantage this round.`, 'sys');
+    } else if (kind === 'icefall') {
+      this.log(`<b class="crit">Lair:</b> ice breaks from ${who(unit)}’s roof. <span class="dice">${roll.total} bludgeoning [${roll.rolls.join('+')}], DEX DC ${saves[0]?.dc ?? ''}</span>:<br>${saves.map((s) => `${saveText(s, 'is struck')} <b class="crit">−${s.damage}</b>`).join('<br>')}`, 'sys');
     } else {
       this.log(`<b class="crit">Lair:</b> the labyrinth shakes. DEX save DC ${saves[0]?.dc ?? ''}:<br>${saves.map((s) => saveText(s, 'falls prone')).join('<br>')}`, 'sys');
     }
@@ -942,7 +944,22 @@ export class Hud {
     this.log(`${who(r.unit)} tries to climb out of the pit: <span class="dice">STR ${r.total} vs DC ${r.dc}</span> ${r.success ? '<b class="hit">out</b>, with half their movement left.' : '<b class="crit">slips back</b>, stuck this turn.'}`);
   }
 
+  /** Act six: a breath weapon's cone, and each foe's save for half. */
+  logBreath(r) {
+    const saves = r.saves.length ? r.saves.map((s) => `${saveText(s)} <b class="crit">−${s.damage}</b>`).join('<br>') : '<span class="miss">It catches no one.</span>';
+    this.log(`${who(r.attacker)} breathes: <b class="spell">${r.breath.name}</b>! <span class="dice">${r.roll.total} cold [${r.roll.rolls.join('+')}], ${r.breath.save.toUpperCase()} DC ${r.dc}</span> for half<br>${saves}`);
+  }
+
+  /** A spent ability coming back on the d6 (a breath weapon's 5–6). */
+  logRecharged(r) {
+    this.log(`${who(r.unit)}’s <b class="spell">${r.attack?.name ?? 'power'}</b> is ready again <span class="dice">(d6: ${r.d6})</span>.`, 'sys');
+  }
+
   logSlip(r) {
+    if (r.ice) {
+      this.log(`${who(r.unit)} steps onto black ice. DEX save DC ${r.dc}: ${saveText(r, 'falls prone')}${r.success ? '.' : ', and their move ends.'}`);
+      return;
+    }
     this.log(`${who(r.unit)} steps onto the grease. DEX save DC ${r.dc}: ${saveText(r, 'falls prone')}${r.success ? '.' : ', and their move ends.'}`);
   }
 

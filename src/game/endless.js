@@ -43,7 +43,7 @@ const POOL_TWO = [['a', 450, 4], ['z', 700, 5]];
 const BOSSES_TWO = [...BOSSES, 'v'];
 
 const INTROS = [
-  'The stairs wind down past the labyrinth into rooms no map shows.',
+  'The stairs wind down past the dragon’s hoard into rooms no map shows.',
   'Older stone here, cut by hands that weren’t human.',
   'Water drips somewhere below. Something else is moving with it.',
   'The air is colder on this floor, and the dark is patient.',

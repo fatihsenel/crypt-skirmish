@@ -120,6 +120,10 @@ export const RELICS = {
     name: 'Tharok’s Red Thread', boss: 'labyrinth',
     desc: 'The thread that marks every way out of the labyrinth: each hero moves one tile further every turn.',
   },
+  scale: {
+    name: 'Skarnvald’s Frost Scale', boss: 'hoard',
+    desc: 'A scale from the white dragon’s breast, cold as the deep: every hero has +1 AC.',
+  },
 };
 
 /** The relic a boss room (level id) leaves behind, or null. */

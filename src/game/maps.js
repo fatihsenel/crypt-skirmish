@@ -5,7 +5,8 @@
 //         g goblin, s skeleton, o orc, r giant rat, b goblin boss, n necromancer,
 //         u ghoul, w wight, k giant spider, e specter, q banshee,
 //         y mummy, t wraith, x fallen knight, l mummy lord,
-//         a gargoyle, z basilisk, v minotaur. (Mimics hide in chests: see `mimics`.)
+//         a gargoyle, z basilisk, v minotaur; E ice mephit, O winter wolf, G white dragon wyrmling,
+//         V young white dragon. (Mimics hide in chests: see `mimics`.)
 // `loot` lists the contents of each chest in reading order (item ids from items.js).
 // `mimics` lists chest tiles ('x,z') that are really mimics; give those chests [] loot.
 // `final` marks the last room of the campaign; `outro` is its victory text.
@@ -13,6 +14,8 @@
 // (block movement and sight), '*' braziers (a hero next to one can tip it: burning coals).
 // '~' shallow water: costs double to wade through.
 // '_' a chasm: no one crosses it, but it blocks neither sight nor shots.
+// `ice` [[x0, z0, x1, z1]]: black ice, difficult, and a DEX save on stepping onto it or fall prone
+// (Game.frozen; act six's rooms only, so no older fight changes).
 // Rules 9: `gong` {x, z, by, after, wave} (the monster on tile `by` strikes it once it knows the
 // party is here; `wave` comes in `after` rounds later), `captive` {x, z, until, loot} (freed
 // before round `until` + 1, or lost), `hold` {rounds, waves} (won at the end of round `rounds`;
@@ -428,9 +431,7 @@ LEVELS.push(
   {
     id: 'labyrinth',
     name: 'The Labyrinth',
-    final: true,
     intro: 'Nekhet walled a beast into the heart of his crypt. Tharok the minotaur has paced these halls for a thousand years, and he smells you coming.',
-    outro: 'Tharok falls, and the labyrinth goes quiet. Nothing below the crypt stirs again. The crypt is cleansed at last.',
     rows: [
       '################',
       '#F.R..#........#',
@@ -497,6 +498,78 @@ LEVELS.push(
     loot: [['weaponPlus2', 'potion'], ['potion', 'potion']],
     below: [0, 6], // rules 6: the cracked floor (',') gives way into the undercroft 6 tiles south
     asleep: ['11,1', '8,3'], // gargoyles on their plinths
+  },
+);
+
+// Act six: the Frozen Deep, below the labyrinth. Its rooms bring black ice (`ice`), breath
+// weapons and Skarnvald's falling ice, none of which any older room has.
+LEVELS.push(
+  {
+    id: 'rimegate',
+    name: 'The Rime Gate',
+    intro: 'Below the labyrinth the stair runs on and the air turns bitter. The gate of the Frozen Deep is a hall of black ice, and things made of frost dance over it.',
+    rows: [
+      '################',
+      '#F.R..#.....E..#',
+      '#.....#........#',
+      '#W.C..+..|...O.#',
+      '#.....#........#',
+      '###+###.E...|..#',
+      '#.....#........#',
+      '#..^..+..|...O.#',
+      '#.$...#.....E..#',
+      '#.....#........#',
+      '#.....#......>.#',
+      '################',
+    ],
+    loot: [['potion', 'potion']],
+    ice: [[7, 4, 11, 7], [11, 1, 13, 2]],
+  },
+  {
+    id: 'icefall',
+    name: 'The Icefall',
+    intro: 'A frozen waterfall fills the cavern, and spears of ice hang from its roof. White wyrmlings nest among them, and a roar would bring them down.',
+    rows: [
+      '################',
+      '#F.R..#..G.....#',
+      '#.....#.....E..#',
+      '#W.C..+..|.....#',
+      '#.....#......G.#',
+      '###+###.|..|...#',
+      '#.....#........#',
+      '#..^..+...E..|.#',
+      '#.$...#..|.....#',
+      '#.....#....G...#',
+      '#.....#......>.#',
+      '################',
+    ],
+    loot: [['cloakProtection', 'potion']],
+    ice: [[7, 6, 12, 6], [12, 8, 14, 9]],
+    ceilings: [[9, 2], [10, 6], [12, 9]], // icicles: a breath, a charge, Shatter or Thunderwave brings them down
+  },
+  {
+    id: 'hoard',
+    name: 'The Frozen Hoard',
+    final: true,
+    intro: 'At the bottom of the world lies a cave of blue ice and old gold. Skarnvald the white dragon lifts her head from the hoard, and the cold of her breath reaches you first.',
+    outro: 'Skarnvald falls across her hoard, and the cold goes out of the deep. Nothing below the crypt stirs again. The crypt is cleansed at last.',
+    rows: [
+      '################',
+      '#F.R..#.....E..#',
+      '#.....#........#',
+      '#W.C..+..O..|..#',
+      '#.....#........#',
+      '###+###....V...#',
+      '#.....#........#',
+      '#..^..+..|.....#',
+      '#.$...#.....O..#',
+      '#.....#........#',
+      '#.....#......>.#',
+      '################',
+    ],
+    loot: [['potion', 'potion']],
+    ice: [[8, 4, 13, 6]],
+    ceilings: [[9, 2], [12, 8]],
   },
 );
 

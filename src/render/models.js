@@ -858,6 +858,185 @@ function swarm() {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Winter wolf: a big white wolf with a frosted ruff, icy eyes and a bushy tail.
+// ---------------------------------------------------------------------------
+function winterWolf(unit) {
+  const root = new THREE.Group();
+  const variant = unit.variant ?? 1;
+  const fur = mat([0xaebcc8, 0xa2b2c0, 0xb8c4ce][variant % 3], { roughness: 0.95 });
+  const shadeFur = mat(0x7a8a98, { roughness: 0.95 });
+  const dark = mat(0x26303a, { roughness: 0.6 });
+  const eye = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x4fc8ff, emissiveIntensity: 1.6 });
+  const tooth = mat(0xf4f0e0);
+
+  const legY = 0.34;
+  const legL = limb(root, [0.13, legY, -0.22], 0.34, 0.055, shadeFur, 0.04);
+  const legR = limb(root, [-0.13, legY, -0.22], 0.34, 0.055, shadeFur, 0.04);
+  const armL = limb(root, [0.12, legY, 0.22], 0.34, 0.05, fur, 0.038);
+  const armR = limb(root, [-0.12, legY, 0.22], 0.34, 0.05, fur, 0.038);
+  for (const l of [legL, legR, armL, armR]) add(l, new THREE.BoxGeometry(0.08, 0.035, 0.11), dark, [0, -0.33, 0.03]);
+
+  const body = pivot(root, 0, 0.44, 0);
+  add(body, new THREE.SphereGeometry(0.2, 18, 14), fur, [0, 0, -0.06], [0, 0, 0], [0.8, 0.8, 1.95]);
+  add(body, new THREE.SphereGeometry(0.17, 16, 12), fur, [0, 0.04, 0.2], [0, 0, 0], [1.05, 1.05, 0.95]); // ruff
+  add(body, new THREE.SphereGeometry(0.15, 14, 10), shadeFur, [0, 0.1, -0.08], [0, 0, 0], [0.7, 0.45, 1.9]); // the darker saddle
+  for (let i = 0; i < 7; i++) { // frosted tufts on the ruff and back
+    const a = (i / 7) * PI * 2;
+    add(body, new THREE.ConeGeometry(0.05, 0.14, 5), shadeFur, [Math.cos(a) * 0.17, 0.12 + Math.sin(a) * 0.08, 0.24], [Math.sin(a) * 0.6 - 0.5, 0, Math.cos(a) * 0.6]);
+  }
+  const tail = [];
+  let parent = pivot(body, 0, 0.05, -0.38);
+  for (let i = 0; i < 4; i++) {
+    const seg = pivot(parent, 0, 0, i === 0 ? 0 : -0.12);
+    add(seg, new THREE.SphereGeometry(0.075 - i * 0.008, 10, 8), i === 3 ? shadeFur : fur, [0, 0, -0.06], [0, 0, 0], [1, 1, 1.6]);
+    seg.rotation.x = 0.35;
+    tail.push(seg);
+    parent = seg;
+  }
+
+  const head = pivot(body, 0, 0.16, 0.36);
+  add(head, new THREE.SphereGeometry(0.12, 16, 12), fur, [0, 0, 0], [0, 0, 0], [0.95, 0.85, 1.05]);
+  add(head, new THREE.CylinderGeometry(0.04, 0.075, 0.26, 10), fur, [0, -0.035, 0.18], [PI / 2, 0, 0]); // a long snout
+  add(head, new THREE.BoxGeometry(0.07, 0.03, 0.2), shadeFur, [0, -0.08, 0.15]); // its jaw
+  add(head, new THREE.SphereGeometry(0.03, 8, 6), dark, [0, -0.02, 0.31]); // nose
+  for (const sd of [-1, 1]) {
+    add(head, new THREE.SphereGeometry(0.022, 8, 6), eye, [sd * 0.06, 0.04, 0.1]);
+    add(head, new THREE.ConeGeometry(0.045, 0.17, 4), shadeFur, [sd * 0.065, 0.15, -0.03], [-0.2, 0, sd * -0.18]); // a tall ear
+    add(head, new THREE.ConeGeometry(0.008, 0.045, 4), tooth, [sd * 0.025, -0.075, 0.26], [PI, 0, 0]); // fang
+  }
+
+  const idle = (t, walking) => {
+    tail.forEach((seg, i) => { seg.rotation.y = Math.sin(t * (walking ? 8 : 2.2) - i * 0.5) * (walking ? 0.25 : 0.12); });
+    head.rotation.x = Math.sin(t * 1.4) * 0.04; // scenting the cold
+    eye.emissiveIntensity = 1.4 + Math.sin(t * 2.4) * 0.3;
+  };
+
+  return {
+    root, body, head, armL, armR, legL, legR, rest: { armL: 0, armR: 0 }, height: 0.92, idle,
+    bite: true, dieAxis: 'z',
+  };
+}
+
+// ---------------------------------------------------------------------------
+// White dragon: Skarnvald (V) and, at half the size, her wyrmlings (G). Four legs (the front
+// pair are the rig's arms, so a swipe uses them), a long neck and horned head, a spined tail
+// and folded wings of pale blue membrane that beat while she moves.
+// ---------------------------------------------------------------------------
+const DRAGON_SCALE = { V: 1.6, G: 0.62 };
+
+function wing(parent, side, scaleMat, skin) {
+  const w = pivot(parent, side * 0.2, 0.22, 0.2);
+  const arm = pivot(w, 0, 0, 0);
+  add(arm, new THREE.CylinderGeometry(0.022, 0.03, 0.62, 7), scaleMat, [side * 0.3, 0.1, -0.05], [0, 0, side * -1.25]);
+  const tip = [side * 0.6, 0.24, -0.08];
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.lineTo(tip[0], tip[1]);
+  // the membrane's trailing edge scallops between three finger bones
+  const fingers = [[side * 0.62, -0.12, -0.42], [side * 0.42, -0.2, -0.62], [side * 0.18, -0.16, -0.7]];
+  for (const f of fingers) {
+    add(arm, new THREE.CylinderGeometry(0.008, 0.014, 0.5, 5), scaleMat, [(tip[0] + f[0]) / 2, (tip[1] + f[1]) / 2, (tip[2] + f[2]) / 2],
+      [Math.atan2(f[2] - tip[2], f[1] - tip[1]), 0, Math.atan2(tip[0] - f[0], f[1] - tip[1])]);
+  }
+  const pts = [[0, 0, 0], tip, ...fingers, [0, -0.1, -0.5]];
+  const pos = [];
+  for (let i = 1; i < pts.length - 1; i++) pos.push(...pts[0], ...pts[i], ...pts[i + 1]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  add(arm, geo, skin);
+  return w;
+}
+
+function dragon(unit) {
+  const root = new THREE.Group();
+  const s = DRAGON_SCALE[unit.code] ?? 1;
+  root.scale.setScalar(s);
+  const scaleMat = mat(unit.code === 'G' ? 0x9db6ca : 0x8aa6c0, { roughness: 0.5, metalness: 0.1 });
+  const belly = mat(0x7c93a8, { roughness: 0.6 });
+  const horn = mat(0x2e3a48, { roughness: 0.5 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0x5f82a2, roughness: 0.7, side: THREE.DoubleSide, emissive: 0x0c1c2c, emissiveIntensity: 0.4 });
+  const eye = new THREE.MeshStandardMaterial({ color: 0xbff4ff, emissive: 0x6fe0ff, emissiveIntensity: 2.2 });
+  const claw = mat(0x22262c, { roughness: 0.35 });
+
+  // Legs: rear pair are the rig's legs, front pair its arms.
+  const legY = 0.4;
+  const thigh = (x, z, r) => limb(root, [x, legY, z], 0.4, r, scaleMat, r * 0.7);
+  const legL = thigh(0.2, -0.3, 0.075);
+  const legR = thigh(-0.2, -0.3, 0.075);
+  const armL = thigh(0.18, 0.28, 0.065);
+  const armR = thigh(-0.18, 0.28, 0.065);
+  for (const l of [legL, legR, armL, armR]) {
+    add(l, new THREE.SphereGeometry(0.07, 10, 8), scaleMat, [0, -0.39, 0.03], [0, 0, 0], [1, 0.5, 1.3]);
+    for (const c of [-1, 0, 1]) add(l, new THREE.ConeGeometry(0.014, 0.07, 5), claw, [c * 0.035, -0.41, 0.12], [PI / 2.2, 0, 0]);
+  }
+
+  const body = pivot(root, 0, 0.5, 0);
+  add(body, new THREE.SphereGeometry(0.3, 22, 16), scaleMat, [0, 0, 0], [0, 0, 0], [0.95, 0.85, 1.6]);
+  add(body, new THREE.SphereGeometry(0.27, 18, 12), belly, [0, -0.08, 0.03], [0, 0, 0], [0.85, 0.7, 1.5]);
+  for (let i = 0; i < 6; i++) { // spines down the back
+    add(body, new THREE.ConeGeometry(0.035, 0.13 - Math.abs(i - 2) * 0.012, 5), horn, [0, 0.26 - Math.abs(i - 2.5) * 0.012, 0.36 - i * 0.14], [-0.45, 0, 0]);
+  }
+  const wingL = wing(body, 1, scaleMat, skin);
+  const wingR = wing(body, -1, scaleMat, skin);
+
+  // Neck: three segments curving up and forward, the head on the last.
+  let neck = pivot(body, 0, 0.12, 0.42);
+  const necks = [];
+  for (let i = 0; i < 3; i++) {
+    add(neck, new THREE.SphereGeometry(0.12 - i * 0.012, 12, 10), scaleMat, [0, 0.06, 0.06], [0, 0, 0], [1, 1, 1.4]);
+    add(neck, new THREE.ConeGeometry(0.022, 0.08, 4), horn, [0, 0.16 - i * 0.01, 0.04], [-0.5, 0, 0]);
+    necks.push(neck);
+    neck.rotation.x = i === 0 ? -0.55 : 0.12; // up from the shoulders, then out ahead
+    neck = pivot(neck, 0, 0.1, 0.13);
+  }
+  const head = pivot(neck, 0, 0.04, 0.06);
+  head.rotation.x = 0.35; // looking down at her prey
+  add(head, new THREE.SphereGeometry(0.135, 14, 10), scaleMat, [0, 0, 0], [0, 0, 0], [1, 0.85, 1.1]);
+  add(head, new THREE.BoxGeometry(0.15, 0.09, 0.28), scaleMat, [0, -0.02, 0.19]); // snout
+  add(head, new THREE.BoxGeometry(0.17, 0.025, 0.16), horn, [0, 0.06, 0.02], [0.2, 0, 0]); // a dark brow ridge
+  const jaw = pivot(head, 0, -0.06, 0.05);
+  add(jaw, new THREE.BoxGeometry(0.12, 0.04, 0.24), belly, [0, -0.01, 0.12]);
+  for (const sd of [-1, 1]) {
+    add(head, new THREE.SphereGeometry(0.026, 8, 6), eye, [sd * 0.07, 0.045, 0.08]);
+    add(head, new THREE.ConeGeometry(0.03, 0.26, 6), horn, [sd * 0.07, 0.1, -0.1], [-1.05, 0, sd * -0.25]); // swept-back horns
+    add(head, new THREE.ConeGeometry(0.018, 0.12, 5), horn, [sd * 0.11, 0.0, -0.06], [-1.2, 0, sd * -0.7]); // cheek spikes
+    for (let k = 0; k < 3; k++) add(jaw, new THREE.ConeGeometry(0.008, 0.035, 4), mat(0xf6f2e6), [sd * 0.045, 0.02, 0.2 - k * 0.05], [0, 0, 0]);
+  }
+
+  const tail = [];
+  let parent = pivot(body, 0, 0.02, -0.44);
+  for (let i = 0; i < 7; i++) {
+    const seg = pivot(parent, 0, 0, i === 0 ? 0 : -0.15);
+    const r = 0.1 - i * 0.012;
+    add(seg, new THREE.SphereGeometry(r, 10, 8), scaleMat, [0, 0, -0.07], [0, 0, 0], [1, 0.9, 1.7]);
+    if (i < 6) add(seg, new THREE.ConeGeometry(0.02, 0.07, 4), horn, [0, r * 0.9, -0.06], [-0.6, 0, 0]);
+    seg.rotation.x = i === 0 ? 0.18 : -0.04;
+    tail.push(seg);
+    parent = seg;
+  }
+  add(parent, new THREE.ConeGeometry(0.05, 0.14, 4), horn, [0, 0, -0.16], [-PI / 2, 0, 0]); // tail blade
+
+  const idle = (t, walking) => {
+    tail.forEach((seg, i) => { seg.rotation.y = Math.sin(t * (walking ? 5 : 1.4) - i * 0.55) * (walking ? 0.18 : 0.1); });
+    necks.forEach((n, i) => { n.rotation.y = Math.sin(t * 0.7 - i * 0.4) * 0.06; });
+    jaw.rotation.x = Math.max(0, Math.sin(t * 0.9)) * 0.12 + head.rotation.x * -0.6; // a slow, smoking breath
+    const flap = walking ? Math.sin(t * 9) * 0.7 : Math.sin(t * 1.2) * 0.06;
+    wingL.rotation.z = (walking ? 0.25 : -0.05) + flap;
+    wingR.rotation.z = -wingL.rotation.z;
+    wingL.rotation.y = walking ? 0 : -0.25;
+    wingR.rotation.y = -wingL.rotation.y;
+    eye.emissiveIntensity = 2 + Math.sin(t * 2) * 0.4;
+  };
+  idle(0, false);
+
+  return {
+    root, body, head, armL, armR, legL, legR, rest: { armL: 0, armR: 0 }, height: 1.15 * s, idle,
+    bite: true, dieAxis: 'z',
+  };
+}
+
 const BUILDERS = {
   F: fighter, P: fighter, W: wizard, K: wizard, R: rogue, A: rogue, C: cleric,
   g: goblin, s: skeleton, o: orc, r: giantRat, b: goblinBoss, n: necromancer, f: rogue,
@@ -869,6 +1048,7 @@ const BUILDERS = {
   j: jelly, i: cube,
   d: skeleton, c: swarm, // rules 8: zombies fall back to the skeleton miniature
   p: skeleton, H: fighter, Y: goblin, // rules 11
+  E: skeleton, O: winterWolf, G: dragon, V: dragon, // act six (the wolf and dragons fall back here until their models load)
 };
 
 export function buildModel(unit) {

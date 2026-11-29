@@ -252,10 +252,29 @@ const MONSTERS = {
     hurt: ['You sting!', 'Rrraagh!', 'Blood! Mine!'],
     gloat: ['The labyrinth keeps all.', 'Bones for my floor.', 'There is no way out.'],
   },
+  E: { // ice mephits: spiteful, giggling
+    attack: ['Cold! Cold!', 'Hee hee!', 'Freeze, freeze!'],
+    kill: ['Pretty and still now.', 'Hee!'],
+    hurt: ['Ow! Melting!', 'Not fair!'],
+    reply: ['Yes, great one!', 'Cold for them!'],
+  },
+  O: { // winter wolves: they speak, and sneer
+    attack: ['Run, little warmbloods.', 'The pack hunts.', 'Your blood will freeze.'],
+    kill: ['Still now. Cold now.', 'One less fire.'],
+    hurt: ['Grrr… you bite back.'],
+    reply: ['She wakes.', 'For the White Mother.'],
+  },
+  V: { // Skarnvald, the white dragon
+    attack: ['Kneel to the cold!', 'Burn? No. Freeze.', 'Mine! All of it mine!', 'You will lie in my ice for ever.'],
+    kill: ['Another for the ice.', 'Your warmth was brief.', 'Hoarded.'],
+    intro: ['Thieves! In my hoard!', 'Warm little things, so far down…', 'The deep is mine. You are mine.'],
+    hurt: ['You dare scar me?', 'Rrrhh! My scales!', 'You will pay in gold and blood!'],
+    gloat: ['The cold keeps everything.', 'Frozen, and mine.', 'Nothing leaves the deep.'],
+  },
 };
 
 /** Foes with a name of their own: they speak on most of their attacks, not some. */
-const NAMED = new Set(['b', 'n', 'w', 'q', 'x', 'l', 'v']);
+const NAMED = new Set(['b', 'n', 'w', 'q', 'x', 'l', 'v', 'V']);
 
 /** Which lines a unit uses (null: it has no words). The risen dead are skeletons. */
 function linesOf(unit) {

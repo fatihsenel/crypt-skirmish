@@ -696,6 +696,7 @@ export class Board {
     this.doors = new Map();
     for (const d of grid.doors.values()) this.doors.set(key(d.x, d.z), { ...this.addDoor(d), opened: d.open });
     this.candles = [];
+    this.graves = []; // Grave mode's candles by the dead (graveCandle)
     this.braziers = new Map();
     this.pickables = [...this.raised]; // props the mouse can click (chests, braziers, levers, raised ground), tagged with userData.tile
     this.levers = new Map();
@@ -736,6 +737,10 @@ export class Board {
         light.position.set(home.x + Math.sin(t * 5.3 + seed) * 0.05 * sway, home.y + b * 0.03 * sway, home.z + Math.cos(t * 4.1 + seed) * 0.05 * sway);
         flame.scale.set((1 + b * 0.08 * sway) * size, (1.5 + a * 0.22 * sway) * size, (1 + b * 0.08 * sway) * size);
         if (cam) flame.quaternion.copy(cam.quaternion); // the card faces the camera
+      }
+      for (const { flame, seed } of this.graves) {
+        flame.scale.set(0.55, 0.8 + Math.sin(t * 13 + seed) * 0.08 * sway, 0.55);
+        if (cam) flame.quaternion.copy(cam.quaternion);
       }
       for (const { light, seed, cell } of this.candles) {
         light.intensity = (1.1 + Math.sin(t * 11 + seed) * 0.15 * sway) * cell.f * this.torchDim;
@@ -804,6 +809,7 @@ export class Board {
     // Rules 10: cracked ceilings (their shadow on the floor), Grease's slick and Fog Cloud's tiles.
     this.cracksAbove = new TileLayer(this.group, stripes(0x140e0a, 0.95, 3.5, 'cracks'), 0.98, 0.0105);
     this.grease = new TileLayer(this.group, stripes(0x5a4408, 0.85, 4, 'slick'), 0.96, 0.0107);
+    this.blackIce = new TileLayer(this.group, stripes(0x9fd8ff, 0.55, 4, 'slick'), 0.98, 0.0103); // act six's black ice
     this.fogPuffs = new THREE.Group();
     this.group.add(this.fogPuffs);
     this.rubbleTiles = new Set();
@@ -951,12 +957,17 @@ export class Board {
     this.fogDirty = true;
   }
 
+  /** Spell ice (Ice Storm's) gets the striped sheet; it and a room's own black ice (`frozen`, act six) get frost. */
   setIce(keys) {
     this.ice.set([...keys].map((k) => {
       const [x, z] = k.split(',').map(Number);
       return { x, z };
     }));
-    this.floors?.setFrost(keys);
+    this.blackIce.set([...(this.frozen ?? [])].map((k) => {
+      const [x, z] = k.split(',').map(Number);
+      return { x, z };
+    }));
+    this.floors?.setFrost(new Set([...keys, ...(this.frozen ?? [])]));
   }
 
   // --- fog of war & wall fading ----------------------------------------------
@@ -1693,6 +1704,32 @@ export class Board {
   }
 
   // --- props ------------------------------------------------------------------
+  /**
+   * Grave mode: a short candle left burning beside a hero who died for good (no light of its
+   * own: the scene's light count stays fixed). `side` picks the corner, away from the body.
+   */
+  graveCandle(x, z, side = 1) {
+    if (this.graves.some((g) => g.x === x && g.z === z)) return;
+    const y = ledgeAt(x, z);
+    const at = { x: x + 0.3 * side, z: z + 0.3 };
+    const wax = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.7, emissive: 0x4a3418, emissiveIntensity: 0.5 });
+    const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.046, 0.18, 10), wax);
+    candle.position.set(at.x, y + 0.09, at.z);
+    const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.014, 14), wax);
+    pool.position.set(at.x, y + 0.006, at.z);
+    const flame = new THREE.Mesh(FLAME_GEO, flameMaterial(0xffc27a));
+    flame.position.set(at.x, y + 0.18, at.z);
+    flame.scale.set(0.55, 0.8, 0.55);
+    for (const m of [candle, pool, flame]) {
+      m.raycast = () => {};
+      this.group.add(m);
+    }
+    candle.castShadow = true;
+    this.addToCell(x, z, candle, pool, flame);
+    this.graves.push({ x, z, flame, seed: Math.random() * 6.3 });
+    keepAwake(300);
+  }
+
   addTorch({ x, z, dx, dz }) {
     let holder;
     let pos;

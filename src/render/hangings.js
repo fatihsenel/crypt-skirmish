@@ -10,10 +10,12 @@ import { key } from '../game/grid.js';
 import { ditherable } from './dither.js';
 import { calm } from './tween.js';
 import { mergeMeshes } from './merge.js';
+import { push } from './gust.js';
 
 const TOP = 3.4; // where they come out of the dark
 const FADED = 0.22;
 const MAX = 6;
+const SWING = 0.45; // the furthest a blast swings one out (radians)
 
 function hash(x, z, salt) {
   let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263) ^ Math.imul(salt | 0, 2246822519);
@@ -206,7 +208,7 @@ export class Hangings {
       board.group.add(g);
       board.addToCell(x, z, g);
       const box = new THREE.Box3().setFromObject(g);
-      this.items.push({ g, meshes, low: box.min.y, x: g.position.x, z: g.position.z, opacity: 1, ph: hash(x, z, 12) * 6.3 });
+      this.items.push({ g, meshes, low: box.min.y, x: g.position.x, z: g.position.z, opacity: 1, ph: hash(x, z, 12) * 6.3, ax: 0, az: 0, vx: 0, vz: 0 });
     }
   }
 
@@ -221,9 +223,25 @@ export class Hangings {
     let moving = false;
     for (const it of this.items) {
       if (!still) {
-        it.g.rotation.x = Math.sin(t * 0.7 + it.ph) * 0.02;
-        it.g.rotation.z = Math.cos(t * 0.6 + it.ph) * 0.02;
-      }
+        // A blast's gust (gust.js) shoves the air under it: a pendulum pulled after the air,
+        // so it swings out past it and rocks back and forth as it settles.
+        const air = push(it.x, it.z);
+        if (air.dx || air.dz || it.vx || it.vz || it.ax || it.az) {
+          const len = TOP - it.low;
+          const toX = Math.max(-SWING, Math.min(SWING, -air.dz * 1.6 / len)); // about x: the foot moves along -z
+          const toZ = Math.max(-SWING, Math.min(SWING, air.dx * 1.6 / len)); // about z: along +x
+          const w2 = 9.8 / Math.max(0.6, len); // a longer chain swings slower
+          const h = Math.min(dt, 1 / 30);
+          it.vx += ((toX - it.ax) * w2 * 4 - it.vx * 0.9) * h;
+          it.vz += ((toZ - it.az) * w2 * 4 - it.vz * 0.9) * h;
+          it.ax += it.vx * h;
+          it.az += it.vz * h;
+          if (Math.abs(it.ax) + Math.abs(it.az) + Math.abs(it.vx) + Math.abs(it.vz) < 1e-4 && !air.dx && !air.dz) it.ax = it.az = it.vx = it.vz = 0;
+          else moving = true;
+        }
+        it.g.rotation.x = Math.sin(t * 0.7 + it.ph) * 0.02 + it.ax;
+        it.g.rotation.z = Math.cos(t * 0.6 + it.ph) * 0.02 + it.az;
+      } else it.ax = it.az = it.vx = it.vz = 0;
       // On screen: the line from its foot to the top, and how close a figure comes to it.
       a.set(it.x, it.low, it.z).project(camera);
       b.set(it.x, TOP, it.z).project(camera);

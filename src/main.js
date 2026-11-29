@@ -24,7 +24,7 @@ import { UnitView, floatText } from './render/unitView.js';
 import { loadModels, modelsSettled } from './render/gltfModels.js';
 import { filesForRoom, allFiles } from './render/modelSpecs.js';
 import { preloadDungeon } from './render/dungeonKit.js';
-import { spiritWeapon, raiseFx } from './render/effects.js';
+import { spiritWeapon, raiseFx, iceShardsFx } from './render/effects.js';
 import { enterView } from './render/entrance.js';
 import { createOwl } from './render/owl.js';
 import { wait, playback, calm, setMotion, onSystemMotion, keepAwake } from './render/tween.js';
@@ -44,6 +44,7 @@ import { voices } from './audio/voices.js';
 import { hush } from './render/speechBubble.js';
 import { banter, SPEECH } from './speech.js';
 import { tips } from './ui/tips.js';
+import { pickTip } from './ui/tipList.js';
 import { recordRun, loadHistory, clearLastFight } from './game/history.js';
 import { createLinks } from './links.js';
 import { createThreats } from './threats.js';
@@ -65,6 +66,8 @@ import { weekKey, weeklyPlan, weeklyCampaign } from './game/weekly.js';
 import { CoopLobby, fightFrom } from './ui/coop.js';
 import { HERO_SLOTS, LOST_TEXT } from './coop.js';
 import { rebuildRun, isCampStep, enterAct, voteKey, keyAct } from './game/coopRun.js';
+
+tips.pick = pickTip; // the tips' words load with the game, off the title
 
 // All levels share one size, so the stage is set up once.
 const stage = createStage(document.getElementById('stage'), {
@@ -484,7 +487,16 @@ function backToTitle() {
 function showCamp(report) {
   $banner.hidden = true;
   camp.arrive(campaign, report);
+  showHearth();
   tips.notice('camp', { report });
+}
+
+/** The party round the fire in the camp's left column (render/hearth.js, loaded the first time). */
+let hearth = null;
+function showHearth() {
+  if (hearth) return hearth.then((h) => h?.refresh());
+  hearth = import('./render/hearth.js').then((m) => m.mountHearth(document.querySelector('#camp .camp-left'), () => campaign))
+    .catch((err) => console.warn('No hearth', err));
 }
 
 function enterRoom(id) {
@@ -1022,6 +1034,7 @@ function startFight(resume, watch = null) {
   setPeek(null);
   board.setThreatColors(settings.colorblind);
   stage.scene.add(board.group);
+  board.frozen = game.frozen; // act six: the room's black ice, always drawn
   board.setIce(game.icyTiles()); // a restored fight may have icy ground
   board.setFire(game.burningTiles()); // and coals from a tipped brazier
   board.setCaltrops(game.caltropTiles); // and caltrops (rules 6)
@@ -1117,6 +1130,7 @@ function startFight(resume, watch = null) {
       if (unit.elite) slayElite(unit.elite);
     }
     if (unmarked) view(unmarked)?.updateStatus(); // and a fallen ranger's mark
+    if (unit.team === 'heroes' && !dying) graveDeath(unit); // massive damage: no death saves
     if (unseen(unit)) hud.log('Something falls in the dark.', 'death');
     else if (dying) hud.log(`<span class="${unit.team}" data-unit="${unit.id}">${unit.name}</span> falls, dying: death saves until healed.`, 'death');
     else hud.log(`<span class="${unit.team}" data-unit="${unit.id}">${unit.name}</span> falls.`, 'death');
@@ -1136,7 +1150,7 @@ function startFight(resume, watch = null) {
     const text = r.result === 'rally' ? 'Back up!' : r.result === 'stable' ? 'Stable' : r.result === 'dead' ? 'Gone' : r.d20 >= 10 ? 'Save ✓' : 'Save ✗';
     floatText(stage.scene, r.unit, text, r.result === 'dead' || (!r.result && r.d20 < 10) ? 'crit' : 'heal');
     if (r.result === 'rally') view(r.unit)?.getUp();
-    if (r.result === 'dead') view(r.unit)?.fadeMeshes(0.4);
+    if (r.result === 'dead' && !graveDeath(r.unit)) view(r.unit)?.fadeMeshes(0.4);
   });
   game.on('concentration', (r) => {
     hud.logConcentration(r);
@@ -1342,6 +1356,16 @@ function startFight(resume, watch = null) {
         floatText(stage.scene, s.unit, s.success ? 'Breaks free' : 'Grasped!', s.success ? 'miss' : 'cond');
         wait(50).then(() => view(s.unit)?.updateStatus());
       }
+    } else if (r.kind === 'icefall') {
+      sfx.fall();
+      stage.shake(0.25, 500);
+      for (const s of r.saves) {
+        if (!unseen(s.unit)) {
+          iceShardsFx(stage.scene, s.unit);
+          floatText(stage.scene, s.unit, s.success ? `Save −${s.damage}` : `−${s.damage}`, 'crit');
+        }
+        wait(50).then(() => { const v = view(s.unit); v?.updateHp(); if (!s.unit.alive) v?.die(); });
+      }
     } else if (r.kind === 'sandstorm') {
       sfx.whoosh(true);
       if (inView(at)) floatText(stage.scene, { x: at.x, z: at.z - 0.5 }, 'Sandstorm!', 'warn');
@@ -1363,6 +1387,12 @@ function startFight(resume, watch = null) {
   });
   game.on('counterspell', (r) => hud.logCounterspell(r));
   game.on('slip', (r) => { if (!unseen(r.unit)) hud.logSlip(r); });
+  // Act six: breath weapons and their recharge.
+  game.on('breath', (r) => {
+    if (unseen(r.attacker)) hud.log('A blast of cold rolls out of the dark…', 'sys');
+    else hud.logBreath(r);
+  });
+  game.on('recharged', (r) => { if (r.breath && !unseen(r.unit)) hud.logRecharged(r); });
   game.on('caveIn', (r) => hud.logCaveIn(r));
   game.on('fog', (r) => {
     board.setFog(r.tiles);
@@ -1406,11 +1436,24 @@ function replaySaved(saved) {
   }
 }
 
+/**
+ * Grave mode, a hero dead for good (rules 2 on: out of death saves or massive damage): the body
+ * turns to stone, a soul rises, and a candle is left burning by it. False when it isn't one.
+ */
+function graveDeath(unit, instant = false) {
+  if (!campaign?.grave || game.rules < 2 || unit.team !== 'heroes' || unit.servant || unit.alive || unit.dying || unit.raised) return false;
+  const v = view(unit);
+  if (!v) return false;
+  v.passAway({ instant }).then(() => board.graveCandle(unit.x, unit.z, unit.id.length % 2 ? 1 : -1));
+  return true;
+}
+
 /** Draw a replayed fight as it stood: the dead, sprung traps, explored rooms, spirit weapons. */
 function restoreBoard(saved) {
   board.explored = new Set(saved.explored);
   seenIds = new Set(saved.seen.map((i) => game.units[i]?.id).filter(Boolean));
   for (const v of views.values()) if (!v.unit.alive) v.restoreDead();
+  for (const v of views.values()) if (!v.unit.alive) graveDeath(v.unit, true);
   for (const t of game.grid.traps.values()) {
     if (!t.revealed) continue;
     board.showTrap(t).then(() => t.sprung && board.retractTrap(t));

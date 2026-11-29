@@ -12,6 +12,11 @@ export const QUATERNIUS = {
   hit: 'HitRecieve', die: 'Death', dead: 'Death',
 };
 
+const DRAGON = {
+  paint: { Main: 0x7d9cb8, Belly: 0xd4e2ec, Wings: 0x4a6f94, Claws: 0x1e252e, Eyes: 0x6fe0ff },
+  clips: { ...QUATERNIUS, idle: 'Dragon_Flying', walk: 'Dragon_Flying', melee: 'Dragon_Attack', arrow: 'Dragon_Attack2', javelin: 'Dragon_Attack2', hit: 'Dragon_Hit', die: 'Dragon_Death', dead: 'Dragon_Death' },
+};
+
 export const SPECS = {
   F: {
     file: 'Knight', height: 1.35,
@@ -222,6 +227,20 @@ export const SPECS = {
     show: ['2H_Axe'],
     clips: { melee: '1H_Melee_Attack_Chop' },
   },
+  // Act six: the ice mephit is Quaternius's ghost, small, frost blue and half see-through. The
+  // winter wolf (O) and the white dragons (G, V) are his wolf and dragon (Animated Animals),
+  // painted by material name: frost-white fur, ice-blue scales.
+  E: {
+    file: 'monsters/Ghost', height: 0.85, tint: 0xbfe8ff, ghost: 0.78, edge: 0x9fe4ff,
+    clips: { ...QUATERNIUS, idle: 'Flying_Idle', walk: 'Fast_Flying', melee: 'Punch', arrow: 'Punch', javelin: 'Punch', hit: 'HitReact', die: 'Death', dead: 'Death' },
+  },
+  O: {
+    file: 'monsters/Wolf', height: 0.85, quadruped: true,
+    paint: { Main: 0x9aa7b3, Main_Light: 0xe2e8ee, Nose: 0x1c2228, Eyes_Black: 0x58c8ff },
+    clips: { ...QUATERNIUS, idle: 'Idle', walk: 'Walk', melee: 'Attack', arrow: 'Attack', javelin: 'Attack', hit: 'Idle_HitReact_Left', die: 'Death', dead: 'Death' },
+  },
+  G: { file: 'monsters/Dragon', height: 0.75, ...DRAGON },
+  V: { file: 'monsters/Dragon', height: 1.75, ...DRAGON },
   // The ochre jelly (j) and gelatinous cube (i) have no pack model: models.js builds them.
 };
 

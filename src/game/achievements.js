@@ -116,8 +116,8 @@ export const ACHIEVEMENTS = [
     on: 'room', test: ({ node, daily }) => !daily && node === 'tomb',
   },
   {
-    id: 'scholar', name: 'Scholar of the crypt', desc: 'Meet all 28 kinds of monster in the bestiary.',
-    on: 'room', test: ({ met }) => (met ?? 0) >= 28,
+    id: 'scholar', name: 'Scholar of the crypt', desc: 'Meet all 32 kinds of monster in the bestiary.',
+    on: 'room', test: ({ met }) => (met ?? 0) >= 32,
   },
   {
     id: 'exterminator', name: 'Exterminator', desc: 'Slay 100 monsters, counted across runs.',

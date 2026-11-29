@@ -6,7 +6,7 @@ import { rollDice, rollExpr, parseDice, abilityMod } from './dice.js';
 import { Grid, key, gridDistance, pathFrom } from './grid.js';
 import { createUnit, applyLevel, applyStyle, applyPath, classOf, TEMPLATES } from './units.js';
 import { applyItems, ITEMS, readsScroll } from './items.js';
-import { ACTIONS, STANDARD_ACTIONS, SPELLS } from './abilities.js';
+import { ACTIONS, STANDARD_ACTIONS, SPELLS, coneTiles, directionTo } from './abilities.js';
 import { Spellcasting, NOISE, dexSaveDamage } from './spells.js';
 import { RULES, ELITE_TRAITS, ELITE_REGEN, ELITE_BARBS, eliteTrait } from './elites.js';
 
@@ -46,7 +46,10 @@ export const SECRET_DC = 15;
 // actions save against LAIR_DC; Counterspell reaches COUNTER_RANGE.
 export const PIT_DC = 12; export const PIT_DAMAGE = '1d6'; export const CLIMB_DC = 10;
 export const CAVE_DC = 13; export const CAVE_DAMAGE = '2d6';
-export const LAIR_DC = { hands: 13, quake: 12 };
+export const LAIR_DC = { hands: 13, quake: 12, icefall: 13 };
+export const ICEFALL_DAMAGE = '3d6'; // Skarnvald's falling ice, on up to ICEFALL_TARGETS heroes
+export const ICEFALL_TARGETS = 3;
+export const ICE_DC = 10; // black ice (a room's `ice`): DEX save or fall prone
 export const COUNTER_RANGE = 12;
 /** Rules 7: a gelatinous cube's acid at the start of an engulfed creature's turn, and the STR save out. */
 export const ENGULF_DAMAGE = '2d6'; export const ENGULF_DC = 12;
@@ -209,6 +212,12 @@ export class Game extends Spellcasting {
     this.ceilings = new Map(); // key -> {x, z, fallen}
     this.rubble = new Set();   // keys of fallen ceilings' tiles (difficult terrain)
     this.grease = new Map();   // key -> the DC of the Grease spread there (difficult, slippery)
+    // Act six: black ice, difficult and slippery like Grease (ICE_DC) for good, except to a
+    // creature with `icewalk`. Only act six's rooms have it, so no older fight changes.
+    this.frozen = new Set();
+    for (const [x0, z0, x1, z1] of level.ice ?? []) {
+      for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (!this.grid.isSolid(x, z)) this.frozen.add(key(x, z));
+    }
     this.fogs = [];            // Fog Cloud: { by, tiles } while its caster concentrates
     this.sandstorm = 0;        // the round Nekhet's sandstorm blows in
     // A boss's lair acts only in its own room, not when it turns up on an Endless floor.
@@ -336,6 +345,7 @@ export class Game extends Spellcasting {
     }
     // The Labyrinth Thread: every hero moves a tile further.
     if (this.relics.includes('thread')) for (const u of this.units) if (u.team === 'heroes') u.speed += 1;
+    if (this.relics.includes('scale')) for (const u of this.units) if (u.team === 'heroes') u.acBonus += 1;
 
     // Monsters start out unaware of the party (see updateAwareness).
     if (senses) {
@@ -994,11 +1004,12 @@ export class Game extends Spellcasting {
   recharge(u) {
     if (!u.spent) return;
     for (const name of Object.keys(u.spent)) {
-      const attack = u.attacks.find((a) => a.name === name);
+      // A breath weapon is spent as 'breath' (Game.breathe), and recharges on its own number.
+      const attack = name === 'breath' ? u.breath : u.attacks.find((a) => a.name === name);
       const d6 = rollDice(1, 6, this.rng).total;
       if (d6 >= (attack?.recharge ?? 1)) {
         delete u.spent[name];
-        this.emit('recharged', { unit: u, attack, d6 });
+        this.emit('recharged', { unit: u, attack, d6, breath: name === 'breath' });
       }
     }
   }
@@ -1457,7 +1468,7 @@ export class Game extends Spellcasting {
    */
   moveCost(unit = null) {
     const water = this.grid.water;
-    const rough = this.rules >= 10 ? this.roughTiles() : null;
+    const rough = this.rules >= 10 || this.frozen.size ? this.roughTiles(unit) : null;
     const high = this.high?.size ? this.high : null; // rules 11: climbing onto a ledge costs a tile more
     if ((!this.ice?.length && !water.size && !rough?.size && !high) || unit?.flies) return null;
     const icy = this.icyTiles();
@@ -1472,9 +1483,10 @@ export class Game extends Spellcasting {
     };
   }
 
-  /** Rules 10: rubble, grease and open pits, difficult terrain. */
-  roughTiles() {
+  /** Rules 10: rubble, grease and open pits, difficult terrain; and black ice, unless `unit` walks on ice. */
+  roughTiles(unit = null) {
     const out = new Set([...this.rubble, ...this.grease.keys()]);
+    if (!unit?.icewalk) for (const k of this.frozen) out.add(k);
     for (const t of this.grid.traps.values()) if (t.pit && t.sprung) out.add(key(t.x, t.z));
     return out;
   }
@@ -1758,7 +1770,7 @@ export class Game extends Spellcasting {
           return { steps, path: path.slice(0, i + 2), interrupted: true };
         }
       }
-      if (this.grease.size && !unit.flies && !slipped && this.grease.has(key(to.x, to.z))) { // rules 10
+      if ((this.grease.size || this.frozen.size) && !unit.flies && !slipped && this.slippery(unit, to)) { // rules 10, and black ice
         flush(to);
         unit.x = to.x;
         unit.z = to.z;
@@ -2359,6 +2371,10 @@ export class Game extends Spellcasting {
   attack(attacker, target, attack, { opportunity = false, ambush = false, readied = false } = {}) {
     const problem = this.attackProblem(attacker, target, attack, { opportunity: opportunity || readied });
     if (problem) return { ok: false, reason: problem };
+    // Act six: a charged breath weapon takes the place of the whole Attack action, at the first
+    // foe it would strike within the breath's reach. A template field, so no AI change.
+    if (attacker.breath && !opportunity && !readied && !attacker.actionUsed && !attacker.spent?.breath
+        && gridDistance(attacker, target) <= attacker.breath.range) return this.breathe(attacker, target);
 
     const mods = this.attackMods(attacker, target, attack, { opportunity, ambush });
     // Rules 11: Protection, an ally's reaction, puts the attack at disadvantage.
@@ -2946,7 +2962,48 @@ export class Game extends Spellcasting {
       result.saves = heroes.filter((h) => !h.flies).map((h) => ({ ...this.save(h, 'dex', LAIR_DC.quake), dc: LAIR_DC.quake }));
       this.emit('lair', result);
       for (const s of result.saves) if (!s.success) this.addCondition(s.unit, 'prone', { by: u });
+    } else if (u.lair === 'icefall') {
+      // Act six: ice breaks from Skarnvald's roof over up to three heroes she can see, nearest first.
+      if (this.round % 2) return null;
+      const under = heroes.filter((h) => this.inSight(u, h)).sort((a, b) => gridDistance(a, u) - gridDistance(b, u) || a.id - b.id).slice(0, ICEFALL_TARGETS);
+      if (!under.length) return null;
+      result.roll = rollExpr(ICEFALL_DAMAGE, { rng: this.rng });
+      result.saves = this.areaSaves(under, LAIR_DC.icefall, result.roll.total).map((s) => ({ ...s, dc: LAIR_DC.icefall }));
+      this.emit('lair', result);
+      this.cause = 'falling ice';
+      this.via = 'lair';
+      for (const s of result.saves) this.applyDamage(s.unit, s.damage, u);
     } else return null;
+    return result;
+  }
+
+  /**
+   * A breath weapon (a template's `breath`: { name, save, dc, damage, range, recharge }): a cone
+   * toward `target`, every foe in it saving for half; it spares the breather's own side (a house
+   * rule). It can bring a cracked ceiling down on top (the Icefall's icicles).
+   */
+  breathe(u, target) {
+    const b = u.breath;
+    u.actionUsed = true;
+    u.tookAttack = true;
+    u.attacksLeft = 0;
+    (u.spent ??= {}).breath = true;
+    this.reveal(u, 'attack');
+    const dir = directionTo(u, target);
+    const tiles = coneTiles(this.grid, u, dir, b.range);
+    if (!tiles.some((t) => t.x === target.x && t.z === target.z)) tiles.push({ x: target.x, z: target.z }); // off the cone's eight lines
+    const roll = rollExpr(b.damage, { rng: this.rng });
+    const victims = tiles.map((t) => this.unitAt(t.x, t.z)).filter((v) => v?.alive && v.team !== u.team);
+    const result = { ok: true, breath: b, attacker: u, target, dir, tiles, roll, dc: b.dc, saves: this.areaSaves(victims, b.dc, roll.total, b.save) };
+    this.emit('breath', result);
+    this.cause = b.name;
+    this.via = 'breath';
+    for (const s of result.saves) {
+      this.applyDamage(s.unit, s.damage, u);
+      this.alert(s.unit, 'hurt');
+    }
+    if (u.alive) result.caveIns = this.shake(tiles);
+    this.noise(u, 6);
     return result;
   }
 
@@ -2986,11 +3043,19 @@ export class Game extends Spellcasting {
     return result;
   }
 
-  /** `unit` walks onto Grease: a DEX save against its caster's DC, or it falls and stops there. */
+  /** Is the tile `at` slick underfoot for `unit`: Grease, or black ice it can't walk on? */
+  slippery(unit, at) {
+    const k = key(at.x, at.z);
+    return this.grease.has(k) || (this.frozen.has(k) && !unit.icewalk);
+  }
+
+  /** `unit` walks onto Grease or black ice: a DEX save against the caster's DC (ICE_DC on ice), or it falls and stops there. */
   slip(unit) {
-    const dc = this.grease.get(key(unit.x, unit.z));
+    const k = key(unit.x, unit.z);
+    const ice = !this.grease.has(k);
+    const dc = ice ? ICE_DC : this.grease.get(k);
     const s = this.save(unit, 'dex', dc);
-    const result = { unit, d20: s.d20, total: s.total, dc, success: s.success };
+    const result = { unit, d20: s.d20, total: s.total, dc, success: s.success, ice };
     this.emit('slip', result);
     if (!s.success) this.addCondition(unit, 'prone');
     return result;

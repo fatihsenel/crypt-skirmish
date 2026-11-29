@@ -43,6 +43,10 @@ export const LORE = {
   H: 'A disciplined soldier in red-lacquered mail. Alone it is careful; beside a friend it cuts you to pieces.',
   Y: 'Small, yapping and brave only in a crowd. Where one kobold is, the rest are close, slings ready.',
   v: 'The beast Nekhet walled into the labyrinth’s heart. A thousand years of pacing have not calmed him.',
+  E: 'A sneering imp of living frost. It flits over the ice and spits a cloud of shards.',
+  O: 'A wolf the size of a pony, white as the snow it hunts in. Its howl is a gust of killing cold.',
+  G: 'A white dragon barely out of the egg, already all teeth and spite. Its breath frosts armour solid.',
+  V: 'The white queen of the deep, asleep on her hoard since before the crypt was dug. The ice of her cave answers when she roars.',
 };
 
 /** "87 damage, 2 heroes dropped". */

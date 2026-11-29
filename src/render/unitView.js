@@ -15,7 +15,8 @@ import { rimLight, contactShadow } from './rim.js';
 import { bounceLight } from './bounce.js';
 import { ghostly } from './ghostly.js';
 import { SpellLight } from './lights.js';
-import { slashFx, dustFx, ghostWisp } from './effects.js';
+import { slashFx, dustFx, ghostWisp, soulFx } from './effects.js';
+import { stoneSkin } from './stone.js';
 import { weaponTrail } from './weaponTrail.js';
 import { Auras } from './auras.js';
 import { bonePile } from './bones.js';
@@ -1040,7 +1041,15 @@ export class UnitView {
     fig.position.x = 0;
   }
 
-  async die() {
+  /** The fall (kept, so a Grave mode death can turn the body to stone once it's down). */
+  die() {
+    this.fell = this.playDeath();
+    this.fellNow?.();
+    this.fellNow = null;
+    return this.fell;
+  }
+
+  async playDeath() {
     this.down = true;
     this.label.visible = false;
     this.marker.visible = false;
@@ -1061,6 +1070,43 @@ export class UnitView {
     await falling;
     if (this.unit.team !== 'heroes') return this.burnAway();
     await tween(700, (t) => this.fadeMeshes(1 - t * (1 - HERO_BODY)));
+  }
+
+  /**
+   * Grave mode, a true death: once the body is down it greys to stone and turns solid, and a
+   * pale soul rises from it (none under calm() or on a restored fight, `instant`).
+   */
+  async passAway({ instant = false } = {}) {
+    if (this.stone) return;
+    this.stone = true;
+    if (!instant) {
+      if (!this.fell && !this.down) await new Promise((go) => (this.fellNow = go)); // its fall is still to play
+      await this.fell;
+    }
+    const mats = this.ownMeshes().map((o) => o.material).filter((m) => m.color);
+    const from = mats.map((m) => [m.color.clone(), m.emissive?.clone(), m.opacity]);
+    const grey = new THREE.Color(0xb4afa6);
+    const black = new THREE.Color(0);
+    const turn = (t) => mats.forEach((m, i) => {
+      const [c, e, o] = from[i];
+      m.color.copy(c).lerp(grey, t);
+      m.emissive?.copy(e).lerp(black, t);
+      m.opacity = o + (1 - o) * t;
+    });
+    if (instant) turn(1);
+    else {
+      const at = this.group.position;
+      if (!calm()) soulFx(this.stage.scene, { x: at.x, y: at.y + this.raise.position.y + 0.25, z: at.z });
+      sfx.soul();
+      await tween(1400, turn, easeInOut);
+    }
+    for (const m of mats) {
+      if (m.map) m.map = stoneSkin();
+      m.color.copy(grey);
+      if ('roughness' in m) m.roughness = 1;
+      if ('metalness' in m) m.metalness = 0;
+    }
+    if (!instant) dustFx(this.stage.scene, this.group.position, { y: this.raise.position.y, count: 6, size: 0.35, color: 0xb8b2a6 });
   }
 
   /**
@@ -1146,6 +1192,7 @@ export class UnitView {
   async getUp() {
     if (!this.down) return;
     this.down = false;
+    this.fell = null; // a later fall is a new one
     if (this.dissolved) this.setDissolve(0);
     const fig = this.figure;
     const [fx, fz, roll] = [fig.position.x, fig.position.z, this.tilt.rotation.z];

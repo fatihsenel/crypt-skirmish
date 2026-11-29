@@ -10,15 +10,17 @@ import { calm } from './tween.js';
 const UNDEAD = 0x9cc8ff;
 const BEAST = 0xffa634;
 const OTHER = 0xff5530;
-const BEASTS = new Set(['r', 'k', 'z', 'c']); // giant rat, giant spider, basilisk, swarm of rats
+const BEASTS = new Set(['r', 'k', 'z', 'c', 'O']); // giant rat, giant spider, basilisk, swarm of rats, winter wolf
+const FROST = 0x8fe8ff; // the white dragons' and the mephit's eyes
+const ICY = new Set(['E', 'G', 'V']);
 const NONE = new Set(['j', 'i', 'm']); // the oozes and the mimic
 const LOW = new Set(['r', 'c', 'g', 'Y', 'k']); // small or low to the ground
-const HIGH = new Set(['v', 'l', 'x']); // the minotaur, the mummy lord, the fallen knight
+const HIGH = new Set(['v', 'l', 'x', 'V']); // the minotaur, the mummy lord, the fallen knight, Skarnvald
 
 /** How a heard foe's eyes look ({ color, y, size }), or null for one with none. */
 export function eyesOf(u) {
   if (!u?.code || NONE.has(u.code)) return null;
-  const color = u.undead ? UNDEAD : BEASTS.has(u.code) ? BEAST : OTHER;
+  const color = u.undead ? UNDEAD : ICY.has(u.code) ? FROST : BEASTS.has(u.code) ? BEAST : OTHER;
   const y = u.huge || HIGH.has(u.code) ? 1.45 : LOW.has(u.code) ? 0.4 : 0.92;
   return { color, y, size: LOW.has(u.code) ? 0.75 : u.huge ? 1.3 : 1 };
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pickTip, TIPS } from '../src/ui/tips.js';
+import { pickTip, TIPS } from '../src/ui/tipList.js';
 
 const hero = (over = {}) => ({ name: 'Brannoc', hp: 20, maxHp: 20, potions: 1, spells: [], slots: {}, actionUsed: false, ...over });
 
