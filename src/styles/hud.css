@@ -413,3 +413,11 @@ button.ability.passive.armed:disabled { opacity: 0.75; }
 button.ability.passive.armed small { color: var(--shield); }
 /* Disabled buttons still need hover for their tooltip: let the row see the pointer. */
 button.ability:disabled { pointer-events: none; }
+/* Wider screens: the round's title is one short line just under the ribbon, clear of the room. */
+@media (min-width: 761px) {
+  #round-flash { flex-direction: row; align-items: baseline; gap: 12px; padding: 2px 48px 8px; }
+  #round-flash small { font-size: 14px; letter-spacing: 0.4em; }
+  #round-flash b { font-size: 36px; }
+  #round-flash::before { display: none; }
+  #round-flash::after { bottom: 3px; width: 150px; }
+}

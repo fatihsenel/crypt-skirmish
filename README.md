@@ -525,7 +525,10 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
   Done or Esc puts the camera back.
 - **The look:** a room builds itself as the fight starts, its tiles rising in a wave out from
   the party. Torches flicker and sway and throw embers and dust into their light, walls
-  darken where they meet the floor, a struck figure flashes white and freezes for a blink, and
+  darken where they meet the floor, flags and walls are worn stone with pits that catch the
+  light, the floor by a torch or brazier throws a warm glow back onto the walls and figures (a
+  pool a cool one), a struck figure flashes white and freezes for a blink, a felled figure turns
+  to its killer, goes over backwards and slides on with the blow, and
   a slain monster burns away (in embers, an undead pale blue, an ooze green), leaving blood,
   bone dust or a puddle behind. Fire leaves soot and lightning a charred star on the floor (for
   the fight only: a restored fight starts clean). Bolts and blasts light the walls and figures
@@ -588,7 +591,8 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
   and healing wells up from the floor in a column of light. Stone beside water is dark and
   wet, Ice Storm's frost creeps out round its ground and melts back, spilled coals glow through the cracks between flags, and blood soaks
   in and dries brown over a few rounds. Figures hop up a step, climb ladders rung by rung and
-  stagger back from a blow. Each figure has a thin rim of light (cool for heroes, warm for
+  stagger back from a blow. Smoke, dust, steam and a fireball fade out where they meet the
+  floor rather than cutting off in a line. Each figure has a thin rim of light (cool for heroes, warm for
   foes) and a soft shadow at its feet; a wall in the way fades out in a fine screen-door
   pattern rather than turning to glass. Pools darken toward their middle, show the floor
   through their shallows and lap at a pale shore. With Glow on, torches and braziers throw soft
@@ -1029,6 +1033,9 @@ src/
     floors.js        damp stone by water, frost round Ice Storm, glowing seams under coals
     dither.js        walls fading out of the way in a screen-door pattern
     rim.js           each figure's rim of light and the soft shadow at its feet
+    grain.js         stone grain on the floors and walls: mottling, pits and bumps, no texture
+    bounce.js        warm and cool light thrown back off the floor by torches, braziers and pools
+    soft.js          smoke, dust and blasts fading out where they meet the floor
     marks.js         soot, scorch and remains left on the floor; blood drying over the rounds
     tracks.js        wet and bloody footprints
     reflect.js       reflections in the water (with Glow)

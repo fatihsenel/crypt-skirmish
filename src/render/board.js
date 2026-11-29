@@ -28,6 +28,8 @@ import { Hangings } from './hangings.js';
 import { sconce } from './sconces.js';
 import { Moths } from './moths.js';
 import { Water } from './water.js';
+import { stoneGrain } from './grain.js';
+import { bounceLight, beginBounce, addBounce, endBounce } from './bounce.js';
 
 /** Wall height when built from the tile kit (the pack's walls are 4 units: squashed to fit). */
 const KIT_WALL = 1.0;
@@ -486,6 +488,34 @@ export const THREAT_COLORS = {
   colorblind: { melee: 0xcc79a7, ranged: 0xf0e442 },
 };
 
+const POOL_BOUNCE = new THREE.Color(0x4a8ad8);
+
+/** Each pool of water (joined tiles of '~'): its middle, the tile key there and how far its light reaches. */
+function poolsOf(grid) {
+  const left = new Set(grid.water ?? []);
+  const pools = [];
+  for (const start of [...left]) {
+    if (!left.has(start)) continue;
+    const todo = [start];
+    left.delete(start);
+    const tiles = [];
+    while (todo.length) {
+      const k = todo.pop();
+      tiles.push(k.split(',').map(Number));
+      const [x, z] = tiles.at(-1);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = key(x + dx, z + dz);
+        if (left.has(n)) { left.delete(n); todo.push(n); }
+      }
+    }
+    const x = tiles.reduce((a, t) => a + t[0], 0) / tiles.length;
+    const z = tiles.reduce((a, t) => a + t[1], 0) / tiles.length;
+    const mid = tiles.reduce((b, t) => (Math.hypot(t[0] - x, t[1] - z) < Math.hypot(b[0] - x, b[1] - z) ? t : b));
+    pools.push({ x, z, k: key(mid[0], mid[1]), reach: 1.4 + Math.sqrt(tiles.length) * 0.7 });
+  }
+  return pools.slice(0, 4);
+}
+
 export class Board {
   constructor(grid, stage, { act = 0 } = {}) {
     this.grid = grid;
@@ -494,11 +524,11 @@ export class Board {
 
     const floorGeo = new THREE.BoxGeometry(0.98, 0.2, 0.98);
     const floorMats = [
-      new THREE.MeshStandardMaterial({ color: 0x4b423a, roughness: 0.95 }),
-      new THREE.MeshStandardMaterial({ color: 0x433a33, roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({ color: 0x4b423a, roughness: 0.95, userData: { grain: 'floor' } }),
+      new THREE.MeshStandardMaterial({ color: 0x433a33, roughness: 0.95, userData: { grain: 'floor' } }),
     ];
     const wallGeo = new THREE.BoxGeometry(1, WALL_HEIGHT, 1);
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x6f6862, roughness: 0.9 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x6f6862, roughness: 0.9, userData: { grain: 'wall' } });
     const capGeo = new THREE.BoxGeometry(1.02, 0.08, 1.02);
     const capMat = new THREE.MeshStandardMaterial({ color: 0x86807a, roughness: 0.85 });
 
@@ -676,6 +706,7 @@ export class Board {
     this.critters = new Critters(this, liftAt); // bats, ceiling dust, a wall spider as a round begins
     this.moths = new Moths(this, this.torches, liftAt); // moths round the wall lights, steam off the water (moths.js)
     this.water = new Water(this, liftAt); // light off the pools, rings and splashes where figures wade (water.js)
+    this.pools = poolsOf(grid); // each pool's middle, for its cool bounce light
     this.clutter = new Clutter(this, liftAt); // pebbles, bones and shards, kicked and blown aside (clutter.js)
     this.traps = new Map();
     for (const s of grid.stairs) this.stairs = this.addStairs(s);
@@ -710,6 +741,7 @@ export class Board {
         b.light.intensity = (3 + (Math.sin(t * 8 + b.seed) * 0.5 + Math.sin(t * 19 + b.seed) * 0.3) * sway) * b.cell.f * this.torchDim;
         b.coals.material.emissiveIntensity = 1.6 * b.cell.f; // no glow from a room not yet seen
       }
+      this.tickBounce();
       if (this.fireLit) this.fire.material.opacity = 0.8 + Math.sin(t * 6) * 0.1 + Math.sin(t * 15) * 0.06;
       if (this.stairs?.lit) this.stairs.light.intensity = 3 + Math.sin(t * 3) * 0.8;
       this.motes.tick(t, dt);
@@ -1005,6 +1037,19 @@ export class Board {
     this.addAO(x, z);
   }
 
+  /** This frame's bounce light (bounce.js): the floor lit by each torch and brazier, flickering
+   * with it, and each pool, all as bright as their tile is seen. */
+  tickBounce() {
+    beginBounce();
+    for (const b of this.braziers.values()) if (b.lit) addBounce(b.g.position.x, 0.25, b.g.position.z, b.light.color, b.light.intensity * 0.07, 2.8);
+    for (const t of this.torches) addBounce(t.floor.x, liftAt(Math.round(t.floor.x), Math.round(t.floor.z)) + 0.2, t.floor.z, t.light.color, t.light.intensity * 0.06, 2.6);
+    for (const p of this.pools) {
+      const f = this.cells.get(p.k)?.f ?? 0;
+      addBounce(p.x, 0.3, p.z, POOL_BOUNCE, 0.22 * f, p.reach);
+    }
+    endBounce();
+  }
+
   addToCell(x, z, ...objects) {
     const k = key(x, z);
     let cell = this.cells.get(k);
@@ -1019,6 +1064,8 @@ export class Board {
       obj.traverse((o) => {
         if (!o.isMesh) return;
         o.material = o.material.clone();
+        if (o.material.userData.grain) stoneGrain(o.material, o.material.userData.grain);
+        bounceLight(o.material); // the warm and cool light off torches' floors and pools (bounce.js)
         cell.mats.push({ m: o.material, base: o.material.color.clone() });
       });
     }
@@ -1676,7 +1723,7 @@ export class Board {
     light.position.copy(flame.position).add(new THREE.Vector3(dx * out, 0.2, dz * out));
     this.group.add(holder, flame, light);
     const cell = this.addToCell(x, z, holder, flame);
-    this.torches.push({ light, seed: x * 7.3 + z * 3.1, cell, flame, size, home: light.position.clone() });
+    this.torches.push({ light, seed: x * 7.3 + z * 3.1, cell, flame, size, home: light.position.clone(), floor: new THREE.Vector3(x + dx * 1.1, 0.2, z + dz * 1.1) });
     this.motes.add(flame.position, () => cell.f);
   }
 

@@ -16,6 +16,8 @@ const FILES = [
 
 const SHADE = { floor: 0.55, wall: 0.78, pillar: 0.78 };
 
+const GRAIN = { floor: 'floor', wall: 'wall', pillar: 'wall', column: 'wall' };
+
 const pieces = new Map();
 
 export function preloadDungeon(onProgress) {
@@ -33,6 +35,8 @@ export function preloadDungeon(onProgress) {
         o.castShadow = o.receiveShadow = true;
         o.material = o.material.clone();
         o.material.color.multiplyScalar(shade);
+        const grain = GRAIN[f.split('_')[0]];
+        if (grain) o.material.userData.grain = grain; // stone grain once the board clones it (grain.js)
       });
       pieces.set(f, g.scene);
     })

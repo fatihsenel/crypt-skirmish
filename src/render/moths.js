@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { key } from '../game/grid.js';
+import { softGround } from './soft.js';
 import { calm } from './tween.js';
 
 const WINGS = (() => {
@@ -69,7 +70,7 @@ export class Moths {
       const [x, z] = k.split(',').map(Number);
       const cell = board.cells.get(key(x, z));
       for (let i = 0; i < 2; i++) {
-        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff(), color: 0xc8d4e0, transparent: true, opacity: 0, depthWrite: false }));
+        const s = new THREE.Sprite(softGround(new THREE.SpriteMaterial({ map: puff(), color: 0xc8d4e0, transparent: true, opacity: 0, depthWrite: false }), liftAt(x, z) - 0.02, 0.16));
         s.raycast = () => {};
         this.group.add(s);
         this.curls.push({ s, x: x + (hash(x, z, 62 + i) - 0.5) * 0.7, z: z + (hash(x, z, 72 + i) - 0.5) * 0.7, y: liftAt(x, z) + 0.06, cell, ph: hash(x, z, 82 + i), life: 4 + hash(x, z, 92 + i) * 3 });

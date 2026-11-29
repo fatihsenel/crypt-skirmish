@@ -6,6 +6,7 @@ import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { calm, animating, onAnimate, keepAwake } from './tween.js';
 import { keepSpellLights } from './lights.js';
+import { bounceView } from './bounce.js';
 import { viewOf } from './view.js';
 
 export function createStage(container, { width, height }) {
@@ -97,6 +98,8 @@ export function createStage(container, { width, height }) {
   };
   /** Draws the scene once (also photo mode's Save image), with the effects that are on. */
   const render = () => {
+    camera.updateMatrixWorld();
+    bounceView(camera); // bounce.js works in the world, from the view
     if (post && (effects.glow || effects.blur)) post.render(controls.target);
     else renderer.render(scene, camera);
   };

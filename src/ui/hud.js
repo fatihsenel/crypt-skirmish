@@ -1258,7 +1258,7 @@ export class Hud {
     mark.style.top = `${bar.bottom - app.top - 1}px`;
     const flash = $('#round-flash'); // the round's title hangs just under the ribbon
     flash.style.left = mark.style.left;
-    flash.style.top = `${bar.bottom - app.top + 30}px`;
+    flash.style.top = `${bar.bottom - app.top + (matchMedia('(min-width: 761px)').matches ? 24 : 30)}px`;
   }
 
   renderInitiative(game) {

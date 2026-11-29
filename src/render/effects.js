@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { tween, wait, easeOut, linear, calm } from './tween.js';
 import { SpellLight } from './lights.js';
+import { softGround } from './soft.js';
 
 const glow = (color, opacity = 1) =>
   new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -152,7 +153,7 @@ export async function shieldFx(scene, at) {
     new THREE.IcosahedronGeometry(0.6, 1),
     new THREE.MeshBasicMaterial({ color: 0x8fd0ff, wireframe: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }),
   );
-  const fill = new THREE.Mesh(new THREE.SphereGeometry(0.58, 20, 14), glow(0x5aa8ff, 0));
+  const fill = new THREE.Mesh(new THREE.SphereGeometry(0.58, 20, 14), softGround(glow(0x5aa8ff, 0), 0, 0.2));
   dome.add(fill);
   dome.position.set(at.x, 0.55, at.z);
   scene.add(dome);
@@ -461,8 +462,8 @@ export async function fireballFx(scene, from, center, tiles, onBoom) {
   scene.add(group);
   const light = new SpellLight(0xff7a1a, 0, 14, 1.2);
   light.position.set(center.x, 1.2, center.z);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), glow(0xffa040, 0.85));
-  const core = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), glow(0xfff2c0, 1));
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), softGround(glow(0xffa040, 0.85), 0, 0.45));
+  const core = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), softGround(glow(0xfff2c0, 1), 0, 0.35));
   ball.position.set(center.x, 0.4, center.z);
   core.position.copy(ball.position);
   group.add(light, ball, core);
@@ -840,7 +841,7 @@ export async function dustFx(scene, at, { count = 10, size = 0.5, color = 0xe2d6
   scene.add(group);
   const bias = dir ? new THREE.Vector2(dir.x, dir.z).normalize() : new THREE.Vector2();
   const parts = Array.from({ length: count }, (_, i) => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff(), color, transparent: true, opacity: 0, depthWrite: false }));
+    const s = new THREE.Sprite(softGround(new THREE.SpriteMaterial({ map: puff(), color, transparent: true, opacity: 0, depthWrite: false }), y, 0.18));
     const a = (i / count) * Math.PI * 2 + Math.random() * 0.5;
     s.userData = { vx: Math.cos(a) * 0.55 + bias.x * 0.5, vz: Math.sin(a) * 0.55 + bias.y * 0.5, k: 0.7 + Math.random() * 0.6 };
     s.position.set(Math.cos(a) * 0.12, 0.1, Math.sin(a) * 0.12);
@@ -980,7 +981,7 @@ export function smokeFx(scene, center, radius = 1) {
   scene.add(group);
   const n = Math.round(10 + radius * 6);
   const parts = Array.from({ length: n }, () => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff(), color: 0x1e1a18, transparent: true, opacity: 0, depthWrite: false }));
+    const s = new THREE.Sprite(softGround(new THREE.SpriteMaterial({ map: puff(), color: 0x1e1a18, transparent: true, opacity: 0, depthWrite: false }), 0, 0.35));
     const a = Math.random() * Math.PI * 2;
     const d = Math.sqrt(Math.random()) * radius * 0.8;
     s.userData = { x: Math.cos(a) * d, z: Math.sin(a) * d, up: 0.9 + Math.random() * 1.1, k: 0.6 + Math.random() * 0.7, at: Math.random() * 0.25, spin: (Math.random() - 0.5) * 0.4 };

@@ -12,6 +12,7 @@ import { voices } from '../audio/voices.js';
 import { liftAt } from './board.js';
 import { dissolvable, edgeColor } from './dissolve.js';
 import { rimLight, contactShadow } from './rim.js';
+import { bounceLight } from './bounce.js';
 import { SpellLight } from './lights.js';
 import { slashFx, dustFx } from './effects.js';
 import { weaponTrail } from './weaponTrail.js';
@@ -122,7 +123,10 @@ export class UnitView {
     this.gaze = { yaw: 0, roll: 0, until: 0, next: 3 + Math.random() * 6 };
     this.raise.add(this.figure);
     this.raise.add(contactShadow());
-    for (const o of this.ownMeshes()) rimLight(o.material, unit.team);
+    for (const o of this.ownMeshes()) {
+      rimLight(o.material, unit.team);
+      bounceLight(o.material); // torchlight off the floor (bounce.js)
+    }
     this.figure.rotation.y = unit.team === 'heroes' ? Math.PI / 4 : -Math.PI * 0.75;
 
     // animation state
@@ -245,6 +249,7 @@ export class UnitView {
     const dir = from ? this.group.position.clone().sub(from).setY(0) : null;
     if (!dir || dir.lengthSq() < 1e-4) return;
     const fig = this.figure;
+    if (!this.unit.alive) this.lastBlow = { from: from.clone(), dir: dir.clone().normalize(), crit }; // die() falls with it
     if (!this.unit.alive && this.unit.team === 'monsters') {
       // The killing blow throws a foe back off its feet (further on a critical hit); it falls there.
       dir.normalize().multiplyScalar(crit ? 0.55 : 0.3);
@@ -1036,14 +1041,61 @@ export class UnitView {
     this.tilt.rotation.set(0, 0, 0);
     this.tilt.position.y = 0;
     if (falls(this.unit)) return this.collapse();
+    const blow = this.lastBlow;
+    this.lastBlow = null;
+    const falling = blow && !calm() ? this.fallWith(blow) : null;
     if (this.rig) await this.rig.play('die', { hold: true }).done;
     else {
       await tween(550, (t) => this.deadPose(t), easeIn);
       // little bounce on impact
       await tween(160, (t) => this.deadPose(1 - Math.sin(t * Math.PI) * 0.05));
     }
+    await falling;
     if (this.unit.team !== 'heroes') return this.burnAway();
     await tween(700, (t) => this.fadeMeshes(1 - t * (1 - HERO_BODY)));
+  }
+
+  /**
+   * The fall with the blow's weight behind it, over the clip (or deadPose): the figure swings
+   * round to face its killer so it goes over backwards away from them, a little twisted; its
+   * knees buckle, it rolls to one side as it drops, and it lands and slides on along the blow
+   * (further on a critical hit), kicking up dust. Drawn only; skipped under calm().
+   */
+  async fallWith({ from, dir, crit }) {
+    const fig = this.figure;
+    const tilt = this.tilt;
+    const twist = (Math.random() - 0.5) * 0.7;
+    const roll = (Math.random() < 0.5 ? -1 : 1) * (0.16 + Math.random() * 0.16);
+    const yaw0 = fig.rotation.y;
+    let yaw1 = Math.atan2(from.x - this.group.position.x, from.z - this.group.position.z) + twist;
+    while (yaw1 - yaw0 > Math.PI) yaw1 -= Math.PI * 2;
+    while (yaw1 - yaw0 < -Math.PI) yaw1 += Math.PI * 2;
+    // A monster is already flying back from the blow (impact), so its slide starts as it lands.
+    const pre = this.unit.team === 'heroes';
+    let x0 = fig.position.x;
+    let z0 = fig.position.z;
+    const slide = (this.unit.team === 'heroes' ? 0.1 : 0.16) * (crit ? 1.8 : 1);
+    let landed = false;
+    let room = slide;
+    await tween(crit ? 900 : 760, (t) => {
+      fig.rotation.y = lerp(yaw0, yaw1, easeOut(Math.min(1, t * 4)));
+      const buckle = Math.sin(Math.min(1, t / 0.35) * Math.PI); // the knees give, then it goes over
+      tilt.position.y = -0.05 * buckle;
+      tilt.rotation.z = roll * easeIn(Math.min(1, t / 0.6));
+      // It hits the floor about two thirds through, and slides on, slowing.
+      if (t >= 0.6 && !landed) {
+        landed = true;
+        if (!pre) [x0, z0] = [fig.position.x, fig.position.z];
+        room = Math.max(0, Math.min(slide, 0.6 - Math.hypot(x0, z0))); // never far off its own tile
+        const p = this.group.position;
+        if (this.group.visible) dustFx(this.stage.scene, { x: p.x + x0, z: p.z + z0 }, { dir, y: this.raise.position.y + Math.max(0, p.y), count: crit ? 10 : 7, size: 0.38 });
+      }
+      if (!pre && !landed) return;
+      const e = t < 0.6 ? 0 : easeOut((t - 0.6) / 0.4);
+      const s = pre ? (t < 0.6 ? 0.25 * (t / 0.6) : 0.25 + 0.75 * e) : e;
+      fig.position.x = x0 + dir.x * (landed ? room : slide) * s;
+      fig.position.z = z0 + dir.z * (landed ? room : slide) * s;
+    }, linear);
   }
 
   /** A skeleton falls apart: the figure sags and is gone, and its bones clatter into a heap (bones.js). */
@@ -1087,6 +1139,13 @@ export class UnitView {
     if (!this.down) return;
     this.down = false;
     if (this.dissolved) this.setDissolve(0);
+    const fig = this.figure;
+    const [fx, fz, roll] = [fig.position.x, fig.position.z, this.tilt.rotation.z];
+    if (fx || fz || roll) tween(400, (t) => { // back onto its base from where it fell (fallWith)
+      fig.position.x = fx * (1 - t);
+      fig.position.z = fz * (1 - t);
+      this.tilt.rotation.z = roll * (1 - t);
+    }, easeOut);
     this.fadeMeshes(1);
     this.label.visible = true;
     if (this.rig) {

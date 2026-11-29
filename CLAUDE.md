@@ -161,7 +161,13 @@ server on 5173.
   which swaps the background for its inverse-ACES colour so it isn't tone-mapped twice. Only
   light above its threshold glows, so keep plain highlights below white.
   Walls get a shading strip at their feet (`addAO` in `board.js`; `redoAO` after a secret
-  door opens). A struck figure flashes and its rig freezes (`impact` in `unitView.js`,
+  door opens). The pack's floors and walls get stone grain (`render/grain.js`, `stoneGrain`, by world
+  position, from a material's `userData.grain` set in `dungeonKit.js`) and every board and figure
+  material the bounce light (`render/bounce.js`: up to `MAX` spots filled each frame by
+  `board.tickBounce`, the camera from `stage.render`); both are patched in `addToCell` after the
+  clone, since `clone()` drops `onBeforeCompile`. Puffs and blasts that meet the floor fade
+  there (`softGround` in `render/soft.js`). A felled figure falls with the killing blow
+  (`impact` keeps `lastBlow`, `fallWith` in `die`; `getUp` brings it back to its base). A struck figure flashes and its rig freezes (`impact` in `unitView.js`,
   `GltfRig.freeze`); a slain monster burns away (`burnAway`, `render/dissolve.js` patched into
   its own materials, `edgeColor` picks the rim), so a figure's materials are cloned (`own`)
   before they're changed.
