@@ -1,29 +1,67 @@
 /* Play together (ui/coop.js), loaded with it: the lobby and the line over a co-op fight. */
 #coop .camp-head { margin-bottom: 16px; }
-#coop .coop-lead { margin: 0 0 14px; color: var(--muted); }
+#coop .coop-lead { margin: 0 0 16px; color: #d8cfc0; line-height: 1.5; }
 #coop .coop-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); min-width: 0; }
-#coop input { font: inherit; font-size: 16px; color: var(--ink); background: rgba(0, 0, 0, 0.35); border: 1px solid var(--panel-edge); border-radius: 8px; padding: 8px 10px; box-sizing: border-box; min-width: 0; }
+#coop input { font: inherit; font-size: 16px; color: var(--ink); background: rgba(0, 0, 0, 0.4); border: 1px solid #ffffff1f; border-radius: 9px; padding: 9px 12px; box-sizing: border-box; min-width: 0; box-shadow: inset 0 2px 6px #0006; }
+#coop input::placeholder { color: #8f8578; opacity: 1; }
 #coop input:focus-visible, #coop select:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 #coop .coop-name input { width: min(100%, 260px); }
 #coop .coop-why { color: var(--hit); margin: 10px 0 0; }
 
 /* The way in: two doors side by side (stacked on a phone). */
 #coop .coop-doors { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
-#coop .coop-door { display: flex; flex-direction: column; padding: 12px 14px 14px; border: 1px solid var(--panel-edge); border-radius: 10px; background: rgba(255, 255, 255, 0.02); }
-#coop .coop-door .sub { margin-top: 0; }
-#coop .coop-door p { margin: 0 0 12px; font-size: 13px; flex: 1; }
-#coop .coop-door > button { align-self: flex-start; }
+/* Each door a card in its own colour, like the title's crypts: gold to make, teal to join. */
+#coop .coop-door {
+  --c: 217, 180, 90;
+  display: flex; flex-direction: column; padding: 16px 16px 16px; border: 1px solid rgba(var(--c), 0.34); border-radius: 12px;
+  background: radial-gradient(110% 70% at 100% 0%, rgba(var(--c), 0.15), transparent 62%), linear-gradient(180deg, #1e181ef0, #120e13f0);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.05), 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+#coop .coop-door.join { --c: 102, 196, 186; }
+#coop .coop-sigil {
+  display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 10px; border-radius: 50%;
+  color: rgb(var(--c)); border: 1px solid rgba(var(--c), 0.45); background: radial-gradient(circle, rgba(var(--c), 0.2), rgba(var(--c), 0.04));
+  box-shadow: 0 0 16px rgba(var(--c), 0.18);
+}
+#coop .coop-sigil svg { width: 20px; height: 20px; }
+#coop .coop-door .sub { margin-top: 0; font: 700 18px/1.2 var(--display, inherit); letter-spacing: 0.02em; text-transform: none; color: #f3e6c8; }
+#coop .coop-door p { margin: 4px 0 14px; font-size: 13px; line-height: 1.45; color: #cbbfae; flex: 1; }
+#coop .coop-door button { padding: 10px 16px; font-weight: 600; color: #f6e9cc; border: 1px solid rgba(var(--c), 0.6); border-radius: 9px; background: linear-gradient(180deg, rgba(var(--c), 0.3), rgba(var(--c), 0.12)); }
+#coop .coop-door button:hover { background: linear-gradient(180deg, rgba(var(--c), 0.42), rgba(var(--c), 0.2)); }
+#coop .coop-door > button { align-self: stretch; }
+#coop .coop-door .primary {
+  color: #24180c; border-color: #f3d98f; text-shadow: 0 1px #ffffff40;
+  background: linear-gradient(180deg, #f1d488, #c99b45 55%, #a87a2c); box-shadow: inset 0 1px #fff8, inset 0 -2px #0003, 0 6px 16px #0007;
+}
+#coop .coop-door .primary:hover { background: linear-gradient(180deg, #f8e1a0, #d6a94f 55%, #b5873a); }
 #coop .coop-join-row { display: flex; gap: 8px; }
 #coop #coop-code { width: 10ch; flex: 1; text-transform: uppercase; letter-spacing: 0.14em; font-variant-numeric: tabular-nums; }
 
 /* The room: its code, who's here, the fight and who plays whom. */
-#coop .coop-code-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 10px 14px; border: 1px solid var(--panel-edge); border-radius: 10px; background: rgba(217, 180, 90, 0.06); }
-#coop .coop-label { display: block; font-size: 12px; color: var(--muted); }
-#coop .coop-code-big { display: block; font-size: 26px; line-height: 1.15; letter-spacing: 0.18em; color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
-#coop .sub { display: flex; align-items: baseline; gap: 8px; margin-top: 16px; }
+#coop .coop-code-card {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding: 14px 16px;
+  border: 1px solid #d9b45a57; border-radius: 12px;
+  background: radial-gradient(90% 120% at 0% 0%, rgba(217, 180, 90, 0.16), transparent 60%), linear-gradient(180deg, #1e181ef0, #120e13f0);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.05), 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+#coop .coop-label { display: block; margin-bottom: 7px; font: 600 11px var(--display, inherit); letter-spacing: 0.14em; text-transform: uppercase; color: #a99f90; }
+/* The code as carved tiles, one a letter. */
+#coop .coop-code-big { display: flex; gap: 5px; }
+#coop .coop-code-big i {
+  display: grid; place-items: center; width: 1.5em; height: 1.75em; font: 700 22px/1 var(--body); font-style: normal; font-variant-numeric: tabular-nums;
+  color: #f1d488; text-shadow: 0 0 10px #d9b45a66, 0 1px #000; border: 1px solid #d9b45a4d; border-radius: 7px;
+  background: linear-gradient(180deg, #0c090d, #1b151c); box-shadow: inset 0 2px 5px #000a, 0 1px #ffffff10;
+}
+#coop #coop-copy { padding: 9px 16px; font-weight: 600; color: #f6e9cc; border: 1px solid #d9b45a99; border-radius: 9px; background: linear-gradient(180deg, #d9b45a4d, #d9b45a1f); }
+#coop #coop-copy:hover { background: linear-gradient(180deg, #d9b45a6b, #d9b45a33); }
+/* Section heads: small capitals with a rule running out to the edge. */
+#coop .sub { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
+#coop .coop-body > .sub:not(.coop-heroes-head)::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #d9b45a40, transparent); }
 #coop .coop-count { font: 12px system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--muted); opacity: 0.8; }
 #coop .coop-players { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-#coop .coop-players li { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.05); font-weight: 600; }
+#coop .coop-players li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px 6px 11px; border-radius: 999px; border: 1px solid #ffffff1a; background: linear-gradient(180deg, #ffffff10, #ffffff05); font-weight: 600; }
+#coop .coop-players li.open { font-weight: 400; color: #8f8578; border-style: dashed; border-color: #ffffff24; background: none; }
+#coop .coop-players li.open::before { content: '+'; font-weight: 600; }
 #coop .coop-players .dot { width: 8px; height: 8px; border-radius: 50%; background: #6fbf73; box-shadow: 0 0 0 2px rgba(111, 191, 115, 0.2); }
 #coop .coop-players li.away { opacity: 0.55; }
 #coop .coop-players li.away .dot { background: #8a8494; box-shadow: none; }
@@ -31,7 +69,7 @@
 #coop .coop-fight { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.45fr); gap: 10px; }
 #coop .coop-fight .coop-room, #coop .coop-run-note { grid-column: 1 / -1; }
 #coop .coop-run-note { margin: 0; font-size: 13px; }
-#coop .coop-back { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--gold); border-radius: 10px; background: rgba(217, 180, 90, 0.07); }
+#coop .coop-back { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid #d9b45a80; border-radius: 12px; background: radial-gradient(90% 120% at 0% 0%, rgba(217, 180, 90, 0.16), transparent 60%), #120e13f0; }
 #coop .coop-back p { margin: 0; flex: 1; font-size: 13px; }
 #coop .coop-back b { color: var(--gold); letter-spacing: 0.08em; }
 
@@ -58,8 +96,11 @@
 #coop .coop-heroes-head { display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 0 8px; }
 #coop .coop-heroes-head span:first-child { grid-column: span 2; }
 #coop .coop-heroes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-#coop .coop-heroes li { display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); }
-#coop .coop-heroes li.mine { background: rgba(217, 180, 90, 0.08); box-shadow: inset 3px 0 0 var(--gold); }
+#coop .coop-heroes li {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px;
+  border: 1px solid #ffffff12; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 14%, transparent), transparent 45%), #ffffff06;
+}
+#coop .coop-heroes li.mine { border-color: #d9b45a40; box-shadow: inset 3px 0 0 var(--gold); }
 #coop .coop-heroes .pic {
   --icon-hole: color-mix(in srgb, var(--c) 45%, #141018);
   display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
@@ -82,13 +123,27 @@
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 2.5H3.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1H6M10.5 11 13.5 8l-3-3M13.5 8H6'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 #coop .coop-leave:hover, #coop .coop-leave:focus-visible { color: var(--hp-low); border-color: color-mix(in srgb, var(--hp-low) 60%, transparent); background: color-mix(in srgb, var(--hp-low) 10%, transparent); }
-#coop .coop-foot .primary { min-width: 12em; padding-block: 10px; }
+#coop .coop-foot .primary {
+  min-width: 12em; padding: 11px 22px; font: 600 13.5px var(--display, inherit); letter-spacing: 0.1em; text-transform: uppercase;
+  color: #24180c; border: 1px solid #f3d98f; border-radius: 9px; text-shadow: 0 1px #ffffff40;
+  background: linear-gradient(180deg, #f1d488, #c99b45 55%, #a87a2c); box-shadow: inset 0 1px #fff8, inset 0 -2px #0003, 0 6px 18px #0008, 0 0 22px #d9b45a40;
+}
+#coop .coop-foot .primary:hover { background: linear-gradient(180deg, #f8e1a0, #d6a94f 55%, #b5873a); }
 #coop .coop-wait { margin: 0; color: var(--muted); font-style: italic; text-align: right; }
 @media (max-width: 600px) {
   #coop .coop-doors { grid-template-columns: 1fr; }
-  #coop .coop-door > button { align-self: stretch; }
   #coop .coop-back { flex-direction: column; align-items: stretch; }
-  #coop .coop-code-big { font-size: 22px; }
+  #coop .coop-code-big { gap: 4px; }
+  #coop .coop-code-big i { font-size: 19px; }
+  #coop #coop-copy { flex-basis: 100%; }
+  #coop .coop-name input { width: 100%; }
+  /* Two seats a row, so four fit in two even rows. */
+  #coop .coop-players { display: grid; grid-template-columns: 1fr 1fr; }
+  #coop .coop-players li { justify-content: center; min-width: 0; padding-inline: 8px; }
+  /* The door's sigil beside its name, to keep both doors on one screen. */
+  #coop .coop-door { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; }
+  #coop .coop-door > :not(.coop-sigil, .sub) { grid-column: 1 / -1; }
+  #coop .coop-sigil { margin: 0; }
   #coop .coop-fight { grid-template-columns: minmax(0, 1fr) minmax(0, 7.5em); gap: 8px; }
   /* One line a hero: the portrait says who, the selects say what and by whom. */
   #coop .coop-heroes li, #coop .coop-heroes-head { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }

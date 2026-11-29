@@ -34,6 +34,9 @@ export function fightFrom(draft, seed = newSeed()) {
   return { node, level, difficulty, classes, seed, rules: RULES };
 }
 
+/** The room's code as carved tiles, read out as one word. */
+const codeTiles = (code) => `<span class="coop-code-big" role="img" aria-label="${esc(code)}">${[...code].map((c) => `<i aria-hidden="true">${esc(c)}</i>`).join('')}</span>`;
+
 export class CoopLobby {
   /**
    * `cb`: onFight(link, room) when a fight starts (or is running when we join), onLobby(link)
@@ -174,12 +177,14 @@ export class CoopLobby {
         ${back ? `<div class="coop-back"><p>Your run together is kept in room <b>${esc(back)}</b> for a month. Come back under the same name to take up your heroes.</p>
           <button id="coop-rejoin" type="button" class="primary" data-code="${esc(back)}">Back to the run</button></div>` : ''}
         <div class="coop-doors">
-          <div class="coop-door">
+          <div class="coop-door make">
+            <span class="coop-sigil" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V10a7 7 0 0 1 14 0v11"/><path d="M3 21h18M12 11v6M9 14h6"/></svg></span>
             <h3 class="sub">New room</h3>
             <p class="muted">Make one, then share its code with friends.</p>
             <button id="coop-make" type="button"${back ? '' : ' class="primary"'}>Make a room</button>
           </div>
-          <div class="coop-door">
+          <div class="coop-door join">
+            <span class="coop-sigil" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2.5 2.5M14 9l2 2"/></svg></span>
             <h3 class="sub">Have a code?</h3>
             <p class="muted">Type the code a friend sent you.</p>
             <div class="coop-join-row">
@@ -193,7 +198,7 @@ export class CoopLobby {
     const room = link.room;
     const status = { connecting: 'Connecting…', lost: LOST_TEXT, open: '' }[link.status] ?? '';
     if (!room) {
-      body.innerHTML = `<div class="coop-code-card"><div><span class="coop-label">Room code</span><span class="coop-code-big">${esc(link.code)}</span></div></div>
+      body.innerHTML = `<div class="coop-code-card"><div><span class="coop-label">Room code</span>${codeTiles(link.code)}</div></div>
         <p class="muted coop-wait">${esc(status || 'Connecting…')}</p>
         <div class="coop-foot"><button type="button" class="coop-leave" data-coop="leave">Leave</button></div>`;
       return;
@@ -203,7 +208,7 @@ export class CoopLobby {
     const players = room.players.map((p) => {
       const tags = [p.id === room.host && 'host', p.id === link.you && 'you', !p.on && 'away'].filter(Boolean);
       return `<li class="${p.on ? 'on' : 'away'}"><span class="dot" aria-hidden="true"></span>${esc(p.name)}${tags.length ? ` <span class="tag">${tags.join(' · ')}</span>` : ''}</li>`;
-    }).join('');
+    }).join('') + '<li class="open">Open seat</li>'.repeat(Math.max(0, 4 - room.players.length));
     const choice = (id, opts, value, label) => (host
       ? `<select id="${id}" aria-label="${esc(label)}">${opts.map(([v, t]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`
       : `<span class="coop-value">${esc(opts.find(([v]) => v === value)?.[1] ?? '')}</span>`);
@@ -216,13 +221,13 @@ export class CoopLobby {
       const cls = CLASS_CHOICES[s].includes(draft.classes?.[s]) ? draft.classes[s] : s;
       const t = TEMPLATES[cls];
       const color = `#${(t.color ?? 0x777777).toString(16).padStart(6, '0')}`;
-      return `<li${room.seats[s] === link.you ? ' class="mine"' : ''}><span class="pic" style="--c:${color}" aria-hidden="true">${unitIcon({ code: cls })}</span>
+      return `<li${room.seats[s] === link.you ? ' class="mine"' : ''} style="--c:${color}"><span class="pic" aria-hidden="true">${unitIcon({ code: cls })}</span>
         <span class="coop-who"><b>${esc(t.name)}</b>${choice(`coop-class-${s}`, CLASS_CHOICES[s].map((c) => [c, TEMPLATES[c].cls]), cls, `${t.name}'s class`)}</span>
         ${choice(`coop-seat-${s}`, people, room.seats[s], `Who plays ${t.name}`)}</li>`;
     }).join('');
     const invite = this.inviteLink();
     body.innerHTML = `<div class="coop-code-card">
-        <div><span class="coop-label">Room code</span><span class="coop-code-big">${esc(link.code)}</span></div>
+        <div><span class="coop-label">Room code</span>${codeTiles(link.code)}</div>
         <button id="coop-copy" type="button" data-hint="${esc(invite)}">Copy invite link</button>
       </div>
       ${status ? `<p class="coop-why" role="status">${esc(status)}</p>` : ''}
