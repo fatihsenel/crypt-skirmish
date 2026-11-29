@@ -29,6 +29,7 @@
 .tipcard p { margin: 0 0 4px; }
 .tipcard p:last-child { margin-bottom: 0; }
 .tipcard .tip-note { color: var(--muted); }
+.tipcard kbd { margin: 0 1px; padding: 1px 5px; font-size: 11px; color: var(--ink); }
 .tipcard .tip-how { margin-top: 6px; color: var(--muted); font-style: italic; }
 .tipcard .tip-problem { margin-top: 6px; color: var(--monster); }
 /* the character card: a figure's or portrait's stats, attacks and conditions */

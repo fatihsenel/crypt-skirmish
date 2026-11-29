@@ -304,20 +304,20 @@
         </div>
         <div class="replay-track" aria-hidden="true"><i id="replay-fill"></i></div>
         <div class="replay-controls">
-          <button id="replay-pause" type="button" class="replay-main" aria-label="Pause" data-hint="Key: Space">
+          <button id="replay-pause" type="button" class="replay-main" aria-label="Pause" data-hint-title data-hint="Stop the fight where it is, or play on. Key: Space">
             <svg class="ico-pause" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" /></svg>
             <svg class="ico-play" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor" /></svg>
           </button>
-          <button id="replay-step" type="button" class="replay-icon" aria-label="Next turn" data-hint="Next turn · Key: →" disabled>
+          <button id="replay-step" type="button" class="replay-icon" aria-label="Next turn" data-hint-title data-hint="While paused, play the next turn and stop again. Key: →" disabled>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6.2v11.6a.8.8 0 0 0 1.2.7l8.6-5.8a.8.8 0 0 0 0-1.4L7.2 5.5a.8.8 0 0 0-1.2.7z" fill="currentColor" /><rect x="16.5" y="5.5" width="2.5" height="13" rx="1" fill="currentColor" /></svg>
           </button>
-          <button id="replay-speed" type="button" class="replay-icon" aria-label="Replay speed" data-hint="Keys: + and −">1×</button>
-          <button id="replay-exit" type="button" class="replay-exit" data-hint="Key: Esc">
+          <button id="replay-speed" type="button" class="replay-icon" aria-label="Replay speed" data-hint-title data-hint="How fast the turns play: 1×, 2× or 4×. Keys: + and −">1×</button>
+          <button id="replay-exit" type="button" class="replay-exit" data-hint-title data-hint="Leave the replay. Key: Esc">
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
             <span>Exit</span>
           </button>
         </div>
-        <button id="replay-play" type="button" class="replay-take" hidden data-hint="The same room, party and dice">
+        <button id="replay-play" type="button" class="replay-take" hidden data-hint-title data-hint="Play this fight yourself: the same room, party and dice.">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 19L19 5M14 5h5v5M5 14v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
           <span>Play it yourself</span>
         </button>

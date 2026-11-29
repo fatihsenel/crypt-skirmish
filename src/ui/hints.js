@@ -61,7 +61,14 @@ export function hints() {
     if (on && on !== el) hide();
     on = el;
     if (!keys.has(el)) keys.set(el, `hint:${++n}`);
-    const html = () => `<p>${esc(el.dataset.hint)}</p>`;
+    // As the action bar's cards: a gold title (data-hint-title: the control's name), the note,
+    // and its keys (a note's closing "Key: X" or "Keys: X and Y") as key caps.
+    const html = () => {
+      const [, text, keys] = el.dataset.hint.match(/^(.*?)(?:\s*·?\s*Keys?: (.+))?$/);
+      const name = 'hintTitle' in el.dataset && (el.getAttribute('aria-label') || el.textContent.trim());
+      return (name ? `<div class="tip-head"><b>${esc(name)}</b></div>` : '') + (text ? `<p>${esc(text)}</p>` : '')
+        + (keys ? `<p class="tip-note">${keys.includes(' and ') ? 'Keys' : 'Key'} ${keys.split(' and ').map((k) => `<kbd>${esc(k)}</kbd>`).join(' ')}</p>` : '');
+    };
     const rect = () => el.getBoundingClientRect();
     if (now) tip.show(html, rect(), 'below');
     else tip.hover(keys.get(el), html, rect, 'below');

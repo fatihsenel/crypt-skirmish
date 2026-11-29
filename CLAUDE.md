@@ -396,7 +396,7 @@ server on 5173.
   through `stage.render()` and reads the canvas back. Monster turns wait for it (`whileAway`), and leaving restores the camera
   and frustum exactly.
 - `src/ui/` is plain HTML overlays. Styles are in `src/styles/` (one file per part of the screen, imported in cascade order by
-  `src/style.css`; the panels loaded later, `shop`, `town`, `coop`, `speechBubble` and `losses`, are
+  `src/style.css`; the panels loaded later, `banner`, `shop`, `town`, `coop`, `speechBubble` and `losses`, are
   there too but imported by their own scripts, off the title's budget), markup in `index.html`.
   The camp redraws itself on every change; `show` in `camp.js` puts focus back on the same
   control (`focusKey`), and `arrive` focuses the way on and announces the room's results.

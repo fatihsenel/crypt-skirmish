@@ -2,6 +2,7 @@
 // daily, weekly or linked fight's result; with the recap, achievements unlocked, Copy result
 // and Save image. The Watch, link and New Game+ buttons are wired up in main.js.
 
+import '../styles/banner.css'; // with the game, off the title's budget
 import { saveRunCard } from './runCard.js';
 import { copyText } from './copyBox.js';
 import { track, shareEvent } from '../stats.js';
