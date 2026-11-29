@@ -39,6 +39,7 @@ export function speak(view, text) {
   const me = { el, timers: [] };
   current = me;
   stepAside(el, label);
+  keepOnScreen(el);
 
   const rate = playback.rate || 1;
   const later = (ms, fn) => me.timers.push(setTimeout(() => current === me && fn(), ms / rate));
@@ -85,4 +86,14 @@ function stepAside(el, label) {
   const shift = Math.round(box.width / 2 - 18);
   const dx = [shift, -shift].find((d) => !covers(d));
   if (dx !== undefined) el.style.setProperty('--shift', `${dx}px`);
+}
+
+/** Slide the bubble back in where it would run off the screen's side (the tail stays). */
+function keepOnScreen(el) {
+  const box = el.getBoundingClientRect();
+  const edge = 8;
+  const past = box.left < edge ? edge - box.left : box.right > innerWidth - edge ? innerWidth - edge - box.right : 0;
+  if (!past) return;
+  const now = parseFloat(el.style.getPropertyValue('--shift')) || 0;
+  el.style.setProperty('--shift', `${Math.round(now + past)}px`);
 }
