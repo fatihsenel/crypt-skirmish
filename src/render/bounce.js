@@ -14,6 +14,7 @@ const U = {
   uBouncePos: { value: Array.from({ length: MAX }, () => new THREE.Vector3()) },
   uBounceCol: { value: Array.from({ length: MAX }, () => new THREE.Color(0, 0, 0)) },
   uBounceReach: { value: new Array(MAX).fill(1) },
+  uBounceCount: { value: 0 }, // how many are lit: the loop stops there
   uBounceView: { value: new THREE.Matrix4() }, // view space to world (the camera's matrixWorld)
 };
 
@@ -38,6 +39,7 @@ export function addBounce(x, y, z, color, strength, reach) {
 /** The rest of the spots go dark. */
 export function endBounce() {
   for (let i = used; i < MAX; i++) U.uBounceCol.value[i].setRGB(0, 0, 0);
+  U.uBounceCount.value = used;
 }
 
 /** The camera the next frame is drawn from. */
@@ -51,6 +53,7 @@ uniform vec3 uBouncePos[BOUNCE_MAX];
 uniform vec3 uBounceCol[BOUNCE_MAX];
 uniform float uBounceReach[BOUNCE_MAX];
 uniform mat4 uBounceView;
+uniform int uBounceCount;
 `;
 const FRAG_BODY = `
 {
@@ -58,9 +61,11 @@ const FRAG_BODY = `
   vec3 bN = normalize(mat3(uBounceView) * normal);
   vec3 bSum = vec3(0.0);
   for (int i = 0; i < BOUNCE_MAX; i++) {
+    if (i >= uBounceCount) break;
     vec3 d = uBouncePos[i] - bP;
     float l = length(d);
     float f = clamp(1.0 - l / uBounceReach[i], 0.0, 1.0);
+    if (f <= 0.0) continue; // out of its reach
     bSum += uBounceCol[i] * (f * f) * (0.45 + 0.55 * max(dot(bN, d / max(l, 1e-4)), 0.0));
   }
   totalEmissiveRadiance += diffuseColor.rgb * bSum;

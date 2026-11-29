@@ -29,6 +29,7 @@ import { sconce } from './sconces.js';
 import { Moths } from './moths.js';
 import { Water } from './water.js';
 import { stoneGrain } from './grain.js';
+import { FLAME_GEO, flameMaterial, flameShader, flameTime } from './flame.js';
 import { bounceLight, beginBounce, addBounce, endBounce } from './bounce.js';
 
 /** Wall height when built from the tile kit (the pack's walls are 4 units: squashed to fit). */
@@ -726,12 +727,15 @@ export class Board {
       if (this.fogDirty || this.fading) keepAwake(100); // fog and walls easing in and out
       // Flames waver and their light flickers and sways; reduced motion keeps them steady.
       const sway = calm() ? 0 : 1;
+      flameTime.value = t;
+      const cam = this.stage?.camera;
       for (const { light, seed, cell, flame, size, home } of this.torches) {
         const a = Math.sin(t * 9 + seed);
         const b = Math.sin(t * 23 + seed * 2);
         light.intensity = (5.5 + (a * 0.6 + b * 0.4) * sway) * cell.f * this.torchDim;
         light.position.set(home.x + Math.sin(t * 5.3 + seed) * 0.05 * sway, home.y + b * 0.03 * sway, home.z + Math.cos(t * 4.1 + seed) * 0.05 * sway);
         flame.scale.set((1 + b * 0.08 * sway) * size, (1.5 + a * 0.22 * sway) * size, (1 + b * 0.08 * sway) * size);
+        if (cam) flame.quaternion.copy(cam.quaternion); // the card faces the camera
       }
       for (const { light, seed, cell } of this.candles) {
         light.intensity = (1.1 + Math.sin(t * 11 + seed) * 0.15 * sway) * cell.f * this.torchDim;
@@ -1065,6 +1069,7 @@ export class Board {
         if (!o.isMesh) return;
         o.material = o.material.clone();
         if (o.material.userData.grain) stoneGrain(o.material, o.material.userData.grain);
+        if (o.material.userData.flame) flameShader(o.material);
         bounceLight(o.material); // the warm and cool light off torches' floors and pools (bounce.js)
         cell.mats.push({ m: o.material, base: o.material.color.clone() });
       });
@@ -1691,7 +1696,8 @@ export class Board {
   addTorch({ x, z, dx, dz }) {
     let holder;
     let pos;
-    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffb066 }));
+    const flame = new THREE.Mesh(FLAME_GEO, flameMaterial(0xffb066)); // a shader flame on a card facing the camera (flame.js)
+    flame.raycast = () => {};
     const lamp = this.kit ? sconce(this.act) : null;
     let colors = { flame: 0xffb066, light: 0xff8a3d };
     if (lamp) {

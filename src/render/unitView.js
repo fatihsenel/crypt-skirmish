@@ -13,8 +13,9 @@ import { liftAt } from './board.js';
 import { dissolvable, edgeColor } from './dissolve.js';
 import { rimLight, contactShadow } from './rim.js';
 import { bounceLight } from './bounce.js';
+import { ghostly } from './ghostly.js';
 import { SpellLight } from './lights.js';
-import { slashFx, dustFx } from './effects.js';
+import { slashFx, dustFx, ghostWisp } from './effects.js';
 import { weaponTrail } from './weaponTrail.js';
 import { Auras } from './auras.js';
 import { bonePile } from './bones.js';
@@ -126,6 +127,7 @@ export class UnitView {
     for (const o of this.ownMeshes()) {
       rimLight(o.material, unit.team);
       bounceLight(o.material); // torchlight off the floor (bounce.js)
+      ghostly(o.material); // a specter's or a shadow's thin middle and glowing edge
     }
     this.figure.rotation.y = unit.team === 'heroes' ? Math.PI / 4 : -Math.PI * 0.75;
 
@@ -512,6 +514,12 @@ export class UnitView {
       this.marker.userData.halo.material.opacity = 0.2 + pulse * 0.35;
     }
     this.animateHurt(t, dt);
+    // A ghost leaves a faint trail of itself as it moves (ghostWisp in effects.js).
+    if (this.model.ghost && this.walking && this.group.visible && !calm() && t - (this.wispAt ?? 0) > 0.07) {
+      this.wispAt = t;
+      const p = this.group.position;
+      ghostWisp(this.stage.scene, { x: p.x, y: this.raise.position.y + this.model.height * 0.55, z: p.z }, this.model.ghost, this.model.height);
+    }
     if (this.torch) this.animateTorch(t, dt);
     if (this.auras.busy) this.auras.tick(t, dt, this.group.visible && !this.ghost && !this.gone);
     if (this.rig) {

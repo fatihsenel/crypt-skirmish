@@ -1065,3 +1065,21 @@ export function frostCrystalsFx(scene, tiles) {
     return Promise.all(shards);
   });
 }
+
+/** A ghost's trail: a faint smear of its colour left where it passed, fading as it drifts up. */
+export function ghostWisp(scene, at, color, height = 1.2) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff(), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  s.position.set(at.x + (Math.random() - 0.5) * 0.1, at.y + (Math.random() - 0.5) * height * 0.3, at.z + (Math.random() - 0.5) * 0.1);
+  s.scale.set(height * 0.45, height * 0.7, 1);
+  s.raycast = () => {};
+  scene.add(s);
+  const y0 = s.position.y;
+  return tween(750, (t) => {
+    s.material.opacity = 0.16 * (1 - t) * Math.min(1, t * 6);
+    s.position.y = y0 + t * 0.15;
+    s.scale.x = height * 0.45 * (1 - t * 0.5);
+  }, linear).then(() => {
+    scene.remove(s);
+    s.material.dispose();
+  });
+}

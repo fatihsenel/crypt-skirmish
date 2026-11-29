@@ -132,7 +132,7 @@ export const SPECS = {
   // hobgoblin, KayKit's knight lacquered rust-red; the kobold, the goblin's hooded rogue, smaller
   // and scaled brown, with a knife and a sling.
   p: {
-    file: 'monsters/Ghost', height: 1.15, tint: 0x2a2438, ghost: 0.62,
+    file: 'monsters/Ghost', height: 1.15, tint: 0x2a2438, ghost: 0.62, edge: 0x6a58a8,
     clips: { ...QUATERNIUS, idle: 'Flying_Idle', walk: 'Fast_Flying', melee: 'Punch', arrow: 'Punch', javelin: 'Punch', hit: 'HitReact', die: 'Death', dead: 'Death' },
   },
   H: {

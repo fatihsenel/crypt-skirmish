@@ -166,7 +166,10 @@ server on 5173.
   material the bounce light (`render/bounce.js`: up to `MAX` spots filled each frame by
   `board.tickBounce`, the camera from `stage.render`); both are patched in `addToCell` after the
   clone, since `clone()` drops `onBeforeCompile`. Puffs and blasts that meet the floor fade
-  there (`softGround` in `render/soft.js`). A felled figure falls with the killing blow
+  there (`softGround` in `render/soft.js`). A torch's flame is a camera-facing card drawn by `render/flame.js`
+  (`flameMaterial`, patched in `addToCell` by `userData.flame`; `flameTime` from `board.tick`).
+  A model spec's `ghost` makes its materials `userData.ghostly` (`edge` the glow's colour),
+  patched by `ghostly` in `UnitView` (`render/ghostly.js`); a walking ghost leaves `ghostWisp`s. A felled figure falls with the killing blow
   (`impact` keeps `lastBlow`, `fallWith` in `die`; `getUp` brings it back to its base). A struck figure flashes and its rig freezes (`impact` in `unitView.js`,
   `GltfRig.freeze`); a slain monster burns away (`burnAway`, `render/dissolve.js` patched into
   its own materials, `edgeColor` picks the rim), so a figure's materials are cloned (`own`)

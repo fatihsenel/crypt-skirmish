@@ -368,24 +368,41 @@ export class Camp {
     const deepest = deepestLabel(loadDeepest());
     $('#history-deepest').hidden = !deepest;
     $('#history-deepest').textContent = deepest ? `Deepest win: ${deepest}` : '';
-    const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    const codeOf = Object.fromEntries(Object.entries(TEMPLATES).filter(([, t]) => t.team === 'heroes').map(([c, t]) => [t.cls, c]));
+    const stat = (n, label) => `<div><b>${n}</b><small>${label}</small></div>`;
     box.querySelector('.runs').innerHTML = runs.map((r, i) => {
       const date = new Date(r.when).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-      const how = r.result === 'won'
-        ? '<b class="won">Victory</b>'
-        : `<b class="lost">Abandoned</b>${r.reached ? ` after ${esc(r.reached)}` : ''}`;
-      const party = (r.heroes ?? []).map((h) => `${esc(h.name)} <small>${esc(h.cls)}</small>`).join(', ');
-      return `<li>
-        <div class="run-head"><span>${how}</span><span class="muted">${esc(r.difficulty)} · ${date}</span></div>
-        <div class="run-stats">Party level ${r.level} · ${plural(r.won, 'room')} won · ${plural(r.rounds, 'round')}`
-        + (Number.isInteger(r.elites) && r.elites > 0 ? ` · ${plural(r.elites, 'elite')} slain` : '')
-        + (r.mvp ? ` · most damage: ${esc(r.mvp.name)} (${r.mvp.damage})` : '') + `</div>
-        <div class="run-party">${party}</div>`
-        + (r.fight && NODES[r.fight.node] ? `<button type="button" class="watch-run" data-watch="${i}">Watch the last fight: ${esc(nodeName(r.fight.node))}`
-          + ` <small>${r.fight.result === 'victory' ? 'won' : 'lost'}</small></button>`
-          + (r.fight.check ? ` <button type="button" class="watch-run quiet" data-link="${i}">Copy link</button>` : '') : '')
+      const won = r.result === 'won';
+      const title = won ? 'Victory' : 'Abandoned';
+      const where = won ? 'The crypt is cleansed' : r.reached ? `after ${esc(r.reached)}` : '';
+      const party = (r.heroes ?? []).map((h) => `<li class="run-hero" data-hint="${esc(h.cls)}${h.level ? `, level ${h.level}` : ''}">`
+        + `<span class="run-face" data-code="${codeOf[h.cls] ?? ''}">${esc((h.cls ?? '?')[0])}</span>`
+        + `<span class="run-who"><b>${esc(h.name)}</b><small>${esc(h.cls)}${h.level ? ` · ${h.level}` : ''}</small></span></li>`).join('');
+      const stats = stat(r.level, 'Party level') + stat(r.won, r.won === 1 ? 'Room won' : 'Rooms won') + stat(r.rounds, 'Rounds')
+        + (Number.isInteger(r.elites) && r.elites > 0 ? stat(r.elites, r.elites === 1 ? 'Elite slain' : 'Elites slain') : '');
+      return `<li class="run ${won ? 'won' : 'lost'}">
+        <div class="run-head">
+          <span class="run-crest" aria-hidden="true">${won ? '♛' : '✕'}</span>
+          <span class="run-title"><b>${title}</b><small>${where}</small></span>
+          <span class="run-when"><span class="run-diff">${esc(r.difficulty)}</span><small>${date}</small></span>
+        </div>
+        <ul class="run-party">${party}</ul>
+        <div class="run-stats">${stats}</div>`
+        + (r.mvp ? `<p class="run-mvp"><span aria-hidden="true">★</span> Most damage: <b>${esc(r.mvp.name)}</b> (${r.mvp.damage})</p>` : '')
+        + (r.fight && NODES[r.fight.node] ? `<div class="run-actions"><button type="button" class="watch-run" data-watch="${i}">`
+          + `<span class="watch-play" aria-hidden="true"></span><span class="watch-text"><small>Watch the last fight</small><b>${esc(nodeName(r.fight.node))}</b></span>`
+          + `<span class="watch-result ${r.fight.result === 'victory' ? 'won' : 'lost'}">${r.fight.result === 'victory' ? 'Won' : 'Lost'}</span></button>`
+          + (r.fight.check ? `<button type="button" class="watch-link" data-link="${i}">Copy link</button>` : '') + '</div>' : '')
         + `</li>`;
     }).join('');
+    // The class portraits come with the HUD's icons, off the title's budget: letters until then.
+    import('./icons.js').then(({ unitIcon }) => {
+      for (const f of box.querySelectorAll('.run-face[data-code]:not(.drawn)')) {
+        if (!f.dataset.code) continue;
+        f.innerHTML = unitIcon({ code: f.dataset.code });
+        f.classList.add('drawn');
+      }
+    }).catch(() => {});
   }
 
   hide() {

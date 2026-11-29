@@ -172,6 +172,7 @@ export function buildGltfModel(unit) {
       Object.assign(o.material, { transparent: true, opacity: spec.ghost, depthWrite: false });
       o.material.emissive?.set(spec.tint ?? 0xffffff);
       if (o.material.emissive) o.material.emissiveIntensity = 0.35;
+      o.material.userData.ghostly = { color: spec.edge ?? spec.tint ?? 0xffffff }; // ghostly.js, on the figure's own copy
     }
     if (spec.recolor && o.material.map) o.material.map = recolorMap(o.material.map, spec.recolor);
   });
@@ -203,7 +204,7 @@ export function buildGltfModel(unit) {
   root.add(scene);
   const rig = new GltfRig(scene, src.animations, { ...DEFAULT_CLIPS, ...spec.clips }, { ranged, melee });
   rig.blade = spec.quadruped ? null : bladeOf(scene, melee);
-  return { root, height: spec.height, gltf: rig, flare, dieAxis: spec.quadruped ? 'z' : undefined };
+  return { root, height: spec.height, gltf: rig, flare, dieAxis: spec.quadruped ? 'z' : undefined, ghost: spec.ghost ? (spec.edge ?? spec.tint ?? 0xffffff) : null };
 }
 
 /** Plays clips on one figure: a looping base (idle / walk) and one-shot actions on top. */

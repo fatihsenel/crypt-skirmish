@@ -456,8 +456,9 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
   and how many it dropped (the three deadliest at the top). A note and a soft chime say when a
   new one joins, and a gold dot on its button waits until you look. Open it from the title or
   camp.
-- **Past runs:** your last 20 runs, from the title screen. Each keeps its last fight to watch
-  again or copy as a link. Your deepest win (such as Hard NG+2) is shown above them.
+- **Past runs:** your last 20 runs, from the title screen, each a card: victory or abandoned,
+  the party with their class icons, its stats and the hero who dealt the most damage. Each keeps
+  its last fight to watch again or copy as a link. Your deepest win (such as Hard NG+2) is shown above them.
 - **The title's skull** gapes, chatters and twitches on its own, and the embers in its eyes
   follow the pointer (on a phone, your taps) and flare at the title's buttons. Click or tap it
   (or press K) to play its moves in turn, each with its own sound: gape, chatter, cocked head,
@@ -524,10 +525,12 @@ the labyrinth's corridors and can knock a hero flat and throw them back.
   sheet); Blur (or B) softens what's far from the middle of the view, like a miniature;
   Done or Esc puts the camera back.
 - **The look:** a room builds itself as the fight starts, its tiles rising in a wave out from
-  the party. Torches flicker and sway and throw embers and dust into their light, walls
+  the party. Torch flames are licking tongues of fire with a white-hot heart; torches flicker and sway and throw embers and dust into their light, walls
   darken where they meet the floor, flags and walls are worn stone with pits that catch the
   light, the floor by a torch or brazier throws a warm glow back onto the walls and figures (a
-  pool a cool one), a struck figure flashes white and freezes for a blink, a felled figure turns
+  pool a cool one), a struck figure flashes white and freezes for a blink, specters, wraiths, the
+  banshee and shadows are thin in the middle with a glowing outline and leave a faint trail as
+  they move, a felled figure turns
   to its killer, goes over backwards and slides on with the blow, and
   a slain monster burns away (in embers, an undead pale blue, an ooze green), leaving blood,
   bone dust or a puddle behind. Fire leaves soot and lightning a charred star on the floor (for
@@ -1036,6 +1039,8 @@ src/
     grain.js         stone grain on the floors and walls: mottling, pits and bumps, no texture
     bounce.js        warm and cool light thrown back off the floor by torches, braziers and pools
     soft.js          smoke, dust and blasts fading out where they meet the floor
+    flame.js         the torches' flames, drawn by a shader on a card facing the camera
+    ghostly.js       ghosts thin in the middle and glowing at the edge
     marks.js         soot, scorch and remains left on the floor; blood drying over the rounds
     tracks.js        wet and bloody footprints
     reflect.js       reflections in the water (with Glow)
