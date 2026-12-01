@@ -83,6 +83,7 @@ export function installDebug(app) {
     focus: (x, z, zoom = 2.5) => app.lookAt(x, z, zoom),
     /** Screen position (CSS px) of a tile, useful for scripted play-testing. */
     tileToScreen(x, z) {
+      app.stage.camera.updateMatrixWorld();
       const v = new THREE.Vector3(x, liftAt(x, z), z).project(app.stage.camera);
       const r = app.stage.dom.getBoundingClientRect();
       return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };

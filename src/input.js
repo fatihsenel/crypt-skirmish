@@ -33,6 +33,7 @@ export function floorBehind(game, figure, floor) {
 export function tileFromEvent(ev, { stage, views, board, game }, { throughAllies = false } = {}) {
   const r = stage.dom.getBoundingClientRect();
   ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  stage.camera.updateMatrixWorld();
   raycaster.setFromCamera(ndc, stage.camera);
 
   const figures = [...views.values()].filter((v) => v.unit.alive && v.group.visible).map((v) => v.group);

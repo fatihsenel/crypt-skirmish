@@ -20,23 +20,24 @@ export function createCamera({ stage, hud, game, board, photo, floorButton }) {
   let barRoom = 0; // the tallest action bar since the window last changed size
   let framedFor = '';
   const LOG_WIDTH = 290; // #log's width in styles/hud.css
-  function hudInsets(w, h) {
+  function hudInsets(w, h, record = false) {
     if (framedFor !== `${w}x${h}`) {
       framedFor = `${w}x${h}`;
       barRoom = 0;
     }
     const bar = $actionbar.getBoundingClientRect();
-    if (bar.height) barRoom = Math.max(barRoom, h - bar.top);
+    const room = bar.height ? Math.max(barRoom, h - bar.top) : barRoom;
+    if (record) barRoom = room;
     const top = document.getElementById('initiative').getBoundingClientRect().bottom;
     const log = document.getElementById('log');
     const beside = getComputedStyle(log).display !== 'none' && !hud.logOpen; // folded or not, so the board never jumps
     return {
       top: Math.max(56, top + 6),
-      bottom: Math.max(80, barRoom + 6),
+      bottom: Math.max(80, room + 6),
       right: beside ? w - log.getBoundingClientRect().right + LOG_WIDTH * (parseFloat(getComputedStyle(log).zoom) || 1) : 0, // its open width, even folded
     };
   }
-  stage.setInsets(hudInsets);
+  stage.setInsets((w, h) => hudInsets(w, h, true));
   // A taller action bar (a hero with more to choose from) moves the board up, once.
   new ResizeObserver(() => {
     const h = window.innerHeight;
@@ -50,6 +51,7 @@ export function createCamera({ stage, hud, game, board, photo, floorButton }) {
     if (!heroes.length) return;
     const x = heroes.reduce((a, u) => a + u.x, 0) / heroes.length;
     const z = heroes.reduce((a, u) => a + u.z, 0) / heroes.length;
+    stage.fit();
     lookAt(x, z, 2);
     // The initiative and action bars lay out over the next frames and refit the camera, which
     // can leave the party under the action bar: frame again once they have, unless a pan
@@ -58,7 +60,10 @@ export function createCamera({ stage, hud, game, board, photo, floorButton }) {
     const settle = (n) => requestAnimationFrame(() => {
       if (ticket !== panTween) return;
       if (n) settle(n - 1);
-      else lookAt(x, z, stage.camera.zoom);
+      else {
+        stage.fit();
+        lookAt(x, z, stage.camera.zoom);
+      }
     });
     settle(3);
   }
