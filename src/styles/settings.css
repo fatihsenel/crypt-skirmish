@@ -56,10 +56,14 @@
   #settings .speed span { padding: 6px 4px; }
 }
 
+#settings .audio-toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+#settings .audio-toggles button {
+  display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; font-size: 12.5px;
+  border: 1px solid var(--gold); border-radius: 7px; color: var(--gold); background: rgba(217, 180, 90, 0.12);
+}
+#settings .audio-toggles button.off { border-color: var(--panel-edge); color: var(--muted); background: rgba(255, 255, 255, 0.03); }
 #sound .cross, #music .cross { display: none; }
-#music.off { color: var(--muted); }
 #music.off .cross { display: inline; }
-#sound.off { color: var(--muted); }
 #sound.off .waves { display: none; }
 #sound.off .cross { display: inline; }
 
