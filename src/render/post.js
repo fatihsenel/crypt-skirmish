@@ -132,24 +132,21 @@ const WarpShader = {
 // props and under ledges. Only with the Glow setting and never on a touch screen (it draws the
 // scene a second time). Decals, mist, shafts, the fog's veils and sprites like smoke and dust
 // (transparent, no depth) are left out of its depth pass, so they cast no shade.
-const AO = { radius: 0.55, distanceExponent: 1.6, thickness: 1.2, scale: 1.1, samples: 12 };
+const AO = { radius: 0.55, distanceExponent: 1.6, thickness: 1.2, scale: 1.1, samples: 8 };
 const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-
-let dense = () => false; // set by createPost: the renderer's pixel ratio is 1.5 or more
 
 function aoPass(scene, camera, w, h) {
   const pass = new GTAOPass(scene, camera, w, h, undefined, AO);
   pass.blendIntensity = 0.7;
-  // On a sharp screen (2 pixels a point and up) the shade is worked out at half size: soft
-  // anyway, and the pass costs a quarter.
+  // Ambient occlusion is blurred by its denoiser, so half resolution keeps edges soft at a quarter of the pixel cost.
   const fit = pass.setSize.bind(pass);
-  pass.setSize = (w, h) => (dense() ? fit(Math.ceil(w / 2), Math.ceil(h / 2)) : fit(w, h));
+  pass.setSize = (w, h) => fit(Math.max(1, Math.ceil(w / 2)), Math.max(1, Math.ceil(h / 2)));
   const hide = pass._overrideVisibility.bind(pass);
   pass._overrideVisibility = function () {
     hide();
     scene.traverse((o) => {
-      if (!o.visible || !(o.isMesh || o.isSprite) || Array.isArray(o.material)) return;
-      if (o.material.transparent && !o.material.depthWrite) {
+      if (!o.visible || !(o.isMesh || o.isSprite)) return;
+      if (o.userData?.noAO || (!Array.isArray(o.material) && o.material.transparent && !o.material.depthWrite)) {
         o.visible = false;
         this._visibilityCache.push(o);
       }
@@ -160,7 +157,6 @@ function aoPass(scene, camera, w, h) {
 
 export function createPost(renderer, scene, camera) {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  dense = () => renderer.getPixelRatio() >= 1.5;
   // Multisampled edges, but not on a sharp screen: its pixels are small enough, and four samples
   // of a frame that size cost more than the ambient shade.
   const samples = () => (renderer.getPixelRatio() >= 2 ? 0 : 4);
@@ -199,13 +195,15 @@ export function createPost(renderer, scene, camera) {
   const plain = scene.background;
   let toned = plain?.isColor ? untoned(plain) : plain;
   let tonedFor = plain?.isColor ? plain.getHex() : null; // a room's mood can change the colour
+  let wantAo = false;
   const toTarget = new THREE.Vector3();
   const look = new THREE.Vector3();
   return {
     /** Which effects to draw. */
     set({ glow, blur }) {
       bloom.enabled = glow;
-      ao.enabled = glow && !coarse;
+      wantAo = glow && !coarse;
+      ao.enabled = wantAo;
       bokeh.enabled = blur;
       tiltX.enabled = tiltY.enabled = glow && !blur; // photo mode's depth of field takes over
       grade.enabled = glow; // the grade goes with the Glow setting (photo mode's blur alone stays ungraded)
@@ -248,7 +246,8 @@ export function createPost(renderer, scene, camera) {
       tiltSize(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
     },
     /** Draws a frame; the depth of field focuses on `focusAt` (a point, e.g. the camera's target). */
-    render(focusAt) {
+    render(focusAt, { backdrop = false } = {}) {
+      ao.enabled = wantAo && !backdrop;
       if (bokeh.enabled) {
         camera.getWorldDirection(look);
         bokeh.uniforms.focus.value = toTarget.copy(focusAt).sub(camera.position).dot(look);

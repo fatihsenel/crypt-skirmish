@@ -135,6 +135,7 @@ function runes() {
 /** A reusable set of flat tile overlays sharing one InstancedMesh. */
 const _tileM4 = new THREE.Matrix4();
 const _tmpCol = new THREE.Color();
+const _tmpInstCol = new THREE.Color();
 const _tmpM4 = new THREE.Matrix4();
 const _tmpPos = new THREE.Vector3();
 const _tmpQuat = new THREE.Quaternion();
@@ -708,6 +709,7 @@ export class Board {
 
     // The rock the room stands on, falling away into the dark round its edge (bedrock.js).
     this.bedrock = new Bedrock(this);
+    this.flushInstanced();
     this.hangings = new Hangings(this); // chains, a chandelier, roots and webs from the dark above (hangings.js)
 
     // Cracked floor (rules 6; the Game clears grid.cracks for older fights).
@@ -1062,12 +1064,14 @@ export class Board {
       face.position.set(x + dx * 0.5, -SHAFT_DEPTH / 2, z + dz * 0.5);
       face.rotation.y = Math.atan2(-dx, -dz); // facing into the hole
       face.receiveShadow = true;
+      face.userData.noAO = true;
       parts.push(face, ...shaftRubble(x, z, dx, dz, SHAFT_DEPTH)); // stones lodged on the way down
     }
     const mist = new THREE.Mesh(WATER_GEO, CHASM_MIST);
     mist.position.set(x, -0.8, z);
     const bottom = new THREE.Mesh(WATER_GEO, CHASM_FLOOR);
     bottom.position.set(x, -SHAFT_DEPTH, z);
+    bottom.userData.noAO = true;
     parts.push(mist, bottom);
     this.group.add(...parts);
     const cell = this.addToCell(x, z, ...parts);
@@ -1177,10 +1181,10 @@ export class Board {
     const cell = this.ensureCell(x, z);
     let batch = this._batches.get(batchKey);
     if (!batch) {
-      batch = { geo, material, castShadow: !!opts.castShadow, receiveShadow: !!opts.receiveShadow, renderOrder: opts.renderOrder ?? 0, dither: !!opts.dither, pickable: !!opts.pickable, notFloor: !!opts.notFloor, items: [] };
+      batch = { geo, material, castShadow: !!opts.castShadow, receiveShadow: !!opts.receiveShadow, renderOrder: opts.renderOrder ?? 0, dither: !!opts.dither, pickable: !!opts.pickable, notFloor: !!opts.notFloor, noAO: !!opts.noAO, items: [] };
       this._batches.set(batchKey, batch);
     }
-    const rec = { cell, matrix: matrix.clone(), tile: opts.tile ?? null, shorePhase: opts.shorePhase ?? null, wallRec: opts.wallRec ?? null, entry: null };
+    const rec = { cell, matrix: matrix.clone(), color: opts.color ?? null, tile: opts.tile ?? null, shorePhase: opts.shorePhase ?? null, wallRec: opts.wallRec ?? null, entry: null };
     batch.items.push(rec);
     return rec;
   }
@@ -1208,6 +1212,7 @@ export class Board {
       mesh.renderOrder = b.renderOrder;
       mesh.frustumCulled = false;
       if (b.notFloor) mesh.userData.notFloor = true;
+      if (b.noAO) mesh.userData.noAO = true;
       if (b.pickable) {
         mesh.userData.tiles = b.items.map((it) => it.tile);
         this.raised.push(mesh);
@@ -1216,8 +1221,8 @@ export class Board {
       }
       b.items.forEach((it, idx) => {
         mesh.setMatrixAt(idx, it.matrix);
-        mesh.setColorAt(idx, _tmpCol.setScalar(1));
-        const entry = { mesh, idx, m16: Array.from(it.matrix.elements), baseY: it.matrix.elements[13], visible: true, removed: false };
+        mesh.setColorAt(idx, it.color ? _tmpCol.copy(it.color) : _tmpCol.setScalar(1));
+        const entry = { mesh, idx, color: it.color, m16: Array.from(it.matrix.elements), baseY: it.matrix.elements[13], visible: true, removed: false };
         it.entry = entry;
         it.cell.insts.push(entry);
         it.cell.applied = null;
@@ -1352,7 +1357,7 @@ export class Board {
         const yOff = rising.get(ck) ?? 0;
         for (const inst of cell.insts) {
           if (inst.removed) continue;
-          inst.mesh.setColorAt(inst.idx, _tmpCol);
+          inst.mesh.setColorAt(inst.idx, inst.color ? _tmpInstCol.copy(inst.color).multiply(_tmpCol) : _tmpCol);
           dirtyColors.add(inst.mesh);
           if (vis !== inst.visible || (vis && yOff)) {
             inst.visible = vis;

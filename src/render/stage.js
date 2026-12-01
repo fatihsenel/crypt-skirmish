@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { calm, animating, onAnimate, keepAwake } from './tween.js';
+import { calm, animating, tweening, onAnimate, keepAwake } from './tween.js';
 import { keepSpellLights } from './lights.js';
 import { bounceView } from './bounce.js';
 import { viewOf } from './view.js';
@@ -103,7 +103,7 @@ export function createStage(container, { width, height }) {
   const render = () => {
     camera.updateMatrixWorld();
     bounceView(camera); // bounce.js works in the world, from the view
-    if (post && (effects.glow || effects.blur)) post.render(controls.target);
+    if (post && (effects.glow || effects.blur)) post.render(controls.target, { backdrop: !!backdrop });
     else renderer.render(scene, camera);
   };
 
@@ -132,8 +132,15 @@ export function createStage(container, { width, height }) {
     renderer.setSize(w, h);
     post?.setSize(w, h);
     labels.setSize(w, h);
-    keepAwake(300); // a resized canvas is blank until it's drawn again
+    invalidate();
+    if (backdrop) later(0);
+    else keepAwake(300); // a resized canvas is blank until it's drawn again
   };
+  let backdrop = false;
+  let backdropDrawn = false;
+  let shadowDirty = true;
+  const veiled = () => container.classList.contains('veiled');
+  const invalidate = () => { shadowDirty = true; backdropDrawn = false; };
   fit();
   window.addEventListener('resize', fit);
 
@@ -152,7 +159,9 @@ export function createStage(container, { width, height }) {
     mood.to = [m.sky, m.ground, m.sun, m.bg].map((c) => new THREE.Color(c));
     mood.t = snap ? 1 : 0;
     if (snap) parts().forEach((c, i) => c.copy(mood.to[i]));
-    keepAwake(1200);
+    invalidate();
+    if (backdrop) later(0);
+    else keepAwake(1200);
   };
   tickers.add((t, dt) => {
     if (mood.t >= 1) return;
@@ -171,12 +180,15 @@ export function createStage(container, { width, height }) {
     shakeLen = ms / 1000;
     shakeEnd = clock.elapsedTime + shakeLen;
   };
-  // Redrawing the shadows is over half of a frame's work. Every frame while something moves;
-  // when all is still, every SHADOW_EVERY-th idle frame, so idle figures' shadows keep up.
+  // Redrawing the shadows is over half of a frame's work. Every frame while a tween moves
+  // figures or props; during pointer hover or camera pan, and when idle, every SHADOW_EVERY-th
+  // frame so shadows keep up without re-rendering depth on static scenes.
   const SHADOW_EVERY = 4;
   let stillFrames = 0;
-  const draw = (moving) => {
-    renderer.shadowMap.needsUpdate = moving || ++stillFrames % SHADOW_EVERY === 0;
+  const draw = () => {
+    if (veiled()) return;
+    renderer.shadowMap.needsUpdate = shadowDirty || (!backdrop && (tweening() || ++stillFrames % SHADOW_EVERY === 0));
+    shadowDirty = false;
     const dt = clock.getDelta();
     const t = clock.elapsedTime;
     for (const fn of tickers) fn(t, dt);
@@ -192,19 +204,31 @@ export function createStage(container, { width, height }) {
     labels.render(scene, camera);
     declutter(labels.domElement);
     if (left > 0) camera.position.sub(jitter);
+    if (backdrop && mood.t >= 1) backdropDrawn = true;
   };
 
   // Every frame while something moves (see animating in tween.js) or the player is touching,
   // pointing or pressing keys; otherwise IDLE_MS apart, enough for torchlight and breathing.
-  // Hidden pages draw nothing (the browser stops animation frames).
+  // Title runs a slow dim backdrop without AO; Camp pauses after one backdrop frame.
   const IDLE_MS = 50;
+  const TITLE_IDLE_MS = 160;
+  const CAMP_IDLE_MS = 500;
   let looping = false;
   let timer = 0;
-  const later = () => { timer = setTimeout(() => requestAnimationFrame(idle), IDLE_MS); };
+  function later(delay) {
+    clearTimeout(timer);
+    const wait = delay ?? (backdrop === 'camp' ? CAMP_IDLE_MS : backdrop ? TITLE_IDLE_MS : IDLE_MS);
+    timer = setTimeout(() => requestAnimationFrame(idle), wait);
+  }
   const idle = () => {
     if (looping) return;
-    draw(false);
-    if (animating()) start();
+    if (veiled() || (backdrop === 'camp' && backdropDrawn && !shadowDirty && mood.t >= 1)) {
+      clock.getDelta();
+      later();
+      return;
+    }
+    draw();
+    if (!backdrop && animating()) start();
     else later();
   };
   // Frames drawn back to back while something moves, and their time: how smoothly this
@@ -212,26 +236,47 @@ export function createStage(container, { width, height }) {
   const perf = { frames: 0, seconds: 0 };
   let lastFrame = 0;
   const start = () => {
-    if (looping) return;
+    if (looping || backdrop) return;
     clearTimeout(timer);
     looping = true;
     lastFrame = 0;
     renderer.setAnimationLoop((now) => {
       if (lastFrame && now - lastFrame < 500) { perf.frames++; perf.seconds += (now - lastFrame) / 1000; }
       lastFrame = now;
-      draw(true);
-      if (animating()) return;
+      draw();
+      if (!backdrop && animating()) return;
       renderer.setAnimationLoop(null);
       looping = false;
       later();
     });
   };
   onAnimate(start);
-  const touched = () => keepAwake(1000);
+  const touched = () => { if (!backdrop) keepAwake(1000); };
   for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'touchmove']) {
     window.addEventListener(type, touched, { capture: true, passive: true });
   }
   keepAwake(1000);
+
+  /** Menu mode: `'title'` (slow dim backdrop, no AO/shadows), `'camp'` (single frame), or `false`. */
+  const setBackdrop = (mode) => {
+    backdrop = mode || false;
+    invalidate();
+    if (backdrop) {
+      if (looping) {
+        renderer.setAnimationLoop(null);
+        looping = false;
+      }
+      later(0);
+    } else {
+      clearTimeout(timer);
+      keepAwake(300);
+    }
+  };
+  const refresh = () => {
+    invalidate();
+    if (backdrop) later(0);
+    else keepAwake(150);
+  };
 
   /** `fn(width, height)` returns { top, bottom, right }: the px the HUD covers. Re-fits. */
   const setInsets = (fn) => {
@@ -338,7 +383,7 @@ export function createStage(container, { width, height }) {
   /** The diagonal the camera stands on: { x: ±1, z: ±1 } (view.js). */
   const view = () => viewOf(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
 
-  return { scene, camera, renderer, controls, tickers, shake, fit, setInsets, perf, render, setEffects, setMood, warp, punch, turn, finishTurn, turnHome, view, dom: renderer.domElement };
+  return { scene, camera, renderer, controls, tickers, shake, fit, setInsets, perf, render, setEffects, setMood, setBackdrop, refresh, warp, punch, turn, finishTurn, turnHome, view, dom: renderer.domElement };
 }
 
 /**

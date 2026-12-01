@@ -485,6 +485,7 @@ function backToTitle() {
 }
 
 function showCamp(report) {
+  stage.setBackdrop('camp');
   $banner.hidden = true;
   camp.arrive(campaign, report);
   showHearth();
@@ -1026,6 +1027,7 @@ function startFight(resume, watch = null) {
     return;
   }
   board = new Board(game.grid, stage, { act: actFor(nodeId ?? level.id) }); // the act picks the wall lights (sconces.js)
+  stage.setBackdrop(false);
   board.dressWalls([...(game.secrets?.keys() ?? [])]); // never on a secret door (wallDecor.js)
   stage.turnHome(); // every fight starts from the usual corner
   board.setReflections(glowOn()); // the water's reflections go with the Glow setting
@@ -1476,6 +1478,7 @@ function heroCommands(u) {
 
 /** The dungeon without anyone in it, behind the title screen. */
 function showBackdrop() {
+  stage.setBackdrop('title');
   board = new Board(new Grid(LEVELS[0].rows), stage);
   stage.setMood(moodFor(LEVELS[0].id));
   board.setThreatColors(settings.colorblind);
@@ -2573,7 +2576,10 @@ kit.then(() => {
     board.dispose();
     showBackdrop();
   }
-  requestAnimationFrame(() => document.getElementById('stage').classList.remove('veiled'));
+  requestAnimationFrame(() => {
+    document.getElementById('stage').classList.remove('veiled');
+    stage.refresh();
+  });
 });
 const levelParam = Number(new URLSearchParams(location.search).get('level'));
 if (levelParam >= 1 && levelParam <= LEVELS.length) {

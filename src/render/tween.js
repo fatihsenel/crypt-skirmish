@@ -31,6 +31,8 @@ let running = 0;
 let awakeUntil = 0;
 const wakers = new Set();
 export const animating = () => running > 0 || performance.now() < awakeUntil;
+/** Whether a tween is moving geometry right now (used to gate full-rate shadow redraws). */
+export const tweening = () => running > 0;
 /** `fn()` runs whenever something starts moving. */
 export const onAnimate = (fn) => wakers.add(fn);
 /** Draw every frame for the next `ms` (input, a camera glide, a clip playing). */

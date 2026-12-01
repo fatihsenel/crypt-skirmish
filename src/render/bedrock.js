@@ -194,7 +194,14 @@ const FOOTING_GEO = new THREE.BoxGeometry(1, 1, 0.26);
 STONE_GEO.userData.shared = FOOTING_GEO.userData.shared = true;
 let footingMat = null;
 const footingMaterial = () => (footingMat ??= new THREE.MeshStandardMaterial({ map: stoneSide(), color: 0xb0a496, roughness: 0.95 }));
+let stoneMat = null;
+const stoneMaterial = () => (stoneMat ??= new THREE.MeshStandardMaterial({ map: rockTexture(), roughness: 1, color: 0xffffff }));
 const ROOT_MAT = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 });
+const _up = new THREE.Vector3(0, 1, 0);
+const _quat = new THREE.Quaternion();
+const _euler = new THREE.Euler();
+const _scale = new THREE.Vector3();
+const _m4 = new THREE.Matrix4();
 
 /** A stone of rock `k` bright (0 black, 1 lit), shaped and turned by the numbers `seed` gives. */
 function rubble(size, k, seed) {
@@ -202,6 +209,7 @@ function rubble(size, k, seed) {
   m.scale.set(size * (1 + hash(seed, 9) * 0.8), size * (0.45 + hash(seed, 4) * 0.4), size * (1 + hash(seed, 6) * 0.8));
   m.rotation.set(hash(seed, 1) * 0.6, hash(seed, 2) * Math.PI, hash(seed, 8) * 0.5);
   m.receiveShadow = true;
+  m.userData.noAO = true;
   m.raycast = () => {};
   return m;
 }
@@ -267,6 +275,7 @@ export class Bedrock {
     const add = (x, z, geo) => {
       const m = new THREE.Mesh(geo, rock);
       m.receiveShadow = true;
+      m.userData.noAO = true;
       m.raycast = () => {};
       board.group.add(m);
       board.addToCell(x, z, m);
@@ -285,22 +294,26 @@ export class Bedrock {
     const stone = (x, z, side, s) => {
       if (hash(s * 13 + side, 77) > 0.24) return;
       const t = 0.15 + hash(s * 5 + side, 3) * 0.45;
-      const m = rubble(1, shade(side, s, t), s * 3 + side);
-      m.position.copy(at(side, s, reach(side, s, t) + 0.12, TOP - t * DEPTH));
-      put(x, z, m);
+      const k = shade(side, s, t);
+      const seed = s * 3 + side;
+      _euler.set(hash(seed, 1) * 0.6, hash(seed, 2) * Math.PI, hash(seed, 8) * 0.5);
+      _quat.setFromEuler(_euler);
+      _scale.set(1 + hash(seed, 9) * 0.8, 0.45 + hash(seed, 4) * 0.4, 1 + hash(seed, 6) * 0.8);
+      _m4.compose(at(side, s, reach(side, s, t) + 0.12, TOP - t * DEPTH), _quat, _scale);
+      board.queueInst('bedrock-stone', x, z, STONE_GEO, stoneMaterial(), _m4, {
+        receiveShadow: true, noAO: true, color: new THREE.Color(0.78 * k, 0.74 * k, 0.7 * k),
+      });
     };
     // Old foundations: courses of cut stone under the floor's lip, in runs of a few tiles.
     const footing = (x, z, side, s) => {
       if (noise(s * 0.45 + side * 13, 5.5) < 0.45) return;
       const tall = 0.5 + hash(s * 3 + side, 41) * 0.35;
-      const m = new THREE.Mesh(FOOTING_GEO, footingMaterial());
-      m.scale.set(1.02, tall, 1);
-      m.position.copy(at(side, s, 0.12, TOP - tall / 2));
-      m.rotation.y = side % 2 === 0 ? 0 : Math.PI / 2;
-      m.receiveShadow = true;
-      m.castShadow = true;
-      m.raycast = () => {};
-      put(x, z, m);
+      _quat.setFromAxisAngle(_up, side % 2 === 0 ? 0 : Math.PI / 2);
+      _scale.set(1.02, tall, 1);
+      _m4.compose(at(side, s, 0.12, TOP - tall / 2), _quat, _scale);
+      board.queueInst('bedrock-footing', x, z, FOOTING_GEO, footingMaterial(), _m4, {
+        castShadow: true, receiveShadow: true, noAO: true,
+      });
     };
     // Roots hanging from the lip, following the rock down a way.
     const roots = (x, z, side, s) => {
@@ -317,6 +330,7 @@ export class Bedrock {
         }
         const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.035 + hash(seed, 59) * 0.03, 5);
         const m = new THREE.Mesh(geo, ROOT_MAT);
+        m.userData.noAO = true;
         m.raycast = () => {};
         put(x, z, m);
       }
