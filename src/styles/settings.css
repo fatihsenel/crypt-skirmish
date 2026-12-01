@@ -65,7 +65,8 @@
 
 #toast {
   position: absolute;
-  top: 76px; left: 50%;
+  top: 108px; left: 50%; z-index: 7;
+  max-width: calc(100% - 24px); text-align: center;
   transform: translate(-50%, -8px);
   padding: 8px 14px;
   color: var(--hit);
@@ -76,3 +77,5 @@
 }
 #toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
 #toast.news { color: var(--gold); }
+@media (max-width: 600px) and (min-height: 521px) { #toast { top: 160px; } }
+@media (max-height: 520px) { #toast { top: 96px; } }

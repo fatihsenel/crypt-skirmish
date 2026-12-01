@@ -223,11 +223,12 @@ body:has(#banner:not([hidden])) :is(#threats-toggle, #log-toggle, #photo-toggle,
   .run-heroes { font-size: 12px; }
   .run-heroes thead th, .run-heroes td, .run-heroes tbody th { padding-left: 3px; padding-right: 3px; }
 }
-.passives { display: flex; gap: 5px; }
+.passives { display: flex; flex-wrap: wrap; gap: 5px; }
 .passive-tag {
   font-size: 10.5px;
   padding: 1px 6px;
   border-radius: 4px;
+  white-space: nowrap;
   color: var(--muted);
   background: rgba(255, 255, 255, 0.06);
   cursor: help;

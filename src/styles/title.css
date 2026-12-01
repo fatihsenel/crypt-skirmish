@@ -22,7 +22,10 @@
 /* A small screen: the card starts below the Music, Sound and Settings row (#audio, 12px
    from the top and right, 34px tall) instead of under it, as the camp's does, and on a phone
    its edges line up with the row's. */
-@media (max-width: 760px), (max-height: 520px) { #title { padding-top: 58px; } }
+@media (max-width: 760px), (max-height: 520px) {
+  #title { top: 54px; padding-top: 4px; }
+  #title::before { content: ''; position: fixed; inset: 0 0 auto 0; height: 54px; background: #050408d9; pointer-events: none; z-index: 20; }
+}
 @media (max-width: 560px) { #title .card { max-width: calc(100vw - 24px); } }
 /* The emblem: a still of it (the boot screen's), then the 3D one (render/titleLogo.js) in its
    place once that loads. One size for both, so the swap doesn't show. */

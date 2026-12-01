@@ -104,10 +104,12 @@ kbd {
   position: absolute;
   left: 12px; top: 76px; /* below the initiative bar, level with the combat log */
   width: 272px; /* the key grid's two columns on one line each */
+  max-height: calc(100% - 88px - var(--bar-h, 190px));
+  overflow-y: auto;
   font-size: 12px;
   color: var(--ink);
 }
-#help:not([open]) { width: auto; }
+#help:not([open]) { width: auto; overflow: visible; }
 #help summary {
   position: relative;
   display: flex;

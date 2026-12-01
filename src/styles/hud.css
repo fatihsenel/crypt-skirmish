@@ -159,7 +159,7 @@
 
 #log {
   position: absolute;
-  top: 76px; right: 12px; bottom: 150px;
+  top: 76px; right: 12px; bottom: calc(max(150px, var(--bar-h, 150px)) + 10px);
   width: 290px;
   display: flex;
   flex-direction: column;

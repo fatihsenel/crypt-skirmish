@@ -242,7 +242,8 @@ h3.sub { margin: 10px 0 6px; font: 600 12px var(--display); letter-spacing: 0.08
 .hero-pick .own { font-size: 10.5px; font-weight: 400; color: var(--muted); border: 1px solid currentColor; border-radius: 6px; padding: 0 4px; margin-left: 3px; }
 
 @media (max-width: 760px), (max-height: 520px) {
-  #camp { padding-top: 58px; } /* clear the sound and settings buttons */
+  #camp { top: 54px; padding-top: 4px; } /* clear the sound and settings buttons */
+  #camp::before { content: ''; position: fixed; inset: 0 0 auto 0; height: 54px; background: #050408b8; pointer-events: none; z-index: 20; }
 }
 @media (max-width: 560px) {
   #camp { padding-left: 12px; padding-right: 12px; } /* edges in line with those buttons */

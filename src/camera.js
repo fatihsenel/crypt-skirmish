@@ -27,6 +27,7 @@ export function createCamera({ stage, hud, game, board, photo, floorButton }) {
     }
     const bar = $actionbar.getBoundingClientRect();
     const room = bar.height ? Math.max(barRoom, h - bar.top) : barRoom;
+    if (bar.height) document.documentElement.style.setProperty('--bar-h', `${Math.ceil(h - bar.top)}px`);
     if (record) barRoom = room;
     const top = document.getElementById('initiative').getBoundingClientRect().bottom;
     const log = document.getElementById('log');
@@ -41,7 +42,9 @@ export function createCamera({ stage, hud, game, board, photo, floorButton }) {
   // A taller action bar (a hero with more to choose from) moves the board up, once.
   new ResizeObserver(() => {
     const h = window.innerHeight;
-    if (h - $actionbar.getBoundingClientRect().top > barRoom + 4) stage.fit();
+    const bar = $actionbar.getBoundingClientRect();
+    if (bar.height) document.documentElement.style.setProperty('--bar-h', `${Math.ceil(h - bar.top)}px`);
+    if (h - bar.top > barRoom + 4) stage.fit();
   }).observe($actionbar);
 
   /** On a phone the whole crypt is small: start zoomed in on the party (pinch and drag from there). */
