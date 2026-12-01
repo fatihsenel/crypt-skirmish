@@ -450,7 +450,9 @@ export class Camp {
       const asleep = id === 'phylactery' && state.phylacterySpent;
       return `<div class="relic-item${asleep ? ' asleep' : ''}"><b class="relic">${esc(RELICS[id].name)}</b>${asleep ? ' <span class="relic-state">spent until the next long rest</span>' : ''}<small>${esc(RELICS[id].desc)}</small></div>`;
     }).join('');
-    $('#camp-new').textContent = deep ? 'End the dive' : 'Abandon run';
+    const abandonBtn = $('#camp-new');
+    abandonBtn.textContent = deep ? 'End the dive' : 'Abandon run';
+    abandonBtn.classList.remove('confirm');
     bestiaryLabel($('#camp-bestiary'));
     // The pedlar trades at the rest stops and after each act's boss.
     $('#camp-trade').hidden = !canTrade(state);
@@ -789,11 +791,15 @@ export class Camp {
     } else if (b.id === 'camp-new') {
       if (!this.confirmNew) {
         this.confirmNew = true;
+        b.classList.add('confirm');
         b.textContent = this.state.endless ? 'Press again to end the dive' : 'Press again to abandon this run';
+        announce(b.textContent);
         return;
       }
+      this.confirmNew = false;
+      b.classList.remove('confirm');
       if (this.state.endless) this.h.onEndDive();
-      else this.h.onNewCampaign();
+      else this.h.onAbandon();
     }
   }
 }

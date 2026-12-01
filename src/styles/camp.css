@@ -24,8 +24,17 @@
 .camp-head h2 { margin: 0; font: 700 26px var(--display); color: var(--gold); }
 #camp-trade, #camp-town { margin: 0 10px 0 auto; } /* the pedlar and the village, beside the bestiary */
 #camp-town:not([hidden]) + #camp-trade { margin-left: 0; }
-.camp-foot { display: flex; justify-content: flex-end; margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
-.camp-foot button { font-size: 12px; color: var(--muted); }
+.camp-foot { display: flex; justify-content: flex-end; margin-top: 14px; padding-top: 12px; border-top: 1px solid #ffffff0f; }
+#camp-new {
+  display: inline-flex; align-items: center; padding: 6px 12px; font-size: 12px; font-weight: 600; border-radius: 8px;
+  color: #d8a79c; border: 1px solid #c0645a59; background: #c0645a14; transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+#camp-new:hover:not(:disabled) { color: #f3cbc0; border-color: #e08a78a6; background: #c0645a2e; }
+#camp-new.confirm { color: #fde3dc; border-color: #e46850d9; background: #c04c3c55; box-shadow: 0 2px 12px #e4685040; }
+#camp-new.confirm:hover:not(:disabled) { border-color: #f08874; background: #c04c3c73; }
+#camp-new[hidden] { display: none; }
+[data-motion=reduce] #camp-new { transition: none; }
+body.touch #camp-new { min-height: 36px; padding: 8px 14px; }
 #camp-pack-box[hidden], #camp-relics-box[hidden] { display: none; }
 .relic-item { padding: 6px 10px; margin-bottom: 6px; border-radius: 8px; border: 1px solid var(--panel-edge); }
 .relic-item small { display: block; color: var(--muted); }

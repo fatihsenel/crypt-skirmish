@@ -294,6 +294,7 @@ Object.assign(later, {
   onEndless: () => startEndless(),
   onCoop: (button) => lobby.show(button),
   onEndDive: () => endDive(),
+  onAbandon: () => abandonRun(),
   onNewCampaign: (difficulty, names, classes, opts) => startCampaign(difficulty, names, classes, opts),
   onDaily: () => startDaily(),
   onWeekly: () => startDaily(true),
@@ -423,6 +424,17 @@ function startEndless() {
 function endDive() {
   if (!campaign?.endless) return;
   clearEndless();
+  backToTitle();
+}
+
+function abandonRun() {
+  const old = loadSave();
+  if (old && !old.done) {
+    recordRun(old, 'abandoned');
+    track(...abandonEvent(old));
+  }
+  clearLastFight();
+  clearSave();
   backToTitle();
 }
 
