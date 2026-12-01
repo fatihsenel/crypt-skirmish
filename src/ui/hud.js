@@ -1316,6 +1316,8 @@ export class Hud {
     this.lastBar = [game, { selected, busy }]; // More redraws the bar from it
     this.readying = selected?.kind === 'ready'; // the next attack clicked is the one to hold
     if (!u) return;
+    const switched = u.id !== this.barUnit;
+    this.barUnit = u.id;
     const mine = u.team === 'heroes' && !u.servant && !game.over; // a Bone Servant acts on its own
     if (!mine && !game.over && this.hidden?.(u)) {
       this.setHtml($('#who'), `<div class="who-name monsters">${this.unknown?.(u) ? '???' : esc(u.name)} <small>out of sight</small></div>
@@ -1379,6 +1381,11 @@ export class Hud {
     if (!mine) this.tips.clear();
     this.setHtml($('#attacks'), mine ? this.abilityButtons(game, u, selected, busy)
       : game.over ? '' : `<span class="waiting">${esc(u.name)} ${u.unaware ? "hasn't noticed you yet…" : 'is acting…'}</span>`);
+    if (switched) {
+      $('#attacks').scrollLeft = 0;
+      $('#who').scrollLeft = 0;
+      markOverflow($('#who'));
+    }
     this.abilityTip.refresh();
     markOverflow($('#attacks'));
     // On a phone the row scrolls sideways: keep the chosen attack or spell in view.
