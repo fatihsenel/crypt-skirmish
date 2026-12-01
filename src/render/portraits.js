@@ -24,15 +24,16 @@ export function framing(height, quadruped) {
   return { from, to: height * (whole ? 1.02 : 1.1), whole };
 }
 
-function draw(units) {
+let session = null; // { R, canvas, scene, camera } kept open while draining queued portraits
+
+function openSession() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
   let R;
   try {
     R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
   } catch {
-    for (const [k] of units) failed.add(k);
-    return; // no WebGL: the icons stay
+    return null;
   }
   R.toneMapping = THREE.ACESFilmicToneMapping;
   R.toneMappingExposure = 1.15;
@@ -46,33 +47,62 @@ function draw(units) {
   rim.position.set(-2, 1.6, -1.8);
   scene.add(key, rim);
   const camera = new THREE.PerspectiveCamera(26, 1, 0.05, 20);
-  for (const [k, u] of units) {
-    try {
-      const spec = gltfSpec(u);
-      const model = buildGltfModel(u) ?? buildModel(u); // a .glb that failed: the built-in figure
-      model.gltf?.update(0.6, false); // into its idle pose
-      const holder = new THREE.Group();
-      holder.add(model.root);
-      holder.rotation.y = u.team === 'heroes' ? 0.42 : -0.42; // a three-quarter view
-      scene.add(holder);
-      holder.updateMatrixWorld(true);
-      const { from, to, whole } = framing(model.height, spec?.quadruped);
-      const mid = (from + to) / 2;
-      const half = (to - from) / 2;
-      const dist = (half / Math.tan(THREE.MathUtils.degToRad(13))) * (whole ? 1.05 : 1.08);
-      camera.position.set(0, mid + half * 0.25, dist);
-      camera.lookAt(0, mid, 0);
-      R.clear();
-      R.render(scene, camera);
-      done.set(k, canvas.toDataURL('image/png'));
-      scene.remove(holder);
-    } catch (err) {
+  return { R, canvas, scene, camera };
+}
+
+function closeSession() {
+  if (!session) return;
+  session.R.dispose();
+  session.R.forceContextLoss();
+  session = null;
+}
+
+/** Draws one queued portrait per frame so entering a room never stalls the main thread. */
+function drainOne() {
+  timer = 0;
+  const next = queued.entries().next().value;
+  if (!next) {
+    closeSession();
+    return;
+  }
+  const [k, u] = next;
+  queued.delete(k);
+  if (!session) {
+    session = openSession();
+    if (!session) {
       failed.add(k);
-      console.warn('No portrait for', k, err);
+      for (const [rem] of queued) failed.add(rem);
+      queued.clear();
+      return;
     }
   }
-  R.dispose();
-  R.forceContextLoss();
+  const { R, canvas, scene, camera } = session;
+  try {
+    const spec = gltfSpec(u);
+    const model = buildGltfModel(u) ?? buildModel(u); // a .glb that failed: the built-in figure
+    model.gltf?.update(0.6, false); // into its idle pose
+    const holder = new THREE.Group();
+    holder.add(model.root);
+    holder.rotation.y = u.team === 'heroes' ? 0.42 : -0.42; // a three-quarter view
+    scene.add(holder);
+    holder.updateMatrixWorld(true);
+    const { from, to, whole } = framing(model.height, spec?.quadruped);
+    const mid = (from + to) / 2;
+    const half = (to - from) / 2;
+    const dist = (half / Math.tan(THREE.MathUtils.degToRad(13))) * (whole ? 1.05 : 1.08);
+    camera.position.set(0, mid + half * 0.25, dist);
+    camera.lookAt(0, mid, 0);
+    R.clear();
+    R.render(scene, camera);
+    done.set(k, canvas.toDataURL('image/png'));
+    scene.remove(holder);
+    portraits.onReady?.();
+  } catch (err) {
+    failed.add(k);
+    console.warn('No portrait for', k, err);
+  }
+  if (queued.size) timer = requestAnimationFrame(drainOne);
+  else closeSession();
 }
 
 export const portraits = {
@@ -86,15 +116,7 @@ export const portraits = {
     const spec = gltfSpec(u);
     if (spec && !modelsSettled([spec.file])) return null; // loading: the next redraw asks again
     if (!queued.has(k)) queued.set(k, u);
-    if (!timer) {
-      timer = setTimeout(() => {
-        timer = 0;
-        const batch = [...queued];
-        queued.clear();
-        draw(batch);
-        if (batch.some(([k]) => done.has(k))) portraits.onReady?.();
-      }, 120);
-    }
+    if (!timer) timer = setTimeout(drainOne, 80);
     return null;
   },
 };

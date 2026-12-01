@@ -469,6 +469,7 @@ function startChallenge(rec, theirs) {
 
 /** From a daily crypt back to the title screen, with the empty dungeon behind it. */
 function backToTitle() {
+  $loading.hidden = true;
   sfx.ui();
   if (coop) { // out of the room too
     coop = null;
@@ -497,6 +498,7 @@ function backToTitle() {
 }
 
 function showCamp(report) {
+  $loading.hidden = true;
   stage.setBackdrop('camp');
   $banner.hidden = true;
   camp.arrive(campaign, report);
@@ -944,20 +946,21 @@ function clearSpiritWeapon(id) {
  * Start the fight at `nodeId` with the party as it entered. With `resume` (a saved fight),
  * replay it to where it was saved instead; if that fails, the party is back at camp.
  */
+const nextPaint = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
 function newGame(resume = null) {
   const files = roomFiles(nodeId, campaign.party);
   const ticket = ++fightTicket;
-  if (kitLoaded && modelsSettled(files)) {
-    $loading.hidden = true;
-    startFight(resume);
-    return;
-  }
-  // This room's figures (or the dungeon tiles) are still downloading: wait for them.
+  // Always let the browser paint the loading card before synchronous board/rig setup and shader compilation.
   $loading.hidden = false;
-  Promise.all([loadModels(files), kit]).then(() => {
+  Promise.all([loadModels(files), kit, nextPaint()]).then(async () => {
     if (ticket !== fightTicket) return; // another fight was asked for meanwhile
-    $loading.hidden = true;
     startFight(resume);
+    if (game && stage.renderer.compileAsync) {
+      try { await stage.renderer.compileAsync(stage.scene, stage.camera); } catch { /* sync fallback on first draw */ }
+    }
+    if (ticket !== fightTicket) return;
+    $loading.hidden = true;
   });
 }
 

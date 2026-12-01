@@ -233,14 +233,14 @@ export function shaftRubble(x, z, dx, dz, depth) {
 }
 
 const MARGIN = 4; // tiles of mist beyond the room's edge
-const PX = 24; // the mist's canvas pixels a tile
+const PX = 16; // the mist's canvas pixels a tile
 
 /**
  * Mist hugging the rock: soft puffs along the room's outline, a little way out from it, thinning
  * to nothing further off. `seed` makes each layer different.
  */
 function skirtTexture(width, height, seed) {
-  const px = Math.min(PX, Math.floor(1024 / (Math.max(width, height) + MARGIN * 2)));
+  const px = Math.min(PX, Math.floor(512 / (Math.max(width, height) + MARGIN * 2)));
   const c = document.createElement('canvas');
   c.width = (width + MARGIN * 2) * px;
   c.height = (height + MARGIN * 2) * px;

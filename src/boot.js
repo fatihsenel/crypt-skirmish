@@ -28,7 +28,11 @@ export const loadWonRun = () => {
 /** The camp's handlers, filled in by main.js. */
 export const later = {};
 let main = null;
-const handOn = (name) => (...args) => main?.then(() => later[name]?.(...args));
+const EAGER = new Set(['onContinue', 'onNewCampaign', 'onDaily', 'onWeekly', 'onEndless']);
+const handOn = (name) => (...args) => {
+  if (EAGER.has(name) && !later[name]) document.getElementById('loading').hidden = false;
+  return main?.then(() => later[name]?.(...args));
+};
 hints(); // styled tooltips for data-hint, everywhere
 document.documentElement.dataset.text = loadSettings().text; // the Text size setting, from the title on
 export const camp = new Camp(Object.fromEntries([
