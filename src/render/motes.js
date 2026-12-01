@@ -94,18 +94,30 @@ export class Motes {
     this.embers.visible = this.dust.visible = !still;
     if (still) return;
     dt = Math.min(dt, 0.1);
+    let any = false;
+    for (const s of this.sources) {
+      s.lvl = s.level();
+      if (s.lvl > 0.005) any = true;
+    }
+    if (!any && this.allHidden) return;
+    this.allHidden = !any;
 
     const ep = this.embers.geometry.attributes.position;
     const ec = this.embers.geometry.attributes.color;
     this.e.forEach((m, i) => {
       m.age += dt;
       if (m.age > m.life) Object.assign(m, this.ember(m.s));
+      const lvl = m.s.lvl;
+      if (lvl <= 0.005) {
+        ec.setXYZ(i, 0, 0, 0);
+        return;
+      }
       const k = Math.max(0, m.age) / m.life;
       const { x, y, z } = m.s.pos;
       const sway = Math.sin(t * 3 + m.ph) * 0.06 * k;
       const g = push(x, z); // a blast scatters them (gust.js)
       ep.setXYZ(i, x + m.ox + sway + g.dx, y + m.up * Math.max(0, m.age), z + m.oz + sway * 0.6 + g.dz);
-      const a = m.age < 0 ? 0 : Math.sin(Math.PI * k) * m.s.level();
+      const a = m.age < 0 ? 0 : Math.sin(Math.PI * k) * lvl;
       ec.setXYZ(i, EMBER[0] * a, EMBER[1] * a, EMBER[2] * a);
     });
     ep.needsUpdate = ec.needsUpdate = true;
@@ -113,19 +125,24 @@ export class Motes {
     const dp = this.dust.geometry.attributes.position;
     const dc = this.dust.geometry.attributes.color;
     this.d.forEach((m, i) => {
+      const lvl = m.s.lvl;
+      if (lvl <= 0.005) {
+        dc.setXYZ(i, 0, 0, 0);
+        return;
+      }
       const { x, y, z } = m.s.pos;
       if (m.s.fall) {
         // Grit trickling down into a chasm, fading as it drops out of the light.
         const k = (t * 0.14 + m.ph / 6.3) % 1;
         dp.setXYZ(i, x + m.ox, y - k * 1.3, z + m.oz);
-        const a = 0.5 * Math.sin(Math.PI * Math.min(1, k * 4)) * (1 - k) * m.s.level();
+        const a = 0.5 * Math.sin(Math.PI * Math.min(1, k * 4)) * (1 - k) * lvl;
         dc.setXYZ(i, DUST[0] * a, DUST[1] * a, DUST[2] * a);
         return;
       }
       const w = t * 0.25 + m.ph;
       const g = push(x + m.ox, z + m.oz); // a blast scatters it (gust.js)
       dp.setXYZ(i, x + m.ox + Math.sin(w) * 0.12 + g.dx * 1.4, y + m.oy + Math.sin(w * 1.3) * 0.08, z + m.oz + Math.cos(w * 0.8) * 0.12 + g.dz * 1.4);
-      const a = 0.55 * (0.6 + 0.4 * Math.sin(t * 0.9 + m.ph)) * (1 - m.r / (m.s.spread * 1.1)) * m.s.level();
+      const a = 0.55 * (0.6 + 0.4 * Math.sin(t * 0.9 + m.ph)) * (1 - m.r / (m.s.spread * 1.1)) * lvl;
       dc.setXYZ(i, DUST[0] * a, DUST[1] * a, DUST[2] * a);
     });
     dp.needsUpdate = dc.needsUpdate = true;

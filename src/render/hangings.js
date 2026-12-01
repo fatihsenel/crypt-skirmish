@@ -27,6 +27,7 @@ function hash(x, z, salt) {
 const lit = (y) => Math.max(0, Math.min(1, (TOP - 0.2 - y) / 1.3)) ** 1.4;
 
 const LINK = new THREE.TorusGeometry(0.05, 0.014, 5, 10);
+LINK.userData.shared = true;
 const IRON = 0x4a4744;
 const iron = (y) => new THREE.MeshStandardMaterial({ color: IRON, metalness: 0.65, roughness: 0.5, transparent: lit(y) < 1, opacity: lit(y) });
 
@@ -207,6 +208,7 @@ export class Hangings {
       for (const o of meshes) o.castShadow = !o.material.transparent; // the solid iron's shadow on the floor shows how high it hangs
       board.group.add(g);
       board.addToCell(x, z, g);
+      for (const m of meshes) ditherable(m.material);
       const box = new THREE.Box3().setFromObject(g);
       this.items.push({ g, meshes, low: box.min.y, x: g.position.x, z: g.position.z, opacity: 1, ph: hash(x, z, 12) * 6.3, ax: 0, az: 0, vx: 0, vz: 0 });
     }

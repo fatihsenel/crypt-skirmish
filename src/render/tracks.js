@@ -8,6 +8,7 @@ import { tween } from './tween.js';
 
 const MAX = 120;
 const GEO = new THREE.PlaneGeometry(0.17, 0.3).rotateX(-Math.PI / 2);
+GEO.userData.shared = true;
 
 // What each kind of print looks like, how many steps a figure keeps leaving them and for how
 // many turns they last.

@@ -155,7 +155,7 @@ export class Arrows {
 function dispose(mesh) {
   mesh.traverse((o) => {
     if (!o.isMesh) return;
-    o.geometry.dispose();
-    o.material.dispose();
+    if (!o.geometry?.userData?.shared) o.geometry.dispose();
+    if (!o.material?.userData?.shared) o.material.dispose();
   });
 }

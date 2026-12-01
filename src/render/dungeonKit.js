@@ -33,6 +33,7 @@ export function preloadDungeon(onProgress) {
       g.scene.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = o.receiveShadow = true;
+        o.geometry.userData.shared = true;
         o.material = o.material.clone();
         o.material.color.multiplyScalar(shade);
         const grain = GRAIN[f.split('_')[0]];
@@ -50,4 +51,16 @@ export const kitReady = () => ['floor_tile_small', 'wall_half', 'pillar'].every(
 /** A fresh copy of a piece (geometry is shared; the board clones materials per tile). */
 export function piece(name) {
   return pieces.get(name)?.clone(true) ?? null;
+}
+
+/** Shared geometry, material and local transform for single-mesh pieces (for InstancedMesh). */
+export function pieceSpec(name) {
+  const s = pieces.get(name);
+  if (!s) return null;
+  let mesh = null;
+  let count = 0;
+  s.traverse((o) => { if (o.isMesh) { mesh = o; count++; } });
+  if (count !== 1) return null;
+  s.updateMatrixWorld(true);
+  return { geometry: mesh.geometry, material: mesh.material, localMatrix: mesh.matrixWorld.clone() };
 }

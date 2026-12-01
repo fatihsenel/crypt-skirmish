@@ -9,6 +9,7 @@ import { key } from '../game/grid.js';
 
 const MAX = 80;
 const GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+GEO.userData.shared = true;
 const VARIANTS = 3;
 
 // How each kind is drawn: its colour, how big, how blotchy, and whether it catches the light.

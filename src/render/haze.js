@@ -85,6 +85,7 @@ function haloTexture() {
 
 const MIST_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const SHAFT_GEO = new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0); // hangs from its top edge
+MIST_GEO.userData.shared = SHAFT_GEO.userData.shared = true;
 
 export class Haze {
   /** `board` gives the grid, its cells (fog) and the group to draw into. */

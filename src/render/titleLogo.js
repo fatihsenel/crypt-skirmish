@@ -33,7 +33,11 @@ export async function mountTitleLogo(img, { className = 'title-logo', hint = tru
   R.setClearColor(0x000000, 0);
   R.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
-  const env = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
+  const pmrem = new THREE.PMREMGenerator(R);
+  const envScene = new RoomEnvironment();
+  const env = pmrem.fromScene(envScene, 0.04).texture;
+  envScene.dispose();
+  pmrem.dispose();
   const camera = new THREE.PerspectiveCamera(30, 1.15, 0.1, 50);
   camera.position.set(0, -0.15, 11.8);
   camera.lookAt(0, -0.15, 0);

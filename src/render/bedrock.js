@@ -191,6 +191,7 @@ function finish(pos, col, uv, index) {
 const STONE_GEO = new THREE.DodecahedronGeometry(0.34, 0);
 // One course-high box a tile long (scaled to its height), its side textured as cut stone.
 const FOOTING_GEO = new THREE.BoxGeometry(1, 1, 0.26);
+STONE_GEO.userData.shared = FOOTING_GEO.userData.shared = true;
 let footingMat = null;
 const footingMaterial = () => (footingMat ??= new THREE.MeshStandardMaterial({ map: stoneSide(), color: 0xb0a496, roughness: 0.95 }));
 const ROOT_MAT = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 });

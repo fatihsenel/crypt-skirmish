@@ -17,7 +17,9 @@ const WINGS = (() => {
   s.quadraticCurveTo(0.04, 0.035, 0, 0.012);
   s.quadraticCurveTo(-0.04, 0.035, -0.055, 0.01);
   s.quadraticCurveTo(-0.05, -0.03, 0, -0.012);
-  return new THREE.ShapeGeometry(s, 4).rotateX(-Math.PI / 2);
+  const g = new THREE.ShapeGeometry(s, 4).rotateX(-Math.PI / 2);
+  g.userData.shared = true;
+  return g;
 })();
 
 let puffMap = null;

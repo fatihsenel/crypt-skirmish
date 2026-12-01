@@ -8,10 +8,23 @@ import { softGround } from './soft.js';
 const glow = (color, opacity = 1) =>
   new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending });
 
+const geoCache = new Map();
+const sharedGeo = (key, build) => {
+  let g = geoCache.get(key);
+  if (!g) {
+    g = build();
+    g.userData.shared = true;
+    geoCache.set(key, g);
+  }
+  return g;
+};
+const sphereGeo = (r, w, h) => sharedGeo(`s:${r}:${w}:${h}`, () => new THREE.SphereGeometry(r, w, h));
+const coneGeo = (r, h, s) => sharedGeo(`c:${r}:${h}:${s}`, () => new THREE.ConeGeometry(r, h, s));
+
 function dispose(obj) {
   obj.traverse((o) => {
-    o.geometry?.dispose();
-    o.material?.dispose();
+    if (!o.geometry?.userData?.shared) o.geometry?.dispose();
+    if (!o.material?.userData?.shared) o.material?.dispose();
   });
 }
 
@@ -41,8 +54,8 @@ export async function lobFx(scene, from, to, { color = 0xff5a6a, light = 0xff809
 /** One Magic Missile dart curving from caster to target. `i` varies the arc. */
 export async function missileFx(scene, from, to, i = 0, total = 3) {
   const dart = new THREE.Group();
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), glow(0xe8d4ff));
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), glow(0x9b5cff, 0.45));
+  const core = new THREE.Mesh(sphereGeo(0.07, 10, 8), glow(0xe8d4ff));
+  const halo = new THREE.Mesh(sphereGeo(0.16, 10, 8), glow(0x9b5cff, 0.45));
   dart.add(core, halo, new SpellLight(0xa070ff, 5, 4.5, 1.4));
   const a = new THREE.Vector3(from.x, 0.95, from.z);
   const b = new THREE.Vector3(to.x, 0.65, to.z);
@@ -53,11 +66,12 @@ export async function missileFx(scene, from, to, i = 0, total = 3) {
   const curve = new THREE.QuadraticBezierCurve3(a, ctrl, b);
 
   const trail = [];
+  const trailGeo = sphereGeo(0.04, 6, 5);
   scene.add(dart);
   await tween(380 + a.distanceTo(b) * 25, (t) => {
     dart.position.copy(curve.getPoint(t));
     if (Math.random() < 0.7) {
-      const p = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 5), glow(0xb48cff, 0.7));
+      const p = new THREE.Mesh(trailGeo, glow(0xb48cff, 0.7));
       p.position.copy(dart.position);
       scene.add(p);
       trail.push(p);
@@ -70,7 +84,7 @@ export async function missileFx(scene, from, to, i = 0, total = 3) {
   scene.remove(dart);
   dispose(dart);
   // burst
-  const burst = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), glow(0xc9a8ff, 0.9));
+  const burst = new THREE.Mesh(sphereGeo(0.2, 12, 10), glow(0xc9a8ff, 0.9));
   burst.position.copy(b);
   scene.add(burst);
   tween(260, (t) => {
@@ -102,7 +116,7 @@ export async function coneFx(scene, origin, tiles, kind = 'fire') {
     for (let k = 0; k < 4; k++) {
       const color = (fear ? [0xc9a6ff, 0x8a4fe0, 0x5a2aa8, 0x7a3fd0]
         : frost ? [0xbfe6ff, 0x6cb8f0, 0x4a98e0, 0x9fd4ff] : [0xffd36b, 0xff9a3c, 0xff5a1a, 0xff7a1a])[k];
-      const m = new THREE.Mesh(frost ? new THREE.SphereGeometry(0.17, 8, 6) : new THREE.ConeGeometry(0.16, 0.55, 7), glow(color, 0));
+      const m = new THREE.Mesh(frost ? sphereGeo(0.17, 8, 6) : coneGeo(0.16, 0.55, 7), glow(color, 0));
       m.position.set(t.x + (Math.random() - 0.5) * 0.6, 0.2, t.z + (Math.random() - 0.5) * 0.6);
       m.userData = { delay: d * 0.12 + Math.random() * 0.08, h: 0.6 + Math.random() * 0.7 };
       group.add(m);
@@ -134,7 +148,7 @@ export async function mistFx(scene, at) {
   group.position.set(at.x, 0, at.z);
   scene.add(group);
   const puffs = Array.from({ length: 22 }, () => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), glow(0xcfd8ff, 0));
+    const m = new THREE.Mesh(sphereGeo(0.12, 8, 6), glow(0xcfd8ff, 0));
     const a = Math.random() * Math.PI * 2;
     m.userData = { a, r: 0.15 + Math.random() * 0.25, y: Math.random() * 0.9, spin: 2 + Math.random() * 2 };
     group.add(m);
@@ -182,7 +196,7 @@ export async function healFx(scene, at) {
   group.position.set(at.x, 0, at.z);
   scene.add(group);
   const motes = Array.from({ length: 16 }, (_, i) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), glow(0x7dff9a, 0));
+    const m = new THREE.Mesh(sphereGeo(0.045, 6, 5), glow(0x7dff9a, 0));
     m.userData = { a: (i / 16) * Math.PI * 2, d: Math.random() * 0.3 };
     group.add(m);
     return m;

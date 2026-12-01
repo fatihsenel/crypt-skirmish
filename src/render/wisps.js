@@ -140,15 +140,23 @@ export class Wisps {
   }
 
   tick(t) {
-    if (this.dirty) this.rebuild();
     const still = calm();
+    if (this.dirty) {
+      this.rebuild();
+      this.needsSync = true;
+    }
+    if (still && !this.needsSync && !this.board.fogDirty) return;
+    this.needsSync = this.board.fogDirty;
     let n = 0;
-    this.list = this.list.filter((w) => {
+    let write = 0;
+    for (let i = 0; i < this.list.length; i++) {
+      const w = this.list[i];
       const dark = w.b ? w.b.f : 0; // the unseen side (no cell: off the drawn map)
       const want = (w.base ?? ALPHA) * w.a.f * (1 - dark);
       w.alpha = want;
-      if (w.gone && want < 0.01) return false;
-      if (want < 0.005) return true;
+      if (w.gone && want < 0.01) continue;
+      this.list[write++] = w;
+      if (want < 0.005) continue;
       const k = still ? 0 : 1;
       const breathe = Math.sin(t * 0.5 + w.ph);
       // Curling out of the dark and back: along the edge's normal, and a little along it.
@@ -163,11 +171,14 @@ export class Wisps {
       this.mesh.setMatrixAt(n, this.m.compose(this.p, this.q, this.s));
       this.mesh.instanceColor.setXYZ(n, want * (1 - g.clear) * (0.85 + 0.15 * Math.sin(t * 0.7 + w.ph * 2) * k), 0, 0);
       n++;
-      return true;
-    });
+    }
+    this.list.length = write;
+    const prevCount = this.mesh.count;
     this.mesh.count = n;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.mesh.instanceColor.needsUpdate = true;
+    if (n > 0 || prevCount > 0) {
+      this.mesh.instanceMatrix.needsUpdate = true;
+      this.mesh.instanceColor.needsUpdate = true;
+    }
   }
 
   dispose() {

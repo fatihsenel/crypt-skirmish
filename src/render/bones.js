@@ -8,12 +8,14 @@ import { mergeMeshes } from './merge.js';
 
 const BONE = new THREE.MeshStandardMaterial({ color: 0xd6ccb2, roughness: 0.85 });
 const DARK = new THREE.MeshStandardMaterial({ color: 0x1c1712, roughness: 1 });
-const SHAFT = new THREE.CylinderGeometry(0.018, 0.018, 1, 6).rotateZ(Math.PI / 2);
-const KNOB = new THREE.SphereGeometry(0.03, 6, 5);
-const RIB = new THREE.TorusGeometry(0.09, 0.012, 4, 10, Math.PI * 0.9).rotateX(Math.PI / 2);
-const SKULL = new THREE.SphereGeometry(0.075, 10, 8);
-const JAW = new THREE.BoxGeometry(0.08, 0.03, 0.06);
-const EYE = new THREE.SphereGeometry(0.018, 5, 4);
+BONE.userData.shared = DARK.userData.shared = true;
+const shared = (g) => { g.userData.shared = true; return g; };
+const SHAFT = shared(new THREE.CylinderGeometry(0.018, 0.018, 1, 6).rotateZ(Math.PI / 2));
+const KNOB = shared(new THREE.SphereGeometry(0.03, 6, 5));
+const RIB = shared(new THREE.TorusGeometry(0.09, 0.012, 4, 10, Math.PI * 0.9).rotateX(Math.PI / 2));
+const SKULL = shared(new THREE.SphereGeometry(0.075, 10, 8));
+const JAW = shared(new THREE.BoxGeometry(0.08, 0.03, 0.06));
+const EYE = shared(new THREE.SphereGeometry(0.018, 5, 4));
 
 /** A long bone `len` long, lying along x. */
 function longBone(len) {

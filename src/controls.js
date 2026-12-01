@@ -59,18 +59,28 @@ export function createControls(deps) {
   });
   stage.dom.addEventListener('contextmenu', (ev) => ev.pointerType !== 'mouse' && touching && ev.preventDefault());
 
-  stage.dom.addEventListener('pointermove', (ev) => {
-    if (ev.pointerType !== 'mouse' || deps.photo()) return;
+  let moveRaf = 0;
+  let lastMoveEv = null;
+  const handleMove = () => {
+    moveRaf = 0;
+    const ev = lastMoveEv;
+    if (!ev || deps.photo()) return;
     putCursorAway(); // the mouse has the cursor again
-    const t = pickForMove(ev);
+    const throughAllies = heroTurn() && !deps.selected();
+    const t = throughAllies ? pickForMove(ev) : pickTile(ev);
     if (t?.x === hovered()?.x && t?.z === hovered()?.z) return;
     deps.setHovered(t);
     // The character card for a figure the mouse rests on, whoever's turn it is (an ally's
     // too when the move preview looks through them).
-    const f = game() && !game().over ? pickTile(ev) : null;
+    const f = game() && !game().over ? (throughAllies ? pickTile(ev) : t) : null;
     const who = f ? deps.visibleUnitAt(f.x, f.z) : null;
     hud.hoverUnit(game(), who, () => unitRect(who));
     if (heroTurn()) deps.refresh();
+  };
+  stage.dom.addEventListener('pointermove', (ev) => {
+    if (ev.pointerType !== 'mouse' || deps.photo()) return;
+    lastMoveEv = ev;
+    moveRaf ||= requestAnimationFrame(handleMove);
   });
 
   stage.dom.addEventListener('pointerleave', (ev) => {

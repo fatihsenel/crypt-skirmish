@@ -51,9 +51,12 @@ export function dissolvable(material, color) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vDissolvePos;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvDissolvePos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    const rim = 'float dn = dNoise(vDissolvePos * 9.0) * 0.65 + dNoise(vDissolvePos * 23.0) * 0.35;\n'
-      + 'if (uDissolve > 0.0 && dn < uDissolve) discard;\n'
-      + 'float dRim = uDissolve > 0.0 ? (1.0 - smoothstep(uDissolve, uDissolve + 0.06, dn)) * uDissolveGlow : 0.0;\n';
+    const rim = 'float dRim = 0.0;\n'
+      + 'if (uDissolve > 0.0) {\n'
+      + '  float dn = dNoise(vDissolvePos * 9.0) * 0.65 + dNoise(vDissolvePos * 23.0) * 0.35;\n'
+      + '  if (dn < uDissolve) discard;\n'
+      + '  dRim = (1.0 - smoothstep(uDissolve, uDissolve + 0.06, dn)) * uDissolveGlow;\n'
+      + '}\n';
     let frag = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${NOISE}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${rim}`);

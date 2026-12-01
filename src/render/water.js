@@ -211,17 +211,22 @@ export class Water {
   tick(t) {
     if (!this.light) return;
     if (!calm()) this.light.material.uniforms.time.value = t;
+    if (!this.board.fogDirty && this.fogSynced) return;
+    this.fogSynced = !this.board.fogDirty;
     const fog = this.light.geometry.attributes.fog;
     let changed = false;
+    let any = false;
     this.tiles.forEach(([x, z], i) => {
       const f = this.board.cells.get(key(x, z))?.f ?? 0;
+      if (f > 0.01) any = true;
       if (fog.array[i * 4] === f) return;
       fog.array.fill(f, i * 4, i * 4 + 4);
       changed = true;
     });
     if (changed) fog.needsUpdate = true;
-    this.light.visible = fog.array.some((f) => f > 0.01);
+    this.light.visible = any;
   }
 }
 
 const DROP = new THREE.SphereGeometry(0.018, 5, 4);
+DROP.userData.shared = true;

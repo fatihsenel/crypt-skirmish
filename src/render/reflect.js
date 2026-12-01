@@ -104,19 +104,23 @@ export class WaterMirror {
   }
 
   /** Each frame: `fogAt(x, z)` is that tile's fog (0 unseen .. 1 in sight). */
-  tick(t, fogAt) {
+  tick(t, fogAt, fogDirty = true) {
     this.fresh = true;
     if (!calm()) this.mesh.material.uniforms.time.value = t;
+    if (!fogDirty && this.fogSynced) return;
+    this.fogSynced = !fogDirty;
     const fog = this.mesh.geometry.attributes.fog;
     let changed = false;
+    let any = false;
     this.tiles.forEach(([x, z], i) => {
       const f = fogAt(x, z);
+      if (f > 0.01) any = true;
       if (fog.array[i * 4] === f) return;
       fog.array.fill(f, i * 4, i * 4 + 4);
       changed = true;
     });
     if (changed) fog.needsUpdate = true;
-    this.mesh.visible = fog.array.some((f) => f > 0.01);
+    this.mesh.visible = any;
   }
 
   dispose() {

@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { mergeMeshes } from './merge.js';
+import { ditherable } from './dither.js';
 import { key } from '../game/grid.js';
 
 const FACE = 0.255; // the kit wall's face, out from the tile's middle
@@ -99,6 +100,7 @@ const iron = () => new THREE.MeshStandardMaterial({ color: 0x3a3836, metalness: 
 const BRICK = new THREE.BoxGeometry(0.2, 0.09, 0.1);
 const LINK = new THREE.TorusGeometry(0.048, 0.014, 5, 10);
 const RING = new THREE.TorusGeometry(0.075, 0.016, 6, 14);
+PLANE.userData.shared = BRICK.userData.shared = LINK.userData.shared = RING.userData.shared = true;
 
 /** Cracks running down the stone. */
 function addCracks(g, x, z) {
@@ -244,6 +246,7 @@ export function dressWalls(board, { skip = new Set(), avoid = [], candle = null 
         mergeMeshes(g); // one draw a material, not one a link (merge.js)
         board.group.add(g);
         board.addToCell(x, z, g);
+        g.traverse((o) => { if (o.isMesh && !Array.isArray(o.material)) ditherable(o.material); });
         if (!out.has(k)) out.set(k, []);
         out.get(k).push(g);
         taken.push({ x, z });

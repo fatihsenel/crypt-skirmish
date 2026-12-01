@@ -40,8 +40,9 @@ export function keepSpellLights(scene) {
     scene.add(l);
     pool.push(l);
   }
+  const lit = [];
   return () => {
-    const lit = [];
+    lit.length = 0;
     for (const s of live) {
       if (inScene(s)) lit.push(s);
       else if (performance.now() - s.born > 1000) live.delete(s); // its effect is over

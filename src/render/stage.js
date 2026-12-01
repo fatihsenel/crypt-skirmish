@@ -32,7 +32,10 @@ export function createStage(container, { width, height }) {
   scene.background = new THREE.Color(0x0d0b10);
   // Soft image-based lighting so metal (armor, blades) has something to reflect.
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const envScene = new RoomEnvironment();
+  scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+  envScene.dispose();
+  pmrem.dispose();
   scene.environmentIntensity = 0.35;
 
   // True isometric: camera on the (1,1,1) diagonal -> 45° yaw, ~35.26° pitch.
@@ -345,10 +348,28 @@ export function createStage(container, { width, height }) {
  * than stacking into a tower.
  */
 const nudged = new WeakMap(); // label element -> [dx, dy] px it is moved by
+const labelSig = new WeakMap(); // label element -> last transform/display/class/tag signature
+let lastLabelCount = -1;
 const SIDEWAYS = 70; // the furthest a label slides left or right of its figure
 function declutter(root) {
+  const nodes = root.querySelectorAll('.unit-label');
+  let changed = nodes.length !== lastLabelCount;
+  if (!changed) {
+    for (const el of nodes) {
+      const sig = `${el.style.display}|${el.style.transform}|${el.className}|${el.firstChild?.childNodes.length ?? 0}`;
+      if (labelSig.get(el) !== sig) {
+        changed = true;
+        break;
+      }
+    }
+  }
+  if (!changed) return;
+  lastLabelCount = nodes.length;
+  for (const el of nodes) {
+    labelSig.set(el, `${el.style.display}|${el.style.transform}|${el.className}|${el.firstChild?.childNodes.length ?? 0}`);
+  }
   const items = [];
-  for (const el of root.querySelectorAll('.unit-label')) {
+  for (const el of nodes) {
     if (el.style.display === 'none') continue;
     const r = el.getBoundingClientRect();
     if (!r.width) continue;

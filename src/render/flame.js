@@ -12,6 +12,7 @@ export const flameTime = { value: 0 };
 export const FLAME_GEO = (() => {
   const g = new THREE.PlaneGeometry(0.17, 0.21).translate(0, 0.065, 0);
   g.setAttribute('fuv', g.getAttribute('uv').clone());
+  g.userData.shared = true;
   return g;
 })();
 

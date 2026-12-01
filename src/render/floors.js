@@ -7,6 +7,7 @@ import { key } from '../game/grid.js';
 import { tween, calm, keepAwake } from './tween.js';
 
 const GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+GEO.userData.shared = true;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const tex = {};
 

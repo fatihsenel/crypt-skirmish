@@ -47,6 +47,7 @@ function shadowTexture() {
   return shadowMap;
 }
 const SHADOW_GEO = new THREE.PlaneGeometry(1.05, 1.05).rotateX(-Math.PI / 2);
+SHADOW_GEO.userData.shared = true;
 
 /** A dark soft disc on the floor under a figure's base. */
 export function contactShadow() {

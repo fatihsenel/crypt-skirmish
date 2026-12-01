@@ -26,6 +26,7 @@ const m4 = new THREE.Matrix4();
 const q = new THREE.Quaternion();
 const e = new THREE.Euler();
 const one = new THREE.Vector3(1, 1, 1);
+const scl = new THREE.Vector3();
 const none = new THREE.Vector3(0, 0, 0);
 const at = new THREE.Vector3();
 const col = new THREE.Color();
@@ -76,6 +77,7 @@ export class Clutter {
       this.meshes[kind] = mesh;
     }
     this.moving = false;
+    this.dirty = true;
   }
 
   /** A figure steps from tile `a` to `b`: pieces near where it treads are kicked ahead and aside. */
@@ -120,10 +122,14 @@ export class Clutter {
     }
   }
 
-  tick(dt) {
+  tick(dt, force = false) {
+    if (!this.moving && !this.dirty && !this.board.fogDirty && !force) return;
+    this.dirty = false;
     const cells = this.board.cells;
     dt = Math.min(dt, 0.05);
     let moving = false;
+    const matrixDirty = new Set();
+    const colorDirty = new Set();
     for (const p of this.pieces) {
       let dirty = false;
       if (p.vx || p.vz) {
@@ -156,7 +162,7 @@ export class Clutter {
       if (f !== p.f) {
         p.f = f;
         p.mesh.setColorAt(p.i, col.copy(p.base).multiplyScalar(f));
-        p.mesh.instanceColor.needsUpdate = true;
+        colorDirty.add(p.mesh);
         dirty = true;
       }
       if (y !== p.y) {
@@ -169,10 +175,12 @@ export class Clutter {
       if (KINDS[p.kind].roll) e.x = p.roll;
       q.setFromEuler(e);
       at.set(p.x, p.y, p.z);
-      m4.compose(at, q, f > 0.005 ? one.clone().multiplyScalar(p.scale) : none);
+      m4.compose(at, q, f > 0.005 ? scl.copy(one).multiplyScalar(p.scale) : none);
       p.mesh.setMatrixAt(p.i, m4);
-      p.mesh.instanceMatrix.needsUpdate = true;
+      matrixDirty.add(p.mesh);
     }
+    for (const m of colorDirty) m.instanceColor.needsUpdate = true;
+    for (const m of matrixDirty) m.instanceMatrix.needsUpdate = true;
     if (moving) keepAwake(100);
     this.moving = moving;
   }

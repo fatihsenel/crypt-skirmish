@@ -11,6 +11,7 @@ import { key } from '../game/grid.js';
 const VARIANTS = 3;
 const MAX = 80;
 const GEO = new THREE.PlaneGeometry(1, 1);
+GEO.userData.shared = true;
 const FACES = [[-1, 0], [0, -1]]; // the walls at -x and -z of a floor tile face the camera
 
 const maps = { soot: [], crack: [], splat: [], dust: [] };

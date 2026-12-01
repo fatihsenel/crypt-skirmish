@@ -8,7 +8,7 @@ import { Motes } from './motes.js';
 import { gust } from './gust.js';
 import { Marks } from './marks.js';
 import { Floors } from './floors.js';
-import { ditherable } from './dither.js';
+import { ditherable, ditherableInstanced } from './dither.js';
 import { Tracks } from './tracks.js';
 import { WaterMirror } from './reflect.js';
 import { Clutter } from './clutter.js';
@@ -18,7 +18,7 @@ import { Arrows } from './arrows.js';
 import { Wisps } from './wisps.js';
 import { Life } from './life.js';
 import { Critters } from './critters.js';
-import { kitReady, piece } from './dungeonKit.js';
+import { kitReady, piece, pieceSpec } from './dungeonKit.js';
 import { stoneSide, stoneTop, stoneBlock } from './stone.js';
 import { Haze } from './haze.js';
 import { inFront } from './view.js';
@@ -31,6 +31,7 @@ import { Water } from './water.js';
 import { stoneGrain } from './grain.js';
 import { FLAME_GEO, flameMaterial, flameShader, flameTime } from './flame.js';
 import { bounceLight, beginBounce, addBounce, endBounce } from './bounce.js';
+import { SpellLight } from './lights.js';
 
 /** Wall height when built from the tile kit (the pack's walls are 4 units: squashed to fit). */
 const KIT_WALL = 1.0;
@@ -131,40 +132,81 @@ function runes() {
   return runeMap;
 }
 
-/** A reusable set of flat tile overlays sharing one material. */
+/** A reusable set of flat tile overlays sharing one InstancedMesh. */
+const _tileM4 = new THREE.Matrix4();
+const _tmpCol = new THREE.Color();
+const _tmpM4 = new THREE.Matrix4();
+const _tmpPos = new THREE.Vector3();
+const _tmpQuat = new THREE.Quaternion();
+const _tmpScale = new THREE.Vector3();
+const ZERO_M16 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
+
+function disposeObj(obj) {
+  obj.removeFromParent();
+  obj.traverse((o) => {
+    if (!o.geometry?.userData?.shared) o.geometry?.dispose();
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) if (m && !m.userData?.shared) m.dispose();
+  });
+}
+
 class TileLayer {
   constructor(parent, material, size = 0.9, y = 0.012) {
     this.parent = parent;
     this.material = material;
     this.geometry = new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2);
     this.y = y;
-    this.meshes = [];
+    this.last = [];
+    this.mesh = null;
+    this.cap = 0;
+  }
+
+  get count() {
+    return this.mesh?.visible ? this.mesh.count : 0;
   }
 
   set(tiles) {
     this.last = tiles;
-    tiles.forEach((t, i) => {
-      let m = this.meshes[i];
-      if (!m) {
-        m = new THREE.Mesh(this.geometry, this.material);
-        m.renderOrder = 2;
-        this.parent.add(m);
-        this.meshes.push(m);
+    if (!tiles.length) {
+      if (this.mesh) {
+        this.mesh.count = 0;
+        this.mesh.visible = false;
       }
-      m.position.set(t.x, this.y + liftAt(t.x, t.z), t.z);
-      m.visible = true;
-    });
-    for (let i = tiles.length; i < this.meshes.length; i++) this.meshes[i].visible = false;
+      return;
+    }
+    if (!this.mesh || tiles.length > this.cap) {
+      const cap = Math.max(16, tiles.length, this.cap * 2);
+      if (this.mesh) {
+        this.parent.remove(this.mesh);
+        this.mesh.dispose();
+      }
+      this.mesh = new THREE.InstancedMesh(this.geometry, this.material, cap);
+      this.mesh.renderOrder = 2;
+      this.mesh.frustumCulled = false;
+      this.mesh.raycast = () => {};
+      this.parent.add(this.mesh);
+      this.cap = cap;
+    }
+    this.mesh.visible = true;
+    this.mesh.count = tiles.length;
+    for (let i = 0; i < tiles.length; i++) {
+      const t = tiles[i];
+      _tileM4.makeTranslation(t.x, this.y + liftAt(t.x, t.z), t.z);
+      this.mesh.setMatrixAt(i, _tileM4);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
   }
 
   clear() {
-    this.set([]);
+    if (this.last.length) this.set([]);
   }
 }
 
-const DEBRIS_GEO = new THREE.BoxGeometry(1, 1, 1);
-const TOP_GEO = new THREE.PlaneGeometry(0.99, 0.99).rotateX(-Math.PI / 2);
-const PLANK_GEO = new THREE.BoxGeometry(0.46, 0.02, 0.2);
+const sharedGeo = (g) => { g.userData.shared = true; return g; };
+const DEBRIS_GEO = sharedGeo(new THREE.BoxGeometry(1, 1, 1));
+const TOP_GEO = sharedGeo(new THREE.PlaneGeometry(0.99, 0.99).rotateX(-Math.PI / 2));
+const PLANK_GEO = sharedGeo(new THREE.BoxGeometry(0.46, 0.02, 0.2));
 
 /** Rules 12: a wooden ladder `tall` high, leaning on a cliff's face (its foot at the origin, facing +z). */
 function ladderMesh(tall) {
@@ -187,7 +229,7 @@ function ladderMesh(tall) {
 // Ambient occlusion, baked: a dark strip on the floor along the foot of each wall and ledge,
 // darkest at the stone. Drawn once with the room, under the highlights; no cost per frame.
 const AO_DEPTH = 0.55; // how far into the tile the shade reaches
-const AO_GEO = new THREE.PlaneGeometry(1, AO_DEPTH).rotateX(-Math.PI / 2);
+const AO_GEO = sharedGeo(new THREE.PlaneGeometry(1, AO_DEPTH).rotateX(-Math.PI / 2));
 let aoMat = null;
 function aoMaterial() {
   if (aoMat) return aoMat;
@@ -259,7 +301,7 @@ function bannerSpots(grid, torches) {
   return spots;
 }
 
-const WATER_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const WATER_GEO = sharedGeo(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
 
 /**
  * Ripples for shallow water: a tileable normal map (sine waves of whole periods, so tile meets
@@ -343,14 +385,14 @@ function shoreTexture() {
   shoreMap.colorSpace = THREE.SRGBColorSpace;
   return shoreMap;
 }
-const SHORE_GEO = new THREE.PlaneGeometry(1, 0.16).rotateX(-Math.PI / 2).translate(0, 0, 0.08);
+const SHORE_GEO = sharedGeo(new THREE.PlaneGeometry(1, 0.16).rotateX(-Math.PI / 2).translate(0, 0, 0.08));
 // The lower hall of a room on two floors: a cool shadow over its floor.
 const LOWER_MAT = new THREE.MeshBasicMaterial({ color: 0x061224, transparent: true, opacity: 0.5, depthWrite: false });
 // A chasm's sides: a rock face wherever the hole meets solid ground (none between two chasm
 // tiles, so a wide chasm is one pit), fading into black with depth (vertex colours, darkest at
 // the bottom), over a layer of cold mist and a black floor far down.
 const SHAFT_DEPTH = 2.2;
-const SHAFT_GEO = new THREE.PlaneGeometry(1, SHAFT_DEPTH);
+const SHAFT_GEO = sharedGeo(new THREE.PlaneGeometry(1, SHAFT_DEPTH));
 {
   const pos = SHAFT_GEO.attributes.position;
   const col = new Float32Array(pos.count * 3);
@@ -533,13 +575,17 @@ export class Board {
     const capGeo = new THREE.BoxGeometry(1.02, 0.08, 1.02);
     const capMat = new THREE.MeshStandardMaterial({ color: 0x86807a, roughness: 0.85 });
 
-    // Fog of war: every tile keeps its own materials so it can be dimmed on its own.
+    // Fog of war: every tile keeps its own materials so it can be dimmed on its own,
+    // or shares an InstancedMesh whose instanceColor carries the tile's brightness.
     // f = current brightness (0 unseen, REMEMBERED, 1 in view), eased toward `target`.
     this.cells = new Map();
     this.explored = new Set();
     this.fogDirty = false;
     this.walls = [];
     this.fadeSources = null; // () => [{x, z}]: figures that walls should not hide
+    this._batches = new Map();
+    this.instMeshes = [];
+    this.instShores = [];
 
     this.kit = kitReady();
     for (let z = 0; z < grid.height; z++) {
@@ -559,6 +605,8 @@ export class Board {
           cap.receiveShadow = true;
           this.group.add(wall, cap);
           this.addToCell(x, z, wall, cap);
+          ditherable(wall.material);
+          ditherable(cap.material);
           this.walls.push({ x, z, meshes: [wall, cap], opacity: 1 });
         } else if (!grid.chasms.has(key(x, z)) && !grid.stairs.some((s) => s.x === x && s.z === z) && !grid.links.has(key(x, z))) {
           const tile = new THREE.Mesh(floorGeo, floorMats[(x + z) % 2]);
@@ -583,17 +631,14 @@ export class Board {
       const [x, z] = k.split(',').map(Number);
       const steps = Math.max(1, Math.round(top / (top === LEDGE ? LEDGE : STEP)));
       if (!geos.has(top)) geos.set(top, stoneBlock(top, steps));
-      const block = new THREE.Mesh(geos.get(top), side);
-      block.position.set(x, top / 2, z);
-      block.castShadow = block.receiveShadow = true;
-      block.userData.tile = { x, z };
-      const cap = new THREE.Mesh(TOP_GEO, flags);
-      cap.position.set(x, top + 0.002, z);
-      cap.receiveShadow = true;
-      cap.userData.tile = { x, z };
-      this.group.add(block, cap);
-      this.addToCell(x, z, block, cap);
-      this.raised.push(block, cap);
+      _tmpM4.makeTranslation(x, top / 2, z);
+      this.queueInst(`raised:${top}`, x, z, geos.get(top), side, _tmpM4, {
+        castShadow: true, receiveShadow: true, pickable: true, tile: { x, z }, notFloor: true,
+      });
+      _tmpM4.makeTranslation(x, top + 0.002, z);
+      this.queueInst('raised-cap', x, z, TOP_GEO, flags, _tmpM4, {
+        receiveShadow: true, pickable: true, tile: { x, z }, notFloor: true,
+      });
     }
     for (const [k, to] of grid.ladders ?? []) {
       const [x, z] = k.split(',').map(Number);
@@ -620,26 +665,23 @@ export class Board {
     for (let z = 0; z < grid.height; z++) for (let x = 0; x < grid.width; x++) this.addAO(x, z);
 
     // Shallow water: a dark, glossy sheet just over the floor.
+    const shoreMat = new THREE.MeshBasicMaterial({ map: shoreTexture(), transparent: true, depthWrite: false, opacity: 0.5 });
     for (const k of grid.water) {
       const [x, z] = k.split(',').map(Number);
       const sheet = new THREE.Mesh(waterSheet(grid, x, z), waterMaterial());
       sheet.position.set(x, 0.035, z);
       sheet.receiveShadow = true;
       this.group.add(sheet);
-      const parts = [sheet];
+      this.addToCell(x, z, sheet);
       // A pale line where the water meets dry stone, lapping in and out (the board's tick).
       for (const [dx, dz] of DIRS4) {
         if (grid.water.has(key(x + dx, z + dz))) continue;
-        const shore = new THREE.Mesh(SHORE_GEO, new THREE.MeshBasicMaterial({ map: shoreTexture(), transparent: true, depthWrite: false, opacity: 0.5 }));
-        shore.position.set(x + dx * 0.5, 0.037, z + dz * 0.5);
-        shore.rotation.y = Math.atan2(-dx, -dz); // its bright edge on the stone, fading into the pool
-        shore.raycast = () => {};
-        shore.userData.shore = (x + z) * 0.7;
-        this.group.add(shore);
-        parts.push(shore);
-        (this.shores ??= []).push(shore);
+        _tmpPos.set(x + dx * 0.5, 0.037, z + dz * 0.5);
+        _tmpQuat.setFromAxisAngle(_tmpScale.set(0, 1, 0), Math.atan2(-dx, -dz));
+        _tmpScale.set(1, 1, 1);
+        _tmpM4.compose(_tmpPos, _tmpQuat, _tmpScale);
+        this.queueInst('shore', x, z, SHORE_GEO, shoreMat, _tmpM4, { shorePhase: (x + z) * 0.7, notFloor: true });
       }
-      this.addToCell(x, z, ...parts);
     }
 
     // A room on two floors: the lower hall lies in a cooler shadow, and a flight of steps leads
@@ -647,11 +689,10 @@ export class Board {
     for (const k of grid.lower) {
       if (grid.links.has(k)) continue;
       const [x, z] = k.split(',').map(Number);
-      const shade = new THREE.Mesh(WATER_GEO, LOWER_MAT);
-      shade.position.set(x, 0.006, z);
-      this.group.add(shade);
-      this.addToCell(x, z, shade);
+      _tmpM4.makeTranslation(x, 0.006, z);
+      this.queueInst('lower-shade', x, z, WATER_GEO, LOWER_MAT, _tmpM4);
     }
+    this.flushInstanced();
     this.ghost = { which: null, k: 0, target: 0 }; // the floor a figure leaves by the stairs (focusFloor)
     this.flights = new Map(); // key -> { dx, dz, down }: which way each flight of steps runs
     for (const { down, up } of grid.stairways) {
@@ -742,21 +783,31 @@ export class Board {
         flame.scale.set(0.55, 0.8 + Math.sin(t * 13 + seed) * 0.08 * sway, 0.55);
         if (cam) flame.quaternion.copy(cam.quaternion);
       }
-      for (const { light, seed, cell } of this.candles) {
-        light.intensity = (1.1 + Math.sin(t * 11 + seed) * 0.15 * sway) * cell.f * this.torchDim;
-      }
       for (const b of this.braziers.values()) {
         if (!b.lit) continue;
         b.light.intensity = (3 + (Math.sin(t * 8 + b.seed) * 0.5 + Math.sin(t * 19 + b.seed) * 0.3) * sway) * b.cell.f * this.torchDim;
         b.coals.material.emissiveIntensity = 1.6 * b.cell.f; // no glow from a room not yet seen
       }
-      this.tickBounce();
+      this.tickBounce(t, sway);
       if (this.fireLit) this.fire.material.opacity = 0.8 + Math.sin(t * 6) * 0.1 + Math.sin(t * 15) * 0.06;
       if (this.stairs?.lit) this.stairs.light.intensity = 3 + Math.sin(t * 3) * 0.8;
       this.motes.tick(t, dt);
       if (ripples && sway) ripples.offset.set(t * 0.025, t * 0.016); // the water's ripples drift
-      if (sway) for (const s of this.shores ?? []) s.scale.z = 0.8 + 0.25 * Math.sin(t * 1.3 + s.userData.shore);
-      this.mirror?.tick(t, (x, z) => this.cells.get(key(x, z))?.f ?? 0);
+      if (sway && this.instShores.length) {
+        const dirtyShores = new Set();
+        for (const s of this.instShores) {
+          if (s.entry.removed || !s.entry.visible) continue;
+          const k = 0.8 + 0.25 * Math.sin(t * 1.3 + s.phase);
+          const arr = s.mesh.instanceMatrix.array;
+          const o = s.idx * 16;
+          arr[o + 8] = s.m16[8] * k;
+          arr[o + 9] = s.m16[9] * k;
+          arr[o + 10] = s.m16[10] * k;
+          dirtyShores.add(s.mesh);
+        }
+        for (const m of dirtyShores) m.instanceMatrix.needsUpdate = true;
+      }
+      this.mirror?.tick(t, (x, z) => this.cells.get(key(x, z))?.f ?? 0, this.fogDirty);
       this.clutter?.tick(dt);
       this.wisps.tick(t);
       this.life?.tick(t, dt);
@@ -840,10 +891,19 @@ export class Board {
         home.add(o);
         objs.push({ o, y: o.position.y });
       }
-      tiles.push({ k, delay, objs });
+      const insts = cell.insts.filter((e) => !e.removed);
+      tiles.push({ k, cell, delay, objs, insts });
       rising.set(k, -RISE_DROP);
       for (const { o, y } of objs) o.position.y = y - RISE_DROP;
+      if (cell.f > 0.005) {
+        for (const e of insts) e.mesh.instanceMatrix.array[e.idx * 16 + 13] = e.baseY - RISE_DROP;
+      }
     }
+    const dirtyRise = new Set();
+    for (const { cell, insts } of tiles) {
+      if (cell.f > 0.005) for (const e of insts) dirtyRise.add(e.mesh);
+    }
+    for (const m of dirtyRise) m.instanceMatrix.needsUpdate = true;
     const layers = Object.values(this).filter((v) => v instanceof TileLayer);
     const total = RISE_MAX_DELAY + RISE_MS;
     this.riseEnds += total; // when the monsters may come on (main.js)
@@ -852,19 +912,37 @@ export class Board {
     tween(total, (t) => {
       if (this.riseId !== id) return;
       const ms = t * total;
-      for (const { k, delay, objs } of tiles) {
+      dirtyRise.clear();
+      for (const { k, cell, delay, objs, insts } of tiles) {
         const p = Math.min(1, Math.max(0, (ms - delay) / RISE_MS));
         const off = p >= 1 ? 0 : -RISE_DROP * (1 - settle(p));
         if (off === 0) rising.delete(k);
         else rising.set(k, off);
         for (const { o, y } of objs) o.position.y = y + off;
+        if (cell.f > 0.005) {
+          for (const e of insts) {
+            e.mesh.instanceMatrix.array[e.idx * 16 + 13] = e.baseY + off;
+            dirtyRise.add(e.mesh);
+          }
+        }
       }
-      for (const l of layers) l.set(l.last ?? []); // the highlights ride up with their tiles
+      for (const m of dirtyRise) m.instanceMatrix.needsUpdate = true;
+      for (const l of layers) if (l.last?.length) l.set(l.last); // the highlights ride up with their tiles
     }, linear).then(() => {
       if (this.riseId !== id) return;
       rising.clear();
-      for (const { objs } of tiles) for (const { o, y } of objs) o.position.y = y;
-      for (const l of layers) l.set(l.last ?? []);
+      dirtyRise.clear();
+      for (const { cell, objs, insts } of tiles) {
+        for (const { o, y } of objs) o.position.y = y;
+        if (cell.f > 0.005) {
+          for (const e of insts) {
+            e.mesh.instanceMatrix.array[e.idx * 16 + 13] = e.baseY;
+            dirtyRise.add(e.mesh);
+          }
+        }
+      }
+      for (const m of dirtyRise) m.instanceMatrix.needsUpdate = true;
+      for (const l of layers) if (l.last?.length) l.set(l.last);
     });
   }
 
@@ -912,7 +990,7 @@ export class Board {
   setFog(keys) {
     const want = new Set(keys ?? []);
     for (const p of [...this.fogPuffs.children]) {
-      if (!want.has(p.userData.k)) this.fogPuffs.remove(p);
+      if (!want.has(p.userData.k)) disposeObj(p);
       else want.delete(p.userData.k);
     }
     const m = mat(0xc8ccd0, { transparent: true, opacity: 0.82, depthWrite: false, roughness: 1 });
@@ -1001,7 +1079,9 @@ export class Board {
   breakCrack(x, z) {
     const k = key(x, z);
     if (!this.cracks.delete(k)) return;
-    for (const o of this.cells.get(k)?.objects ?? []) o.visible = false;
+    const cell = this.cells.get(k);
+    for (const o of cell?.objects ?? []) o.visible = false;
+    for (const e of cell?.insts ?? []) this.hideInst(e);
     this.addShaft(x, z);
     this.fogDirty = true;
   }
@@ -1010,12 +1090,12 @@ export class Board {
    * The baked shade on floor tile (x, z): a strip along each side that meets a wall (or a
    * ledge it stands below), starting at the wall's face (the kit's walls are half a tile thick).
    */
-  addAO(x, z) {
+  addAO(x, z, immediate = false) {
     const g = this.grid;
     const k = key(x, z);
     if (g.isWall(x, z) || g.chasms.has(k) || g.links.has(k) || g.stairs.some((s) => s.x === x && s.z === z)) return;
     const high = ledgeAt(x, z);
-    const strips = [];
+    const entries = [];
     for (const [dx, dz] of DIRS4) {
       const nx = x + dx;
       const nz = z + dz;
@@ -1024,17 +1104,24 @@ export class Board {
       const ledge = ledgeAt(nx, nz) > high;
       if (!wall && !ledge) continue;
       const face = wall && this.kit ? 0.75 : 0.5; // from this tile's centre
-      const strip = new THREE.Mesh(AO_GEO, aoMaterial());
       const off = face - AO_DEPTH / 2;
-      strip.position.set(x + dx * off, high + 0.005, z + dz * off);
-      strip.rotation.y = Math.atan2(-dx, -dz); // the dark edge (the plane's far side) toward the wall
-      strip.renderOrder = -1;
-      strips.push(strip);
+      if (immediate) {
+        const strip = new THREE.Mesh(AO_GEO, aoMaterial());
+        strip.position.set(x + dx * off, high + 0.005, z + dz * off);
+        strip.rotation.y = Math.atan2(-dx, -dz); // the dark edge (the plane's far side) toward the wall
+        strip.renderOrder = -1;
+        this.group.add(strip);
+        this.addToCell(x, z, strip);
+        entries.push({ type: 'obj', obj: strip });
+      } else {
+        _tmpPos.set(x + dx * off, high + 0.005, z + dz * off);
+        _tmpQuat.setFromAxisAngle(_tmpScale.set(0, 1, 0), Math.atan2(-dx, -dz));
+        _tmpScale.set(1, 1, 1);
+        _tmpM4.compose(_tmpPos, _tmpQuat, _tmpScale);
+        entries.push({ type: 'inst', record: this.queueInst('ao', x, z, AO_GEO, aoMaterial(), _tmpM4, { renderOrder: -1 }) });
+      }
     }
-    if (!strips.length) return;
-    this.group.add(...strips);
-    this.addToCell(x, z, ...strips);
-    this.ao.set(k, strips);
+    if (entries.length) this.ao.set(k, entries);
   }
 
   /** The shade on (x, z) drawn afresh (a wall beside it opened). */
@@ -1043,35 +1130,119 @@ export class Board {
     const old = this.ao.get(k);
     if (old) {
       const cell = this.cells.get(k);
-      for (const o of old) {
-        this.group.remove(o);
-        if (cell) cell.objects = cell.objects.filter((p) => p !== o);
+      for (const e of old) {
+        if (e.type === 'inst') {
+          this.hideInst(e.record.entry);
+          if (cell) cell.insts = cell.insts.filter((p) => p !== e.record.entry);
+        } else {
+          disposeObj(e.obj);
+          if (cell) cell.objects = cell.objects.filter((p) => p !== e.obj);
+        }
       }
       this.ao.delete(k);
     }
-    this.addAO(x, z);
+    this.addAO(x, z, true);
   }
 
   /** This frame's bounce light (bounce.js): the floor lit by each torch and brazier, flickering
    * with it, and each pool, all as bright as their tile is seen. */
-  tickBounce() {
+  tickBounce(t = 0, sway = 1) {
     beginBounce();
     for (const b of this.braziers.values()) if (b.lit) addBounce(b.g.position.x, 0.25, b.g.position.z, b.light.color, b.light.intensity * 0.07, 2.8);
-    for (const t of this.torches) addBounce(t.floor.x, liftAt(Math.round(t.floor.x), Math.round(t.floor.z)) + 0.2, t.floor.z, t.light.color, t.light.intensity * 0.06, 2.6);
+    for (const t2 of this.torches) addBounce(t2.floor.x, liftAt(Math.round(t2.floor.x), Math.round(t2.floor.z)) + 0.2, t2.floor.z, t2.light.color, t2.light.intensity * 0.06, 2.6);
     for (const p of this.pools) {
       const f = this.cells.get(p.k)?.f ?? 0;
       addBounce(p.x, 0.3, p.z, POOL_BOUNCE, 0.22 * f, p.reach);
     }
+    for (const c of this.candles) {
+      const f = c.cell?.f ?? 0;
+      if (f <= 0.01) continue;
+      const flick = 1 + Math.sin(t * 11 + c.seed) * 0.14 * sway;
+      addBounce(c.x + 0.1, 0.95, c.z + 0.08, 0xffb060, 0.28 * flick * f * this.torchDim, 2.4);
+    }
     endBounce();
   }
 
-  addToCell(x, z, ...objects) {
+  ensureCell(x, z) {
     const k = key(x, z);
     let cell = this.cells.get(k);
     if (!cell) {
-      cell = { objects: [], mats: [], f: 1, target: 1 };
+      cell = { objects: [], mats: [], insts: [], f: 1, target: 1 };
       this.cells.set(k, cell);
     }
+    return cell;
+  }
+
+  queueInst(batchKey, x, z, geo, material, matrix, opts = {}) {
+    const cell = this.ensureCell(x, z);
+    let batch = this._batches.get(batchKey);
+    if (!batch) {
+      batch = { geo, material, castShadow: !!opts.castShadow, receiveShadow: !!opts.receiveShadow, renderOrder: opts.renderOrder ?? 0, dither: !!opts.dither, pickable: !!opts.pickable, notFloor: !!opts.notFloor, items: [] };
+      this._batches.set(batchKey, batch);
+    }
+    const rec = { cell, matrix: matrix.clone(), tile: opts.tile ?? null, shorePhase: opts.shorePhase ?? null, wallRec: opts.wallRec ?? null, entry: null };
+    batch.items.push(rec);
+    return rec;
+  }
+
+  flushInstanced() {
+    for (const b of this._batches.values()) {
+      const n = b.items.length;
+      if (!n) continue;
+      const m = b.material.clone();
+      delete m.userData.shared;
+      if (m.userData.grain) stoneGrain(m, m.userData.grain);
+      bounceLight(m);
+      let geo = b.geo;
+      let fadeAttr = null;
+      if (b.dither) {
+        ditherableInstanced(m);
+        geo = b.geo.clone();
+        delete geo.userData.shared;
+        fadeAttr = new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1);
+        geo.setAttribute('aFade', fadeAttr);
+      }
+      const mesh = new THREE.InstancedMesh(geo, m, n);
+      mesh.castShadow = b.castShadow;
+      mesh.receiveShadow = b.receiveShadow;
+      mesh.renderOrder = b.renderOrder;
+      mesh.frustumCulled = false;
+      if (b.notFloor) mesh.userData.notFloor = true;
+      if (b.pickable) {
+        mesh.userData.tiles = b.items.map((it) => it.tile);
+        this.raised.push(mesh);
+      } else {
+        mesh.raycast = () => {};
+      }
+      b.items.forEach((it, idx) => {
+        mesh.setMatrixAt(idx, it.matrix);
+        mesh.setColorAt(idx, _tmpCol.setScalar(1));
+        const entry = { mesh, idx, m16: Array.from(it.matrix.elements), baseY: it.matrix.elements[13], visible: true, removed: false };
+        it.entry = entry;
+        it.cell.insts.push(entry);
+        it.cell.applied = null;
+        if (it.wallRec) it.wallRec.insts.push({ entry, mesh, idx, fadeAttr });
+        if (it.shorePhase != null) this.instShores.push({ entry, mesh, idx, m16: entry.m16, phase: it.shorePhase });
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
+      this.group.add(mesh);
+      this.instMeshes.push(mesh);
+      this.fogDirty = true;
+    }
+    this._batches.clear();
+  }
+
+  hideInst(entry) {
+    if (!entry || entry.removed) return;
+    entry.removed = true;
+    entry.visible = false;
+    entry.mesh.instanceMatrix.array.set(ZERO_M16, entry.idx * 16);
+    entry.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  addToCell(x, z, ...objects) {
+    const cell = this.ensureCell(x, z);
     cell.applied = null; // the fog is applied to the new parts on the next tick
     this.fogDirty = true; // even when nothing else is easing (parts added after the first fog)
     for (const obj of objects) {
@@ -1079,6 +1250,7 @@ export class Board {
       obj.traverse((o) => {
         if (!o.isMesh) return;
         o.material = o.material.clone();
+        delete o.material.userData.shared;
         if (o.material.userData.grain) stoneGrain(o.material, o.material.userData.grain);
         if (o.material.userData.flame) flameShader(o.material);
         bounceLight(o.material); // the warm and cool light off torches' floors and pools (bounce.js)
@@ -1151,6 +1323,8 @@ export class Board {
       moving = true;
       ghostly = true; // every cell on that floor is coloured afresh
     }
+    const dirtyColors = new Set();
+    const dirtyMats = new Set();
     for (const [ck, cell] of this.cells) {
       if (ghostly) cell.applied = null;
       if (cell.delay > 0) { // waiting for the wave to reach it (setVision)
@@ -1170,8 +1344,31 @@ export class Board {
         m.color.copy(base).multiplyScalar(cell.f);
         if (ghost) m.color.multiply(GHOST_TINT);
       }
-      for (const o of cell.objects) o.visible = cell.f > 0.005;
+      const vis = cell.f > 0.005;
+      for (const o of cell.objects) o.visible = vis;
+      if (cell.insts.length) {
+        _tmpCol.setScalar(cell.f);
+        if (ghost) _tmpCol.multiply(GHOST_TINT);
+        const yOff = rising.get(ck) ?? 0;
+        for (const inst of cell.insts) {
+          if (inst.removed) continue;
+          inst.mesh.setColorAt(inst.idx, _tmpCol);
+          dirtyColors.add(inst.mesh);
+          if (vis !== inst.visible || (vis && yOff)) {
+            inst.visible = vis;
+            if (vis) {
+              inst.mesh.instanceMatrix.array.set(inst.m16, inst.idx * 16);
+              if (yOff) inst.mesh.instanceMatrix.array[inst.idx * 16 + 13] = inst.baseY + yOff;
+            } else {
+              inst.mesh.instanceMatrix.array.set(ZERO_M16, inst.idx * 16);
+            }
+            dirtyMats.add(inst.mesh);
+          }
+        }
+      }
     }
+    for (const m of dirtyColors) m.instanceColor.needsUpdate = true;
+    for (const m of dirtyMats) m.instanceMatrix.needsUpdate = true;
     this.fogDirty = moving;
   }
 
@@ -1204,6 +1401,11 @@ export class Board {
           ditherable(o.material).value = w.opacity; // a screen door, not glass (dither.js)
           o.castShadow = !see;
         });
+      }
+      for (const inst of w.insts ?? []) {
+        if (inst.entry.removed) continue;
+        inst.fadeAttr.setX(inst.idx, w.opacity);
+        inst.fadeAttr.needsUpdate = true;
       }
     }
   }
@@ -1243,10 +1445,7 @@ export class Board {
       else if (hash(x, z, 7) > 0.55) kitPiece('box_small', 0.32, 0.04, -0.02, 0.55);
       else if (hash(x, z, 7) > 0.3 && this.candles.length < 6) {
         kitPiece('candle_lit', 0.3, 0.1, 0.08, 0.55);
-        const light = new THREE.PointLight(0xffb060, 1, 2.6, 2);
-        light.position.set(x + 0.1, 0.95, z + 0.08);
-        this.group.add(light);
-        this.candles.push({ light, seed: hash(x, z, 8) * 10, cell: null, x, z });
+        this.candles.push({ seed: hash(x, z, 8) * 10, cell: null, x, z });
       }
     } else {
       if (!kitPiece('column', 0)) box(0.5, KIT_WALL * 1.5, 0x6f6862);
@@ -1259,8 +1458,13 @@ export class Board {
     if (kind === 'barrel' || kind === 'crate') (this.propKinds ??= new Map()).set(key(x, z), kind);
     if (kind === 'column') {
       const meshes = [];
-      for (const p of parts) p.traverse((o) => { if (o.isMesh) meshes.push(o); });
-      this.walls.push({ x, z, meshes, opacity: 1 });
+      for (const p of parts) p.traverse((o) => {
+        if (o.isMesh && !Array.isArray(o.material)) {
+          ditherable(o.material);
+          meshes.push(o);
+        }
+      });
+      this.walls.push({ x, z, meshes, insts: [], opacity: 1 });
     }
   }
 
@@ -1336,13 +1540,15 @@ export class Board {
     this.arrows.clear(x, z);
     const cell = this.cells.get(k);
     if (cell) {
-      for (const o of cell.objects) this.group.remove(o);
+      for (const o of cell.objects) disposeObj(o);
+      for (const e of cell.insts) this.hideInst(e);
       cell.objects = [];
       cell.mats = [];
+      cell.insts = [];
     }
     this.walls = this.walls.filter((w) => w.x !== x || w.z !== z);
     if (this.kit) {
-      this.addKitFloor(x, z);
+      this.addKitFloor(x, z, true);
       for (const [dx, dz] of DIRS4) this.redrawKitWall(x + dx, z + dz);
     } else {
       const tile = new THREE.Mesh(new THREE.BoxGeometry(1, 0.2, 1), mat(0x4a4540));
@@ -1363,12 +1569,17 @@ export class Board {
     const old = this.kitWalls?.get(k);
     if (!old || !this.grid.isWall(x, z)) return;
     const cell = this.cells.get(k);
-    for (const p of old) {
-      this.group.remove(p);
-      if (cell) cell.objects = cell.objects.filter((o) => o !== p);
+    for (const item of old) {
+      if (item.type === 'inst') {
+        this.hideInst(item.record.entry);
+        if (cell) cell.insts = cell.insts.filter((p) => p !== item.record.entry);
+      } else {
+        disposeObj(item.obj);
+        if (cell) cell.objects = cell.objects.filter((o) => o !== item.obj);
+      }
     }
     this.walls = this.walls.filter((w) => w.x !== x || w.z !== z);
-    this.addKitWall(x, z);
+    this.addKitWall(x, z, true);
   }
 
   /**
@@ -1422,20 +1633,16 @@ export class Board {
     this.propParts.delete(k);
     const cell = this.cells.get(k);
     for (const p of parts) {
-      this.group.remove(p);
+      disposeObj(p);
       if (cell) cell.objects = cell.objects.filter((o) => o !== p);
     }
-    this.candles = this.candles.filter((c) => {
-      if (c.x !== x || c.z !== z) return true;
-      this.group.remove(c.light);
-      return false;
-    });
+    this.candles = this.candles.filter((c) => c.x !== x || c.z !== z);
     this.fogDirty = true;
   }
 
   /**
    * Rules 7: a thrown torch (a stick with a flame) or the Light cantrip (a glowing mote) on a
-   * tile, with a point light reaching about as far as it lights.
+   * tile, borrowing a kept point light so the scene's light count never changes.
    */
   addLamp(x, z, radius, spell = false) {
     const g = new THREE.Group();
@@ -1452,7 +1659,7 @@ export class Board {
       flame.position.set(0.2, 0.16, 0);
       g.add(stick, flame);
     }
-    const light = new THREE.PointLight(spell ? 0xfff0d0 : 0xffa050, spell ? 2.2 : 1.6, radius + 1.5, 2);
+    const light = new SpellLight(spell ? 0xfff0d0 : 0xffa050, spell ? 2.2 : 1.6, radius + 1.5, 2);
     light.position.set(x, spell ? 0.8 : 0.45, z);
     this.group.add(g, light);
     const cell = this.addToCell(x, z, g);
@@ -1615,22 +1822,38 @@ export class Board {
   }
 
   // --- tile kit ------------------------------------------------------------------
-  /** A floor tile: mostly plain, some cracked or overgrown, turned at random. */
-  kitFloorPiece(x, z) {
+  kitFloorSpec(x, z) {
     const r = hash(x, z);
     const name = r < 0.07 ? 'floor_tile_small_broken_A' : r < 0.13 ? 'floor_tile_small_broken_B'
       : r < 0.18 ? 'floor_tile_small_weeds_A' : 'floor_tile_small';
+    const yaw = Math.floor(hash(x, z, 1) * 4) * (Math.PI / 2);
+    return { name, yaw };
+  }
+
+  /** A floor tile: mostly plain, some cracked or overgrown, turned at random. */
+  kitFloorPiece(x, z) {
+    const { name, yaw } = this.kitFloorSpec(x, z);
     const p = piece(name) ?? piece('floor_tile_small');
     p.scale.setScalar(0.5);
     p.position.set(x, -0.025, z);
-    p.rotation.y = Math.floor(hash(x, z, 1) * 4) * (Math.PI / 2);
+    p.rotation.y = yaw;
     return p;
   }
 
-  addKitFloor(x, z) {
-    const p = this.kitFloorPiece(x, z);
-    this.group.add(p);
-    this.addToCell(x, z, p);
+  addKitFloor(x, z, immediate = false) {
+    const { name, yaw } = this.kitFloorSpec(x, z);
+    const spec = !immediate ? (pieceSpec(name) ?? pieceSpec('floor_tile_small')) : null;
+    if (!spec) {
+      const p = this.kitFloorPiece(x, z);
+      this.group.add(p);
+      this.addToCell(x, z, p);
+      return { type: 'obj', obj: p };
+    }
+    _tmpPos.set(x, -0.025, z);
+    _tmpQuat.setFromAxisAngle(_tmpScale.set(0, 1, 0), yaw);
+    _tmpScale.setScalar(0.5);
+    _tmpM4.compose(_tmpPos, _tmpQuat, _tmpScale).multiply(spec.localMatrix);
+    return { type: 'inst', record: this.queueInst(`floor:${name}`, x, z, spec.geometry, spec.material, _tmpM4, { receiveShadow: true }) };
   }
 
   /**
@@ -1638,18 +1861,55 @@ export class Board {
    * south; the others reach in from their side), short stubs framing doors, and a pillar
    * at corners, junctions and lone wall tiles.
    */
-  addKitWall(x, z) {
+  addKitWall(x, z, immediate = false) {
     const g = this.grid;
     const wallAt = (a, b) => g.inBounds(a, b) && g.isWall(a, b);
     const doorAt = (a, b) => g.doors.has(key(a, b));
     const sy = KIT_WALL / 4;
-    const parts = [];
+    const wallSpec = !immediate ? pieceSpec('wall_half') : null;
+    const pillarSpec = !immediate ? pieceSpec('pillar') : null;
+    if (!wallSpec || !pillarSpec) {
+      const parts = [];
+      const arm = (dx, dz, len = 1) => {
+        const p = piece('wall_half');
+        p.scale.set(0.5 * len, sy, 0.5);
+        p.position.set(x, 0, z);
+        p.rotation.y = dx > 0 ? 0 : dx < 0 ? Math.PI : dz > 0 ? -Math.PI / 2 : Math.PI / 2;
+        parts.push(p);
+      };
+      if (wallAt(x + 1, z)) arm(1, 0);
+      if (wallAt(x, z + 1)) arm(0, 1);
+      const links = DIRS4.filter(([dx, dz]) => wallAt(x + dx, z + dz) || doorAt(x + dx, z + dz));
+      for (const [dx, dz] of links) if (doorAt(x + dx, z + dz)) arm(dx, dz, 0.5);
+      const straight = links.length === 2 && links[0][0] === -links[1][0] && links[0][1] === -links[1][1];
+      if (!straight) {
+        const pillar = piece('pillar');
+        pillar.scale.set(0.34, sy * 1.04, 0.34);
+        pillar.position.set(x, 0, z);
+        parts.push(pillar);
+      }
+      // Floor shows around the wall's foot next to rooms.
+      let open = false;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (g.inBounds(x + dx, z + dz) && !g.isWall(x + dx, z + dz)) open = true;
+      const floor = open ? this.kitFloorPiece(x, z) : null;
+      const all = floor ? [...parts, floor] : parts;
+      this.group.add(...all);
+      this.addToCell(x, z, ...all);
+      (this.kitWalls ??= new Map()).set(key(x, z), all.map((obj) => ({ type: 'obj', obj })));
+      const meshes = [];
+      for (const p of parts) p.traverse((o) => { if (o.isMesh && !Array.isArray(o.material)) { ditherable(o.material); meshes.push(o); } });
+      this.walls.push({ x, z, meshes, insts: [], opacity: 1 });
+      return;
+    }
+    const wallRec = { x, z, meshes: [], insts: [], opacity: 1 };
+    const entries = [];
     const arm = (dx, dz, len = 1) => {
-      const p = piece('wall_half');
-      p.scale.set(0.5 * len, sy, 0.5);
-      p.position.set(x, 0, z);
-      p.rotation.y = dx > 0 ? 0 : dx < 0 ? Math.PI : dz > 0 ? -Math.PI / 2 : Math.PI / 2;
-      parts.push(p);
+      const yaw = dx > 0 ? 0 : dx < 0 ? Math.PI : dz > 0 ? -Math.PI / 2 : Math.PI / 2;
+      _tmpPos.set(x, 0, z);
+      _tmpQuat.setFromAxisAngle(_tmpScale.set(0, 1, 0), yaw);
+      _tmpScale.set(0.5 * len, sy, 0.5);
+      _tmpM4.compose(_tmpPos, _tmpQuat, _tmpScale).multiply(wallSpec.localMatrix);
+      entries.push({ type: 'inst', record: this.queueInst('wall_half', x, z, wallSpec.geometry, wallSpec.material, _tmpM4, { castShadow: true, receiveShadow: true, dither: true, notFloor: true, wallRec }) });
     };
     if (wallAt(x + 1, z)) arm(1, 0);
     if (wallAt(x, z + 1)) arm(0, 1);
@@ -1657,22 +1917,17 @@ export class Board {
     for (const [dx, dz] of links) if (doorAt(x + dx, z + dz)) arm(dx, dz, 0.5);
     const straight = links.length === 2 && links[0][0] === -links[1][0] && links[0][1] === -links[1][1];
     if (!straight) {
-      const pillar = piece('pillar');
-      pillar.scale.set(0.34, sy * 1.04, 0.34);
-      pillar.position.set(x, 0, z);
-      parts.push(pillar);
+      _tmpPos.set(x, 0, z);
+      _tmpQuat.identity();
+      _tmpScale.set(0.34, sy * 1.04, 0.34);
+      _tmpM4.compose(_tmpPos, _tmpQuat, _tmpScale).multiply(pillarSpec.localMatrix);
+      entries.push({ type: 'inst', record: this.queueInst('pillar', x, z, pillarSpec.geometry, pillarSpec.material, _tmpM4, { castShadow: true, receiveShadow: true, dither: true, notFloor: true, wallRec }) });
     }
-    // Floor shows around the wall's foot next to rooms.
     let open = false;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (g.inBounds(x + dx, z + dz) && !g.isWall(x + dx, z + dz)) open = true;
-    const floor = open ? this.kitFloorPiece(x, z) : null;
-    const all = floor ? [...parts, floor] : parts;
-    this.group.add(...all);
-    this.addToCell(x, z, ...all);
-    (this.kitWalls ??= new Map()).set(key(x, z), all);
-    const meshes = [];
-    for (const p of parts) p.traverse((o) => { if (o.isMesh) meshes.push(o); });
-    this.walls.push({ x, z, meshes, opacity: 1 });
+    if (open) entries.push(this.addKitFloor(x, z));
+    (this.kitWalls ??= new Map()).set(key(x, z), entries);
+    this.walls.push(wallRec);
   }
 
   /**
@@ -1905,7 +2160,7 @@ export class Board {
       model.position.z = -0.14; // the model's pivot sits behind its middle
       g.add(model);
       const lid = model.getObjectByName(rich ? 'chest_gold_lid' : 'chest_lid');
-      const shine = new THREE.PointLight(0xffc860, 0, 2, 2);
+      const shine = new SpellLight(0xffc860, 0, 2, 2);
       shine.position.set(0, 0.45, 0);
       g.add(shine);
       if (opened) lid.rotation.x = -1.9;
@@ -1934,7 +2189,7 @@ export class Board {
     const lock = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.03), gold);
     lock.position.set(0, 0.0, 0.41);
     lid.add(lock);
-    const shine = new THREE.PointLight(0xffc860, 0, 2, 2);
+    const shine = new SpellLight(0xffc860, 0, 2, 2);
     shine.position.set(0, 0.45, 0);
     g.add(shine);
     if (opened) lid.rotation.x = -1.9;
@@ -1944,10 +2199,13 @@ export class Board {
 
   /** The chest was a mimic: its prop goes, the monster's figure takes its place. */
   removeChest(x, z) {
-    const c = this.chests.get(key(x, z));
+    const k = key(x, z);
+    const c = this.chests.get(k);
     if (!c) return;
-    this.chests.delete(key(x, z));
-    this.group.remove(c.g);
+    this.chests.delete(k);
+    disposeObj(c.g);
+    const cell = this.cells.get(k);
+    if (cell) cell.objects = cell.objects.filter((o) => o !== c.g);
     this.pickables = this.pickables.filter((p) => p !== c.g);
   }
 
@@ -2082,7 +2340,7 @@ export class Board {
     rim.position.y = 0.005;
     rim.scale.setScalar(Math.SQRT2 * 0.9);
     g.add(rim);
-    const light = new THREE.PointLight(0x7fb0ff, 0, 3, 1.5);
+    const light = new SpellLight(0x7fb0ff, 0, 3, 1.5);
     light.position.y = 0.4;
     g.add(light);
     this.addToCell(x, z, g);
@@ -2276,7 +2534,7 @@ export class Board {
     const floor = [];
     const at = new THREE.Vector3();
     this.group.updateWorldMatrix(true, true);
-    this.group.traverse((o) => { if (o.isMesh && o.getWorldPosition(at).y < 0.03) floor.push(o); });
+    this.group.traverse((o) => { if (o.isMesh && !o.userData.notFloor && o.getWorldPosition(at).y < 0.03) floor.push(o); });
     this.mirror = new WaterMirror(this.group, tiles, rippleMap(), this.stage.renderer, floor);
   }
 
@@ -2295,9 +2553,16 @@ export class Board {
 
   dispose() {
     this.group.traverse((o) => {
-      o.geometry?.dispose();
-      if (o.isMesh) o.material.dispose();
+      if (!o.geometry?.userData?.shared) o.geometry?.dispose();
+      if (!o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) if (m && !m.userData?.shared) m.dispose();
     });
+    for (const m of this.instMeshes) m.dispose();
+    for (const l of [...this.layers, this.threatMelee, this.threatRanged, this.threatFar, this.spot, this.heard, this.ice, this.fire, this.caltrops, this.cracksAbove, this.grease, this.blackIce]) {
+      l.geometry.dispose();
+      l.mesh?.dispose();
+    }
     this.stage.tickers.delete(this.tick);
     this.riseId = -1;
     this.life?.dispose();

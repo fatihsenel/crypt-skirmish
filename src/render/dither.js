@@ -31,3 +31,24 @@ export function ditherable(material) {
   material.needsUpdate = true;
   return fade;
 }
+
+/** Patches an instanced `material` once so per-instance `aFade` drops pixels. */
+export function ditherableInstanced(material) {
+  if (material.userData.fadeInstanced) return material;
+  material.userData.fadeInstanced = true;
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    before?.call(material, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', 'attribute float aFade;\nvarying float vFade;\nvoid main() {')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = aFade;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', `${FRAG.replace('uniform float uFade;', 'varying float vFade;')}\nvoid main() {`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      if (vFade < 0.999 && ditherAt(gl_FragCoord.xy) >= vFade) discard;`);
+  };
+  const key = material.customProgramCacheKey?.bind(material);
+  material.customProgramCacheKey = () => `${key ? key() : ''}|dither-inst`;
+  material.needsUpdate = true;
+  return material;
+}

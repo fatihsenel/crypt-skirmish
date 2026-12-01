@@ -33,16 +33,28 @@ const HERO_BODY = 0.4;
 const own = (o) => {
   if (!o.userData.ownMat) {
     o.material = o.material.clone();
+    delete o.material.userData.shared;
     o.userData.ownMat = true;
   }
   return o;
 };
 const easeIn = (t) => t * t * t;
 
+const sharedGeo = (g) => { g.userData.shared = true; return g; };
+const BASE_RIM_GEO = sharedGeo(new THREE.CylinderGeometry(0.4, 0.43, 0.07, 32));
+const BASE_TOP_GEO = sharedGeo(new THREE.CylinderGeometry(0.37, 0.37, 0.01, 32));
+const ELITE_BAND_GEO = sharedGeo(new THREE.TorusGeometry(0.44, 0.04, 10, 48).rotateX(Math.PI / 2));
+const MARKER_RING_GEO = sharedGeo(new THREE.RingGeometry(0.45, 0.52, 48).rotateX(-Math.PI / 2));
+const MARKER_HALO_GEO = sharedGeo(new THREE.RingGeometry(0.52, 0.62, 48).rotateX(-Math.PI / 2));
+const HURT_GLOW_GEO = sharedGeo(new THREE.RingGeometry(0.4, 0.66, 40).rotateX(-Math.PI / 2));
+const HIT_GEO = sharedGeo(new THREE.CylinderGeometry(0.42, 0.42, 1, 8));
+const HIT_MAT = new THREE.MeshBasicMaterial({ visible: false });
+HIT_MAT.userData.shared = true;
+
 function buildBase(unit) {
   const base = new THREE.Group();
   const rim = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.4, 0.43, 0.07, 32),
+    BASE_RIM_GEO,
     new THREE.MeshStandardMaterial({
       color: unit.team === 'heroes' ? 0xc9a24a : 0x8f2b2b,
       metalness: 0.45,
@@ -51,7 +63,7 @@ function buildBase(unit) {
   );
   rim.position.y = 0.035;
   const top = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.37, 0.37, 0.01, 32),
+    BASE_TOP_GEO,
     new THREE.MeshStandardMaterial({ color: 0x2b2420, roughness: 0.95 }),
   );
   top.position.y = 0.072;
@@ -60,7 +72,7 @@ function buildBase(unit) {
   base.add(rim, top);
   if (unit.elite) { // New Game+ elite: a gold band around the base
     const band = new THREE.Mesh(
-      new THREE.TorusGeometry(0.44, 0.04, 10, 48).rotateX(Math.PI / 2),
+      ELITE_BAND_GEO,
       new THREE.MeshStandardMaterial({ color: 0xffd36b, emissive: 0xb07a20, emissiveIntensity: 0.9, metalness: 0.6, roughness: 0.3 }),
     );
     band.position.y = 0.075;
@@ -76,10 +88,11 @@ function buildMarker() {
     color: 0xffd36b, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
   });
   const g = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.52, 48).rotateX(-Math.PI / 2), glow(0.95));
-  const halo = new THREE.Mesh(new THREE.RingGeometry(0.52, 0.62, 48).rotateX(-Math.PI / 2), glow(0.35));
+  const ring = new THREE.Mesh(MARKER_RING_GEO, glow(0.95));
+  const halo = new THREE.Mesh(MARKER_HALO_GEO, glow(0.35));
   ring.position.y = 0.015;
   halo.position.y = 0.014;
+  ring.raycast = halo.raycast = () => {};
   g.add(ring, halo);
   g.userData.halo = halo;
   g.visible = false;
@@ -125,10 +138,20 @@ export class UnitView {
     this.gaze = { yaw: 0, roll: 0, until: 0, next: 3 + Math.random() * 6 };
     this.raise.add(this.figure);
     this.raise.add(contactShadow());
+    // Fast cylindrical hit-proxy for mouse/touch picking (avoids CPU raycasting SkinnedMeshes).
+    const hitH = Math.max(0.7, this.model.height + 0.08);
+    const hitProxy = new THREE.Mesh(HIT_GEO, HIT_MAT);
+    hitProxy.scale.y = hitH;
+    hitProxy.position.y = hitH / 2;
+    this.raise.add(hitProxy);
+    this.base.traverse((o) => { if (o.isMesh) o.raycast = () => {}; });
+    this.model.root.traverse((o) => { if (o.isMesh) o.raycast = () => {}; });
+    const dissolveColor = edgeColor(unit);
     for (const o of this.ownMeshes()) {
       rimLight(o.material, unit.team);
       bounceLight(o.material); // torchlight off the floor (bounce.js)
       ghostly(o.material); // a specter's or a shadow's thin middle and glowing edge
+      dissolvable(o.material, dissolveColor); // pre-patch so death/dissolve never recompiles mid-fight
     }
     this.figure.rotation.y = unit.team === 'heroes' ? Math.PI / 4 : -Math.PI * 0.75;
 
@@ -567,11 +590,12 @@ export class UnitView {
     this.lean.rotation.y += (yaw - this.lean.rotation.y) * (1 - Math.exp(-dt * 5));
     if (level === 2 && !this.hurtGlow) {
       this.hurtGlow = new THREE.Mesh(
-        new THREE.RingGeometry(0.4, 0.66, 40).rotateX(-Math.PI / 2),
+        HURT_GLOW_GEO,
         new THREE.MeshBasicMaterial({ color: 0xd02020, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }),
       );
       this.hurtGlow.position.y = 0.012;
       this.hurtGlow.renderOrder = 1;
+      this.hurtGlow.raycast = () => {};
       this.raise.add(this.hurtGlow);
     }
     if (this.hurtGlow) {
@@ -1215,6 +1239,17 @@ export class UnitView {
     this.stage.tickers.delete(this.tick);
     this.rig?.mixer.stopAllAction();
     this.auras.dispose();
+    if (this.hulls) removeOutline(this.hulls);
+    // Dispose per-instance cloned/owned materials and non-shared geometries (GLTF geometries are shared).
+    const isProcedural = !this.rig;
+    this.group.traverse((o) => {
+      if (!o.isMesh) return;
+      if (!o.geometry?.userData?.shared && (isProcedural || !this.model.root.getObjectById(o.id))) o.geometry?.dispose();
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (m && !m.userData?.shared && (o.userData.ownMat || !this.model.root.getObjectById(o.id))) m.dispose();
+      }
+    });
     // CSS2DObject removes its DOM element only when removed directly.
     this.label.removeFromParent();
   }
@@ -1226,6 +1261,17 @@ const falls = (u) => u.team === 'monsters' && u.code === 's';
 /** Projectiles thrown by a spell (cast pose and glow rather than a bow or a throw). */
 const SPELL_BOLTS = ['fire', 'necro', 'eldritch'];
 
+const PROJ_GEO = {
+  webOuter: sharedGeo(new THREE.IcosahedronGeometry(0.13, 0)),
+  webCore: sharedGeo(new THREE.SphereGeometry(0.07, 8, 6)),
+  boltCore: sharedGeo(new THREE.SphereGeometry(0.11, 12, 10)),
+  boltHalo: sharedGeo(new THREE.SphereGeometry(0.2, 10, 8)),
+  arrowShaft: sharedGeo(new THREE.CylinderGeometry(0.012, 0.012, 0.45, 6).rotateX(Math.PI / 2)),
+  javelinShaft: sharedGeo(new THREE.CylinderGeometry(0.012, 0.012, 0.75, 6).rotateX(Math.PI / 2)),
+  tip: sharedGeo(new THREE.ConeGeometry(0.025, 0.08, 6).rotateX(Math.PI / 2)),
+};
+const _projTarget = new THREE.Vector3();
+
 /**
  * Projectile flight between two units. kind: 'fire' | 'necro' | 'eldritch' | 'arrow' | 'javelin' | 'web'.
  * `missed(mesh, a, b)`, for an arrow or javelin that missed, takes the shaft over at the end of its
@@ -1236,21 +1282,21 @@ export async function shootProjectile(scene, from, to, kind, { missed } = {}) {
   const bolt = SPELL_BOLTS.includes(kind) || kind === 'web';
   if (kind === 'web') {
     // a wad of grey-white silk
-    mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 0),
+    mesh = new THREE.Mesh(PROJ_GEO.webOuter,
       new THREE.MeshBasicMaterial({ color: 0xe8e4d8, wireframe: true }));
-    mesh.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6),
+    mesh.add(new THREE.Mesh(PROJ_GEO.webCore,
       new THREE.MeshBasicMaterial({ color: 0xf4f0e4, transparent: true, opacity: 0.6 })));
   } else if (bolt) {
     const color = kind === 'fire' ? 0xff7a1a : kind === 'eldritch' ? 0xd060ff : 0x50ff80;
-    mesh = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), new THREE.MeshBasicMaterial({ color }));
+    mesh = new THREE.Mesh(PROJ_GEO.boltCore, new THREE.MeshBasicMaterial({ color }));
     if (kind === 'eldritch') {
       // a crackling beam-head: a violet core in a dark shroud
-      mesh.add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8),
+      mesh.add(new THREE.Mesh(PROJ_GEO.boltHalo,
         new THREE.MeshBasicMaterial({ color: 0x4a1060, transparent: true, opacity: 0.5, depthWrite: false })));
     }
     if (kind === 'necro') {
       // a ghostly skeletal hand: a pale core inside a green halo
-      mesh.add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8),
+      mesh.add(new THREE.Mesh(PROJ_GEO.boltHalo,
         new THREE.MeshBasicMaterial({ color: 0x20c050, transparent: true, opacity: 0.35, depthWrite: false })));
     }
     mesh.add(new SpellLight(color, 7, 6, 1.4)); // lights the walls it passes
@@ -1258,11 +1304,11 @@ export async function shootProjectile(scene, from, to, kind, { missed } = {}) {
     mesh = new THREE.Group();
     const shaftLen = kind === 'arrow' ? 0.45 : 0.75;
     const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.012, 0.012, shaftLen, 6).rotateX(Math.PI / 2),
+      kind === 'arrow' ? PROJ_GEO.arrowShaft : PROJ_GEO.javelinShaft,
       new THREE.MeshStandardMaterial({ color: kind === 'arrow' ? 0x8a6a45 : 0x6b4a2b }),
     );
     const tip = new THREE.Mesh(
-      new THREE.ConeGeometry(0.025, 0.08, 6).rotateX(Math.PI / 2),
+      PROJ_GEO.tip,
       new THREE.MeshStandardMaterial({ color: 0xb0b4bb, metalness: 0.7 }),
     );
     tip.position.z = shaftLen / 2 + 0.04;
@@ -1279,11 +1325,21 @@ export async function shootProjectile(scene, from, to, kind, { missed } = {}) {
   await tween(Math.min(650, 140 + dist * 55), (t) => {
     mesh.position.lerpVectors(a, b, t);
     mesh.position.y += Math.sin(Math.PI * t) * arc;
-    if (!mesh.position.equals(prev)) mesh.lookAt(mesh.position.clone().add(mesh.position.clone().sub(prev)));
+    if (!mesh.position.equals(prev)) {
+      _projTarget.copy(mesh.position).multiplyScalar(2).sub(prev);
+      mesh.lookAt(_projTarget);
+    }
     prev.copy(mesh.position);
   }, linear);
   if (missed && !bolt) missed(mesh, a, b);
-  else scene.remove(mesh);
+  else {
+    scene.remove(mesh);
+    mesh.traverse((o) => {
+      if (!o.isMesh) return;
+      if (!o.geometry?.userData?.shared) o.geometry.dispose();
+      o.material?.dispose();
+    });
+  }
 }
 
 /** Rising text above a unit (damage numbers, "Miss", etc). */

@@ -38,6 +38,10 @@ export function tileFromEvent(ev, { stage, views, board, game }, { throughAllies
   const figures = [...views.values()].filter((v) => v.unit.alive && v.group.visible).map((v) => v.group);
   const hitObj = raycaster.intersectObjects([...figures, ...board.pickables.filter((p) => p.visible)], true)[0];
   if (hitObj) {
+    if (hitObj.instanceId !== undefined) {
+      const tile = hitObj.object.userData.tiles?.[hitObj.instanceId];
+      if (tile) return { ...tile };
+    }
     let o = hitObj.object;
     while (o && o.userData.unitId === undefined && !o.userData.tile) o = o.parent;
     if (o?.userData.tile) return { ...o.userData.tile };

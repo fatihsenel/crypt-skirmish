@@ -52,13 +52,13 @@ export function installDebug(app) {
       const { on, focus } = app.threatState();
       return {
         on, focus: focus?.name ?? null,
-        melee: board?.threatMelee.meshes.filter((m) => m.visible).length ?? 0,
-        ranged: board?.threatRanged.meshes.filter((m) => m.visible).length ?? 0,
-        far: board?.threatFar.meshes.filter((m) => m.visible).length ?? 0,
+        melee: board?.threatMelee.count ?? 0,
+        ranged: board?.threatRanged.count ?? 0,
+        far: board?.threatFar.count ?? 0,
       };
     },
     /** The tiles where a foe out of sight was last heard (the rings on the board). */
-    heard: () => (app.board()?.heard.meshes ?? []).filter((m) => m.visible).map((m) => [m.position.x, m.position.z]),
+    heard: () => (app.board()?.heard.count ? app.board().heard.last.map((t) => [t.x, t.z]) : []),
     views: app.views,
     board: app.board,
     stage: app.stage,
