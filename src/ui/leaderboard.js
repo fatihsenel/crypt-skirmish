@@ -23,13 +23,13 @@ function ensurePanel() {
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-labelledby', 'lb-head');
   el.innerHTML = `
-    <div class="card lb-card">
+    <div class="overlay-card narrow lb-card">
       <div class="lb-head">
         <div class="lb-title">
           <h2 id="lb-head">Leaderboard</h2>
           <p class="lb-sub"></p>
         </div>
-        <button type="button" data-close aria-label="Close leaderboard">Close</button>
+        <button type="button" class="close-x" data-close aria-label="Close leaderboard">✕</button>
       </div>
       <div class="lb-callsign">
         <label for="lb-name-input">Your name</label>
