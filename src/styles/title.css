@@ -186,8 +186,14 @@
 }
 #title .daily > button:hover { background: linear-gradient(180deg, rgba(var(--c), 0.42), rgba(var(--c), 0.2)); }
 #title .daily > button.again { font-weight: 500; color: #d8cfc0; border-color: #ffffff24; background: #ffffff08; }
-#title .daily > .daily-board { font-weight: 500; font-size: 12px; padding: 6px 12px; color: #d8cfc0; border-color: #ffffff1f; background: #ffffff08; }
-#title .daily > .daily-board:hover { color: #f3e6c8; border-color: rgba(var(--c), 0.5); background: rgba(var(--c), 0.12); }
+#title .daily > .daily-board {
+  display: flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 12px;
+  font: 600 11.5px var(--display, inherit); letter-spacing: 0.1em; text-transform: uppercase; color: #ede0c4;
+  border-color: rgba(var(--c), 0.36); background: linear-gradient(180deg, rgba(var(--c), 0.13), #0000004d);
+  box-shadow: inset 0 1px #ffffff14; transition: border-color 0.15s, background 0.15s, box-shadow 0.15s, color 0.15s;
+}
+#title .daily > .daily-board::before { content: '♛'; font-size: 13px; line-height: 1; color: rgb(var(--c)); text-shadow: 0 0 8px rgba(var(--c), 0.65); }
+#title .daily > .daily-board:hover { color: #fff4d8; border-color: rgba(var(--c), 0.75); background: linear-gradient(180deg, rgba(var(--c), 0.24), rgba(var(--c), 0.07)); box-shadow: inset 0 1px #ffffff1f, 0 0 14px rgba(var(--c), 0.24); }
 /* The best run: Watch on a row of its own in the crypt's colour, the two links as chips under it. */
 #title .daily-best { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
 #title .daily-best[hidden] { display: none; }
