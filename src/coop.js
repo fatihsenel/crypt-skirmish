@@ -45,8 +45,8 @@ export class CoopLink {
    * `handlers`: onRoom(room, before) for every change, onCmd(at) when a command arrives,
    * onStatus('connecting' | 'open' | 'lost' | 'refused', why) and onStale().
    */
-  constructor(code, name, handlers = {}, { url = COOP_URL, Socket = globalThis.WebSocket, id = playerId() } = {}) {
-    Object.assign(this, { code, name, h: handlers, url, Socket, id });
+  constructor(code, name, handlers = {}, { url = COOP_URL, Socket = globalThis.WebSocket, id = playerId(), watch = false } = {}) {
+    Object.assign(this, { code, name, h: handlers, url, Socket, id, watch: !!watch });
     this.room = null; // the room as the relay last described it
     this.log = []; // this fight's commands, in order
     this.waiters = [];
@@ -76,7 +76,7 @@ export class CoopLink {
     this.ws = ws;
     ws.onopen = () => {
       this.tries = 0;
-      ws.send(JSON.stringify({ t: 'hello', id: this.id, name: this.name }));
+      ws.send(JSON.stringify({ t: 'hello', id: this.id, name: this.name, ...(this.watch && { watch: true }) }));
       clearInterval(this.pinger);
       this.pinger = setInterval(() => this.send({ t: 'ping' }), 25_000);
     };
@@ -139,6 +139,9 @@ export class CoopLink {
         this.h.onCmd?.(msg.at, msg.by);
         this.wake();
         break;
+      case 'beacon':
+        this.h.onBeacon?.(msg);
+        break;
       case 'stale':
         this.h.onStale?.(msg);
         break;
@@ -163,6 +166,9 @@ export class CoopLink {
 
   /** Send a hero's command for place `at` of this fight's log. */
   command(cmd, at) { return this.send({ t: 'cmd', g: this.game, at, cmd }); }
+
+  /** Broadcast a tactical ping beacon on tile (x, z) to everyone in the room. */
+  beacon(x, z, kind = 'move') { return this.send({ t: 'beacon', x, z, kind }); }
 
   /**
    * The command at place `at` of fight `game`, once it's here; null if that fight is over

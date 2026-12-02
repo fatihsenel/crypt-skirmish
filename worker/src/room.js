@@ -11,6 +11,8 @@
 // runs the same core on this machine for testing.
 
 export const MAX_PLAYERS = 4;
+export const MAX_SPECTATORS = 12;
+export const BEACON_KINDS = ['move', 'focus', 'warn'];
 export const MAX_LOG = 4000; // commands in one fight
 export const MAX_RUN_LOG = 40_000; // in a whole run (its fights and the camp between them)
 export const MAX_MESSAGE = 4096; // characters
@@ -58,6 +60,8 @@ export class RoomCore {
     // fight from the log and say they're ready (their next commands were meant for a fight
     // that went another way). Not kept: a wake from storage starts clean, as reconnects resync.
     this.blocked = new Set();
+    // Ephemeral spectators watching live (not persisted, never take player seats).
+    this.spectators = new Map();
   }
 
   /** The room to keep, without its log (`withLog`: with it). */
@@ -71,6 +75,7 @@ export class RoomCore {
     return {
       t: 'room', host: this.host, players: this.players.map(({ id, name, on }) => ({ id, name, on })),
       seats: this.seats, draft: this.draft, fight: this.fight, game: this.game, len: this.log.length, votes: this.votes,
+      spectators: this.spectators.size,
     };
   }
 
@@ -105,12 +110,24 @@ export class RoomCore {
   /** Sockets that are open now (after a wake from hibernation, say): those players are here. */
   online(ids) {
     for (const p of this.players) p.on = ids.includes(p.id);
+    for (const id of [...this.spectators.keys()]) if (!ids.includes(id)) this.spectators.delete(id);
     this.promote();
   }
 
   /** A socket says who it is. Returns { out } or { error } (then the socket is closed). */
-  hello(id, name, now = Date.now()) {
+  hello(id, name, now = Date.now(), { watch = false } = {}) {
     if (typeof id !== 'string' || !ID.test(id)) return { error: 'id' };
+    if (watch && !this.player(id)) {
+      if (!this.spectators.has(id) && this.spectators.size >= MAX_SPECTATORS) return { error: 'full' };
+      this.spectators.set(id, { id, name: cleanPlayerName(name) || 'Watcher' });
+      this.touched = now;
+      return {
+        out: [
+          { to: id, msg: { ...this.view(), t: 'sync', you: id, watch: true, log: this.log.map((e) => e.cmd) } },
+          { to: '*', not: id, msg: this.view() },
+        ],
+      };
+    }
     let p = this.player(id);
     // Someone away with the same name: the same person back (their id is kept per tab).
     const back = !p && cleanPlayerName(name) && this.players.find((q) => !q.on && q.name.toLowerCase() === cleanPlayerName(name).toLowerCase());
@@ -148,6 +165,10 @@ export class RoomCore {
 
   /** A player's socket closed and they have no other one open. */
   leave(id, now = Date.now()) {
+    if (this.spectators.delete(id)) {
+      this.touched = now;
+      return { out: [{ to: '*', msg: this.view() }] };
+    }
     const p = this.player(id);
     if (!p || !p.on) return { out: [] };
     p.on = false;
@@ -158,8 +179,12 @@ export class RoomCore {
 
   /** A message from player `id` (already said hello). Returns { out }. */
   message(id, msg, now = Date.now()) {
+    if (!msg || typeof msg !== 'object') return { out: [] };
+    if (msg.t === 'ping' && (this.player(id) || this.spectators.has(id))) {
+      return { out: [{ to: id, msg: { t: 'pong' } }] };
+    }
     const p = this.player(id);
-    if (!p || !msg || typeof msg !== 'object') return { out: [] };
+    if (!p) return { out: [] };
     this.touched = now;
     const host = id === this.host;
     const all = () => ({ out: [{ to: '*', msg: this.view() }] });
@@ -220,6 +245,11 @@ export class RoomCore {
       case 'ready': // rebuilt after a refused command
         this.blocked.delete(id);
         return { out: [] };
+      case 'beacon': { // tactical tile ping broadcast to everyone in the room
+        if (!this.fight || !Number.isInteger(msg.x) || msg.x < 0 || msg.x > 64
+          || !Number.isInteger(msg.z) || msg.z < 0 || msg.z > 64 || !BEACON_KINDS.includes(msg.kind)) return { out: [] };
+        return { out: [{ to: '*', msg: { t: 'beacon', x: msg.x, z: msg.z, kind: msg.kind, by: id, name: p.name } }] };
+      }
       case 'cmd': {
         const fits = !this.blocked.has(id) && this.fight && msg.g === this.game && msg.at === this.log.length
           && this.log.length < (this.fight.run ? MAX_RUN_LOG : MAX_LOG)
@@ -301,7 +331,7 @@ export class CoopRoom {
     let res;
     if (!att.id) {
       if (msg?.t !== 'hello') return ws.close(1008, 'hello first');
-      res = this.core.hello(msg.id, msg.name);
+      res = this.core.hello(msg.id, msg.name, Date.now(), { watch: !!msg.watch });
       if (res.error) {
         ws.send(JSON.stringify({ t: 'refused', why: res.error }));
         return ws.close(1008, res.error);

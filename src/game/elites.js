@@ -19,10 +19,11 @@ import { hash } from './dice.js';
  * ceilings that cave in, Fog Cloud and Grease. 11: fighting styles for the Fighter and
  * the Paladin, high ground (ledges), and the shadow, the hobgoblin and the kobold. 12: heights in
  * steps, cliffs and ladders, raised ground hiding what lies past it, no melee across a cliff and
- * falls of 1d6 a step. A saved fight, replay or
+ * falls of 1d6 a step. 13: class paths and snares. 14: hero bonds (Shield of Comrades and
+ * Tandem Strike) and multi-phase bosses at half HP. A saved fight, replay or
  * link carries the number it began under (none means 1), so it plays back by its own rules.
  */
-export const RULES = 13;
+export const RULES = 14;
 
 /**
  * New Game+ 2 and deeper: each room's strongest monster is an elite with one of these traits

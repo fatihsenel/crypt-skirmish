@@ -9,6 +9,7 @@ import { applyItems, ITEMS, readsScroll } from './items.js';
 import { ACTIONS, STANDARD_ACTIONS, SPELLS, coneTiles, directionTo } from './abilities.js';
 import { Spellcasting, NOISE, dexSaveDamage } from './spells.js';
 import { RULES, ELITE_TRAITS, ELITE_REGEN, ELITE_BARBS, eliteTrait } from './elites.js';
+import { bondKey, cleanBonds, isBonded } from './bonds.js';
 
 // Kept apart (elites.js) so the title's code doesn't carry the rules engine.
 export { RULES, ELITE_TRAITS, ELITE_REGEN, ELITE_BARBS, eliteTrait };
@@ -64,6 +65,7 @@ export const CALTROP_RANGE = 2; // rules 6: caltrops scattered on a tile within 
 export const CALTROP_DC = 15; // the DEX save of whoever steps on them
 export const SNARES = 2; // rules 13: a Trapper's snares a fight
 export const BURN_TURNS = 3;      // the coals burn until the end of the tipper's third turn
+const BOSS_PHASE = { Morvath: 'darkness', Varek: 'rally', Ysolde: 'wail', Tharok: 'tremor', Skarnvald: 'blizzard' };
 
 // Monster senses, in tiles (5 ft). In the dim crypt, unaware monsters spot heroes within
 // 40 ft (a Skulker only within 15 ft; a hidden hero only if their passive Perception beats
@@ -155,11 +157,15 @@ export class Game extends Spellcasting {
    * @param party  hero state from the previous level, keyed by hero slot (F W R C)
    */
   /** senses: false makes every monster aware from the start (the old behaviour). */
-  constructor(level, { rng = Math.random, party = null, senses = true, difficulty = null, relics = [], rules = RULES } = {}) {
+  constructor(level, { rng = Math.random, party = null, senses = true, difficulty = null, relics = [], bonds = null, rules = RULES } = {}) {
     super();
     // Which rules the fight is played by (see RULES): a saved fight, replay or link keeps its own.
     this.rules = rules;
+    this.levelId = String(level.id ?? '');
     this.relics = [...relics]; // the run's boss relics (items.js RELICS)
+    this.bonds = cleanBonds(bonds); // rules 14: forged hero bonds from the campaign
+    this.bondGains = {}; // rules 14: bond progress earned in this fight
+    this.tandemPairs = new Set(); // rules 14: pairs that already scored tandem progress this round
     const rows = Array.isArray(level) ? level : level.rows;
     // Every die rolled and every event (but a plain step) is counted, so a move that rolled
     // nothing and set nothing off can be taken back exactly (see undoMove).
@@ -466,7 +472,28 @@ export class Game extends Spellcasting {
 
   acOf(unit) {
     const base = unit.passives?.includes('barkskin') ? Math.max(16, unit.ac) : unit.ac; // rules 13, Barkskin
-    return base + (unit.acBonus ?? 0) + (unit.shielded ? 5 : 0) + (unit.faithFrom ? 2 : 0) + (this?.bulwarked(unit) ? 1 : 0); // (`this` null: out of a fight, unitCard.js)
+    return base + (unit.acBonus ?? 0) + (unit.shielded ? 5 : 0) + (unit.faithFrom ? 2 : 0)
+      + (this?.bulwarked(unit) ? 1 : 0) + (this?.bondedGuard(unit) ? 1 : 0); // (`this` null: out of a fight, unitCard.js)
+  }
+
+  /** Rules 14, Shield of Comrades: +1 AC while standing adjacent to a conscious bonded partner. */
+  bondedGuard(unit) {
+    if (this.rules < 14 || unit.team !== 'heroes' || !unit.slot) return false;
+    return this.units.some((a) => a !== unit && a.alive && a.hp > 0 && a.team === 'heroes' && isBonded(this.bonds, unit.slot, a.slot) && gridDistance(a, unit) === 1);
+  }
+
+  /** Rules 14, Tandem Strike: attacking a foe already damaged by a bonded partner this round. */
+  tandemBond(attacker, target) {
+    if (this.rules < 14 || attacker.team !== 'heroes' || !attacker.slot || target.team !== 'monsters' || !target.hurtBySlots?.size) return false;
+    for (const s of target.hurtBySlots) if (isBonded(this.bonds, attacker.slot, s)) return true;
+    return false;
+  }
+
+  /** Rules 14: record bond progress between two heroes during a fight. */
+  gainBond(a, b, pts) {
+    if (this.rules < 14 || !pts || a?.team !== 'heroes' || b?.team !== 'heroes') return;
+    const k = bondKey(a.slot, b.slot);
+    if (k) this.bondGains[k] = (this.bondGains[k] ?? 0) + pts;
   }
 
   /** Rules 13: `unit` stands next to an ally Warden's Bulwark (+1 AC). */
@@ -1277,9 +1304,23 @@ export class Game extends Spellcasting {
         [this.cause, this.via] = [cause, via];
       }
     }
+    if (this.rules >= 14 && amount > 0 && source?.team === 'heroes' && source.slot && target.team === 'monsters') {
+      for (const s of target.hurtBySlots ?? []) {
+        const bk = bondKey(source.slot, s);
+        if (bk && !this.tandemPairs.has(bk)) {
+          this.tandemPairs.add(bk);
+          this.gainBond(source, { team: 'heroes', slot: s }, 1);
+        }
+      }
+      (target.hurtBySlots ??= new Set()).add(source.slot);
+    }
     if (this.rules >= 7 && !this.over) this.moraleAfter(target, amount);
     if (target.alive && amount > 0) this.concentrationCheck(target, amount);
     if (target.alive && target.rises && !target.roused && target.hp * 2 <= target.maxHp) this.houseRises(target);
+    if (this.rules >= 14 && target.alive && !this.over && !target.phased && target.team === 'monsters'
+      && target.hp * 2 <= target.maxHp && (BOSS_PHASE[target.name] || (target.elite && this.levelId.startsWith('deep:')))) {
+      this.bossPhase(target);
+    }
   }
 
   /**
@@ -1386,16 +1427,101 @@ export class Game extends Spellcasting {
     this.updateAwareness();
   }
 
+  /**
+   * Rules 14, Multi-Phase Bosses: at half HP a boss shifts into phase two (once a fight),
+   * reshaping the room or rallying its forces with a dramatic bark.
+   */
+  bossPhase(boss) {
+    boss.phased = true;
+    const kind = BOSS_PHASE[boss.name] ?? 'endless';
+    const result = { unit: boss, kind, saves: [], risen: [], tiles: [], tempHp: 0, line: '' };
+    const heroes = this.living('heroes');
+    if (kind === 'darkness') {
+      result.line = 'The torches die. Only my dead see in the dark!';
+      result.tempHp = 12;
+      boss.tempHp = Math.max(boss.tempHp ?? 0, result.tempHp);
+      for (let dz = -4; dz <= 4; dz++) {
+        for (let dx = -4; dx <= 4; dx++) {
+          const x = boss.x + dx, z = boss.z + dz;
+          if (!this.grid.inBounds(x, z) || this.grid.isSolid(x, z)) continue;
+          const k = key(x, z);
+          if (!this.dark.has(k)) { this.dark.add(k); result.tiles.push({ x, z }); }
+        }
+      }
+    } else if (kind === 'rally') {
+      result.line = 'Rise, oathbreakers! The barrow does not yield!';
+      for (const ally of this.living('monsters')) {
+        if (ally.undead) this.addCondition(ally, 'blessed', { turns: 2, by: boss });
+      }
+      const spot = this.freeNear(boss, 2);
+      if (spot) {
+        const skel = createUnit('s', spot.x, spot.z);
+        Object.assign(skel, { team: boss.team, unaware: false, name: 'Barrow Guard' });
+        this.toughen(skel);
+        this.addUnit(skel, boss);
+        result.risen.push(skel);
+      }
+    } else if (kind === 'wail') {
+      result.line = 'Hear the throne weep!';
+      result.tempHp = 15;
+      boss.tempHp = Math.max(boss.tempHp ?? 0, result.tempHp);
+      const dc = this.spellDC(boss);
+      for (const h of heroes.filter((u) => gridDistance(u, boss) <= 3)) {
+        const s = { target: h, ...this.save(h, 'wis', dc), dc };
+        if (!s.success) this.addCondition(h, 'frightened', { turns: 1, by: boss, dc });
+        result.saves.push(s);
+      }
+    } else if (kind === 'tremor') {
+      result.line = 'The labyrinth breaks beneath you!';
+      result.tempHp = 18;
+      boss.tempHp = Math.max(boss.tempHp ?? 0, result.tempHp);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const x = boss.x + dx, z = boss.z + dz;
+        if (!this.grid.inBounds(x, z) || this.grid.isSolid(x, z) || this.rubble.has(key(x, z))) continue;
+        this.rubble.add(key(x, z));
+        result.tiles.push({ x, z });
+        if (result.tiles.length >= 2) break;
+      }
+      for (const h of heroes.filter((u) => !u.flies && gridDistance(u, boss) <= 2)) {
+        const s = { target: h, ...this.save(h, 'dex', LAIR_DC.quake), dc: LAIR_DC.quake };
+        if (!s.success) this.addCondition(h, 'prone', { by: boss });
+        result.saves.push(s);
+      }
+    } else if (kind === 'blizzard') {
+      result.line = 'Freeze where you stand!';
+      result.tempHp = 20;
+      boss.tempHp = Math.max(boss.tempHp ?? 0, result.tempHp);
+      for (let dz = -3; dz <= 3; dz++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          const x = boss.x + dx, z = boss.z + dz;
+          if (!this.grid.inBounds(x, z) || this.grid.isSolid(x, z)) continue;
+          const k = key(x, z);
+          if (!this.frozen.has(k)) { this.frozen.add(k); result.tiles.push({ x, z }); }
+        }
+      }
+    } else {
+      result.line = 'Enough! Taste the deep!';
+      result.tempHp = Math.max(8, Math.round(boss.maxHp * 0.15));
+      boss.tempHp = Math.max(boss.tempHp ?? 0, result.tempHp);
+      this.addCondition(boss, 'blessed', { turns: 2, by: boss });
+    }
+    this.emit('bossPhase', result);
+    this.updateAwareness();
+  }
+
   heal(target, amount, source = target, rally = false) {
     if (this.has(target, 'rotting')) return 0; // mummy rot: no HP back until it wears off
+    const wasDying = !!target.dying;
     if (target.dying && amount > 0) this.revive(target, rally ? null : source);
     if (!target.alive) return 0;
     const before = target.hp;
     if (target.healTwice) amount *= 2; // a Periapt of Wound Closure
     target.hp = Math.min(target.maxHp, target.hp + amount);
+    const healed = target.hp - before;
     const t = this.tally(source);
-    if (t) t.healing += target.hp - before;
-    return target.hp - before;
+    if (t) t.healing += healed;
+    if (healed > 0 && source && source !== target) this.gainBond(source, target, wasDying ? 3 : 2);
+    return healed;
   }
 
   checkEnd() {
@@ -2403,8 +2529,9 @@ export class Game extends Spellcasting {
     if (attack.recharge) (attacker.spent ??= {})[attack.name] = true;
 
     if (this.has(attacker, 'mocked')) this.removeCondition(attacker, 'mocked', 'used');
+    const tandem = this.tandemBond(attacker, target);
     const { d20, rolls } = this.rollD20(mods.mode);
-    const toHit = this.toHitBonus(attacker, attack);
+    const toHit = this.toHitBonus(attacker, attack) + (tandem ? 1 : 0);
     let total = d20 + toHit;
     // Improved Critical: a fighter's weapon crits on 19 too.
     let crit = d20 >= (isWeapon(attack) && attacker.critRange ? attacker.critRange : 20);
@@ -2545,12 +2672,13 @@ export class Game extends Spellcasting {
       damage = Math.floor(damage / 2);
     }
 
+    if (hit && damage && tandem) damage += 2;
     const result = {
       ok: true, kind: 'attack', attacker, target, attack, opportunity, readied,
       d20, rolls, mods, toHit, total, ac: this.acOf(target) + cover, cover,
       hit, crit, fumble, shielded, inspired, cutting, damage, damageRoll, sneak, smite, mark, colossus, strike, uncanny, rider: null, rebuke: null, barbs: null,
       bonus, resisted, deflect, stun: null, topple: null, charge, knock: null, thrown: null,
-      ...(guard && { guard }), ...(martial && { martial }), ...(shade && { shade }), ...(steady && { steady }),
+      ...(guard && { guard }), ...(martial && { martial }), ...(shade && { shade }), ...(steady && { steady }), ...(tandem && { tandem }),
     };
     this.emit('attack', result);
     if (shielded) {
@@ -3155,6 +3283,8 @@ export class Game extends Spellcasting {
    * lasted through is won, and the monsters due this round come in.
    */
   newRound() {
+    this.tandemPairs.clear();
+    for (const u of this.units) u.hurtBySlots?.clear();
     if (this.rules >= 10) { // initiative 20: the bosses' lairs act first
       for (const u of this.units) {
         if (this.lairs && u.lair && u.alive && u.team === 'monsters' && !u.unaware && !u.asleep) this.lairAction(u);
@@ -3504,8 +3634,11 @@ export class Game extends Spellcasting {
 
   /** An attack roll against a helped foe uses the Help up. */
   useHelp(attacker, target) {
-    if (this.helperFor(attacker, target)) this.endHelp(target.helped);
-    else if (this.owlFor(attacker, target)) target.owlHelp = null;
+    const helper = this.helperFor(attacker, target);
+    if (helper) {
+      this.gainBond(helper, attacker, 2);
+      this.endHelp(helper);
+    } else if (this.owlFor(attacker, target)) target.owlHelp = null;
   }
 
   endHelp(helper) {

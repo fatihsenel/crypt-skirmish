@@ -995,13 +995,15 @@ function startFight(resume, watch = null) {
   const tier = (watch ? watch.tier : campaign.tier) ?? 0; // New Game+
   // A saved fight keeps the relics it began with (none for one saved before relics).
   const relics = (watch ? watch.relics : resume ? resume.relics : fightRelics(campaign)) ?? [];
+  const bonds = (watch ? watch.bonds : resume ? resume.bonds : campaign?.bonds) ?? null;
+  const hasBonds = !!bonds && Object.keys(bonds).length > 0;
   // A saved fight, replay or played link keeps the rules it began under (none: the first).
   const from = watch ?? resume ?? challenge?.rec ?? coop?.fight;
   const rules = from ? from.rules ?? 1 : RULES;
   const ru = rules > 1 ? { rules } : {};
-  game = new Game(level, { party, difficulty: runDifficulty(difficulty, tier), rng: seeded(seed), relics, rules });
-  fight = daily || challenge || watch || coop ? null : { node: nodeId, seed, ...ru, log: [], check: null, explored: [], seen: [], ...(relics.length && { relics: [...relics] }) };
-  if (!watch) record = { node: nodeId, seed, ...ru, party: structuredClone(party), difficulty, ...(tier && { tier }), ...(relics.length && { relics: [...relics] }), log: resume ? [...resume.log] : [] };
+  game = new Game(level, { party, difficulty: runDifficulty(difficulty, tier), rng: seeded(seed), relics, bonds, rules });
+  fight = daily || challenge || watch || coop ? null : { node: nodeId, seed, ...ru, log: [], check: null, explored: [], seen: [], ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }) };
+  if (!watch) record = { node: nodeId, seed, ...ru, party: structuredClone(party), difficulty, ...(tier && { tier }), ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }), log: resume ? [...resume.log] : [] };
   feats = { maxHit: 0, sneaks: 0, stayDown: false, held: false, coals: false, pinned: false, teamwork: false, edge: false };
   if (!watch) takeInput(); // the fight's presses count from here (play stats)
   game.on('attack', (r) => {
@@ -1216,6 +1218,26 @@ function startFight(resume, watch = null) {
     view(r.unit)?.updateStatus();
   });
   game.on('rising', (r) => anim.queueRising(r));
+  game.on('bossPhase', (r) => {
+    hud.log(`<span class="monsters" data-unit="${r.unit.id}">${r.unit.name}</span> shifts into phase two: “${r.line}”`, 'sys');
+    hud.toast(`${r.unit.name}: “${r.line}”`, 'news');
+    sfx.elite();
+    keepInView(r.unit);
+    const v = view(r.unit);
+    v?.flashElite();
+    v?.updateHp();
+    v?.updateStatus();
+    floatText(stage.scene, r.unit, 'Phase II!', 'warn');
+    if (r.kind === 'darkness') board.setDark(game.dark);
+    if (r.kind === 'tremor' && r.tiles.length) board.addRubble(r.tiles);
+    if (r.kind === 'blizzard') board.setIce(game.icyTiles());
+    for (const s of r.risen ?? []) addView(s);
+    for (const sv of r.saves ?? []) {
+      view(sv.target)?.updateStatus();
+      if (!sv.success) floatText(stage.scene, sv.target, r.kind === 'wail' ? 'Frightened!' : 'Prone!', 'warn');
+    }
+    hud.renderInitiative(game);
+  });
   // A storm’s frost goes down as its hail lands (playSpell in animate.js); it thaws here.
   game.on('ice', (r) => {
     if (!r.melted) return;
@@ -1991,13 +2013,28 @@ const lobby = new CoopLobby({
   onStatus: () => coopTick(),
   onStale: (link, msg) => coopStale(msg),
   onCmd: () => coopPull(),
+  onBeacon: (link, msg) => {
+    if (!game || !board || !game.grid.inBounds(msg.x, msg.z)) return;
+    sfx.ui();
+    import('./render/pings.js').then((m) => m.showPing(stage, msg, floatText)).catch(() => {});
+  },
 });
 lobby.bar.addEventListener('click', () => lobby.show(lobby.bar));
 
 /** Is hero `u` played on this device (its seat is ours and the room is reachable)? */
 function coopMine(u) {
-  return coop.link.status === 'open' && coop.link.seat(u.slot) === coop.link.you;
+  return coop.link.status === 'open' && !coop.link.watch && coop.link.seat(u.slot) === coop.link.you;
 }
+
+// Pressing P during a co-op fight drops a tactical ping beacon on the hovered tile for all players.
+document.addEventListener('keydown', (ev) => {
+  if (ev.repeat || ev.key.toLowerCase() !== 'p' || !coop || coop.link.watch || !game || game.over || camp.open || !hovered) return;
+  if (ev.target?.matches?.('input, textarea, select')) return;
+  const foe = visibleUnitAt(hovered.x, hovered.z);
+  const trap = game.grid.traps.get(key(hovered.x, hovered.z));
+  const kind = foe && foe.team === 'monsters' ? 'focus' : (trap?.revealed && !trap.sprung) || game.grid.chasms.has(key(hovered.x, hovered.z)) ? 'warn' : 'move';
+  coop.link.beacon(hovered.x, hovered.z, kind);
+});
 
 /** The host started a fight (or one was running when we joined): everyone plays it from its seed. */
 function startCoop(link, room) {
@@ -2635,10 +2672,10 @@ if (levelParam >= 1 && levelParam <= LEVELS.length) {
   } else {
     const save = loadSave(); // the title is up already (boot.js)
     links.open(location.hash); // a #watch= replay or #play= challenge
-    const room = location.hash.match(/^#coop=([A-Za-z0-9]{6})$/)?.[1]; // an invite to a co-op room
-    if (room) {
+    const m = location.hash.match(/^#coop=([A-Za-z0-9]{6})(:watch)?$/); // an invite or watch link to a co-op room
+    if (m) {
       history.replaceState(null, '', location.pathname + location.search);
-      lobby.show(null, room.toUpperCase());
+      lobby.show(null, m[1].toUpperCase(), { watch: !!m[2] });
     }
     // While the title is up, once its skull is in (at most 6 s: on mobile data the two would
     // share the line and the skull would come last): the figures for the room the player is

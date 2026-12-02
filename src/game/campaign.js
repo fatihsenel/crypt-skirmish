@@ -14,6 +14,7 @@ import { goldFor, cleanGold, readers } from './shop.js';
 import { stageOf, cleanTown } from './town.js';
 import { storyHas, heskTends, cleanStory, TENDING } from './story.js';
 import { recordDeaths, livingCodes, cleanGrave } from './grave.js';
+import { cleanBonds, mergeBonds } from './bonds.js';
 
 export const SAVE_VERSION = 1;
 export const HERO_CODES = ['F', 'W', 'R', 'C'];
@@ -644,7 +645,9 @@ export function completeFight(prev, id, game) {
   const spent = !!state.phylacterySpent;
   if (longRest) restParty(state);
   const phylactery = !spent ? null : longRest ? 'ready' : game.phylacteryUsed ? 'spent' : null;
-  return { state, report: { xp, gold, total: state.xp, levelUps, loot, potions, longRest, relic, phylactery, blessed, pilgrim, tended, town } };
+  const { bonds, forged } = mergeBonds(state.bonds, game.bondGains);
+  if (Object.keys(bonds).length) state.bonds = bonds;
+  return { state, report: { xp, gold, total: state.xp, levelUps, loot, potions, longRest, relic, phylactery, blessed, pilgrim, tended, town, forged } };
 }
 
 /** HP the village's temple gives back after every room. */
@@ -940,6 +943,8 @@ export function parseSave(text) {
     cleanGrave(s); // Grave mode's fields (game/grave.js), after the party is checked
     s.story = cleanStory(s.story); // the choices made between fights (game/story.js)
     if (!s.story) delete s.story;
+    s.bonds = cleanBonds(s.bonds);
+    if (!Object.keys(s.bonds).length) delete s.bonds;
     // Losses per room (easeOffer): whole numbers for real rooms only.
     if (s.fails && typeof s.fails === 'object') s.fails = Object.fromEntries(Object.entries(s.fails).filter(([id, n]) => NODES[id] && Number.isInteger(n) && n > 0));
     else delete s.fails;

@@ -83,7 +83,8 @@ export class CoopLobby {
   get open() { return !this.el.hidden; }
 
   /** Open the lobby: the room we're in, or the way in (`code` from a #coop= link fills it in). */
-  show(opener, code = null) {
+  show(opener, code = null, { watch = false } = {}) {
+    if (code && watch) return this.join(code, this.savedName() || 'Watcher', { watch: true });
     if (code) this.pending = code;
     this.draw();
     this.panel.open(opener);
@@ -109,25 +110,26 @@ export class CoopLobby {
     try { return cleanCode(localStorage.getItem(RUN_KEY)); } catch { return null; }
   }
 
-  join(code, name) {
-    try { localStorage.setItem(NAME_KEY, name); } catch { /* not kept */ }
+  join(code, name, { watch = false } = {}) {
+    if (!watch) try { localStorage.setItem(NAME_KEY, name); } catch { /* not kept */ }
     this.leave(true);
     this.pending = null;
     this.why = null;
     this.link = new CoopLink(code, name, {
       onRoom: (room, before) => this.onRoom(room, before),
       onStatus: (status, why) => {
-        if (status === 'refused') this.why = why === 'full' ? 'That room is full: four players are in it.' : 'The room refused us.';
+        if (status === 'refused') this.why = why === 'full' ? 'That room is full.' : 'The room refused us.';
         this.draw();
         this.cb.onStatus?.(this.link, status);
       },
       onCmd: () => this.cb.onCmd?.(this.link),
+      onBeacon: (msg) => this.cb.onBeacon?.(this.link, msg),
       onStale: (msg) => this.cb.onStale?.(this.link, msg),
-    });
+    }, { watch });
     this.draw();
   }
 
-  joinTyped() {
+  joinTyped(watch = false) {
     const code = cleanCode(this.el.querySelector('#coop-code')?.value);
     const name = this.el.querySelector('#coop-name').value.trim();
     if (!code) {
@@ -135,7 +137,7 @@ export class CoopLobby {
       this.draw();
       return;
     }
-    this.join(code, name);
+    this.join(code, name, { watch });
   }
 
   /** Leave the room (`quiet`: to join another at once). */
@@ -190,6 +192,7 @@ export class CoopLobby {
             <div class="coop-join-row">
               <input id="coop-code" aria-label="Room code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(this.pending ?? '')}" placeholder="ABC234">
               <button id="coop-join" type="button">Join</button>
+              <button id="coop-watch" type="button" data-hint="Watch this room live without taking a hero">Spectate</button>
             </div>
           </div>
         </div>`;
@@ -226,12 +229,14 @@ export class CoopLobby {
         ${choice(`coop-seat-${s}`, people, room.seats[s], `Who plays ${t.name}`)}</li>`;
     }).join('');
     const invite = this.inviteLink();
+    const watchLink = this.watchLink();
     body.innerHTML = `<div class="coop-code-card">
         <div><span class="coop-label">Room code</span>${codeTiles(link.code)}</div>
-        <button id="coop-copy" type="button" data-hint="${esc(invite)}">Copy invite link</button>
+        <button id="coop-copy" type="button" data-hint="${esc(invite)}">Copy invite</button>
+        <button id="coop-copy-watch" type="button" data-hint="${esc(watchLink)}">Copy watch link</button>
       </div>
       ${status ? `<p class="coop-why" role="status">${esc(status)}</p>` : ''}
-      <h3 class="sub">Players <span class="coop-count">${room.players.length} of 4</span></h3>
+      <h3 class="sub">Players <span class="coop-count">${room.players.length} of 4${room.spectators ? ` · ${room.spectators} watching` : ''}</span></h3>
       <ul class="coop-players">${players}</ul>
       <h3 class="sub">What to play</h3>
       <div class="coop-fight">
@@ -251,6 +256,10 @@ export class CoopLobby {
 
   inviteLink() {
     return `${location.origin}${location.pathname}#coop=${this.link.code}`;
+  }
+
+  watchLink() {
+    return `${location.origin}${location.pathname}#coop=${this.link.code}:watch`;
   }
 
   /** The host's draft as the selects show it. */
@@ -276,9 +285,11 @@ export class CoopLobby {
     const b = ev.target.closest('button');
     if (!b) return;
     if (b.id === 'coop-make') this.join(newRoomCode(), this.el.querySelector('#coop-name').value.trim());
-    else if (b.id === 'coop-join') this.joinTyped();
+    else if (b.id === 'coop-join') this.joinTyped(false);
+    else if (b.id === 'coop-watch') this.joinTyped(true);
     else if (b.id === 'coop-rejoin') this.join(b.dataset.code, this.el.querySelector('#coop-name').value.trim());
-    else if (b.id === 'coop-copy') copyText(this.inviteLink(), { button: b, label: 'Copy invite link', what: 'invite link' });
+    else if (b.id === 'coop-copy') copyText(this.inviteLink(), { button: b, label: 'Copy invite', what: 'invite link' });
+    else if (b.id === 'coop-copy-watch') copyText(this.watchLink(), { button: b, label: 'Copy watch link', what: 'watch link' });
     else if (b.dataset.coop === 'leave') {
       this.leave();
       this.draw();

@@ -24,6 +24,7 @@ import { dayKey, dailyPlan, loadDaily, streak, bestFight, loadBestFights, result
 import { weekKey, weeklyPlan, loadWeekly, weekStreak } from '../game/weekly.js';
 import { ELITE_TRAITS } from '../game/elites.js';
 import { loadEndless, loadBestFloor, nextFloor, levelOf, restFloor, floorTier } from '../game/endless.js';
+import { bondedPartners } from '../game/bonds.js';
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -539,6 +540,11 @@ export class Camp {
       if (report.phylactery === 'spent') parts.push(`<p><b class="relic">${esc(RELICS.phylactery.name)}</b> is spent: it sleeps until the next long rest.</p>`);
       if (report.phylactery === 'ready') parts.push(`<p><b class="relic">${esc(RELICS.phylactery.name)}</b> wakes with the long rest.</p>`);
       if (report.relic) parts.push(`<p>Relic found: <b class="relic">${esc(RELICS[report.relic].name)}</b>. ${esc(RELICS[report.relic].desc)}</p>`);
+      if (report.forged?.length) {
+        for (const [a, b] of report.forged) {
+          parts.push(`<p>Bond forged: <b class="relic">${esc(heroUnit(a, state.party[a]).name)} &amp; ${esc(heroUnit(b, state.party[b]).name)}</b> (+1 AC when adjacent; +1 hit &amp; +2 dmg on shared targets).</p>`);
+        }
+      }
       if (report.levelUps.length) {
         parts.push(`<div class="levelups"><b>Level up!</b><ul>${report.levelUps.map((l) =>
           `<li><b>${esc(l.name)}</b> reaches level ${l.level}: ${esc(l.note)}${l.asi ? '. Or raise another ability: choose on their card' : ''}</li>`).join('')}</ul></div>`);
@@ -671,11 +677,16 @@ export class Camp {
       const items = rec.items.map((it, i) => (ITEMS[it].kind === 'boon'
         ? `<span class="item-chip boon" data-hint="${esc(ITEMS[it].desc)}">${esc(ITEMS[it].name)}</span>`
         : `<span class="item-chip" data-hint="${esc(ITEMS[it].desc)}">${esc(ITEMS[it].name)}<button type="button" data-unequip="${code}:${i}" aria-label="Put ${esc(ITEMS[it].name)} back in the pack">×</button></span>`)).join('');
+      const partners = bondedPartners(state.bonds, code).map((p) => heroUnit(p, state.party[p]).name);
+      const bondChip = partners.length
+        ? `<span class="item-chip boon" data-hint="Shield of Comrades (+1 AC adjacent) · Tandem Strike (+1 hit, +2 dmg on shared targets)">Bonded: ${esc(partners.join(', '))}</span>`
+        : '';
+      const allChips = items + bondChip;
       return `<div class="hero-card ${code}">
         <div class="hero-top"><b>${esc(u.name)}</b> <small>${esc(u.cls)} · Lv ${u.level}${u.level >= MAX_LEVEL ? ' (max)' : ''}</small></div>
         <div class="hp-line"><span class="hpbar"><i style="width:${pct}%"></i></span><span>${u.hp}/${u.maxHp} HP</span><span>AC ${u.ac + u.acBonus}</span></div>
         <div class="hero-meta">${slots}<span data-hint="Potions of healing">Potions ${u.potions}</span>${u.flasks > 0 ? `<span data-hint="Flasks of alchemist’s fire">Fire ${u.flasks}</span>` : ''}${u.caltrops > 0 ? `<span data-hint="Bags of caltrops">Caltrops ${u.caltrops}</span>` : ''}${u.scrolls?.length ? `<span data-hint="${esc(u.scrolls.map((x) => ITEMS[x].name).join(', '))}">Scrolls ${u.scrolls.length}</span>` : ''}</div>
-        ${items ? `<div class="hero-items">${items}</div>` : ''}
+        ${allChips ? `<div class="hero-items">${allChips}</div>` : ''}
         ${this.buildHtml(state, code, u)}
         ${this.pickHtml(state, code, u)}
       </div>`;
