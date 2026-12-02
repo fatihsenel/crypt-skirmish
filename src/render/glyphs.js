@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { tween, calm } from './tween.js';
+import { SpellLight } from './lights.js';
 
 /** Each spell's school colour (SRD 5.1 schools; healing has its own gold). */
 const SCHOOLS = {
@@ -91,6 +92,34 @@ function circle() {
   return circleMap;
 }
 
+let starMap = null;
+/** An inner six-pointed arcane star sigil that counter-rotates inside the foot circle. */
+function innerStar() {
+  if (starMap) return starMap;
+  const c = document.createElement('canvas');
+  c.width = c.height = 192;
+  const g = c.getContext('2d');
+  g.translate(96, 96);
+  g.strokeStyle = 'rgba(255,255,255,0.95)';
+  g.lineWidth = 3;
+  g.shadowColor = 'rgba(255,255,255,0.75)';
+  g.shadowBlur = 5;
+  for (const offset of [0, Math.PI / 3]) {
+    g.beginPath();
+    for (let i = 0; i <= 3; i++) {
+      const a = offset + (i * Math.PI * 2) / 3 - Math.PI / 2;
+      const x = Math.cos(a) * 74, y = Math.sin(a) * 74;
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  g.beginPath();
+  g.arc(0, 0, 38, 0, Math.PI * 2);
+  g.stroke();
+  starMap = new THREE.CanvasTexture(c);
+  return starMap;
+}
+
 const CIRCLE_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
 /**
@@ -120,7 +149,14 @@ export function castGlyphs(scene, at, height, color) {
   }));
   ring.position.y = 0.02;
   ring.renderOrder = 1;
-  group.add(ring);
+  const star = new THREE.Mesh(CIRCLE_GEO, new THREE.MeshBasicMaterial({
+    map: innerStar(), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  star.position.y = 0.022;
+  star.renderOrder = 2;
+  const light = new SpellLight(color, 0, 4.2, 1.5);
+  light.position.y = 0.65;
+  group.add(ring, star, light);
   const y0 = height * 0.35;
   tween(still ? 700 : 1100, (t) => {
     const k = Math.sin(Math.PI * Math.min(1, t * 1.15)); // in, hold, out
@@ -136,9 +172,14 @@ export function castGlyphs(scene, at, height, color) {
     ring.scale.set(1.3 * grow, 1, 1.3 * grow);
     ring.rotation.y = still ? 0 : -t * 1.2;
     ring.material.opacity = 0.85 * k;
+    star.scale.set(0.95 * grow, 1, 0.95 * grow);
+    star.rotation.y = still ? 0 : t * 1.9;
+    star.material.opacity = 0.78 * k;
+    light.intensity = 3.6 * k;
   }).then(() => {
     scene.remove(group);
     for (const s of sprites) s.material.dispose(); // sprites share one geometry
     ring.material.dispose();
+    star.material.dispose();
   });
 }

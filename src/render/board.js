@@ -711,7 +711,7 @@ export class Board {
     }
 
     // The rock the room stands on, falling away into the dark round its edge (bedrock.js).
-    this.bedrock = new Bedrock(this);
+    this.bedrock = new Bedrock(this, act);
     this.flushInstanced();
     this.hangings = new Hangings(this); // chains, a chandelier, roots and webs from the dark above (hangings.js)
 
@@ -1283,6 +1283,7 @@ export class Board {
         const [x, z] = k.split(',').map(Number);
         const d = Math.min(...from.map((e) => Math.hypot(e.x - x, e.z - z)));
         cell.delay = Math.min(1, Math.max(0, d - 1) * 0.08);
+        if (cell.f < 0.08) cell.flash = 1; // warm lantern-spill bloom on newly discovered tiles
       } else if (target <= cell.target) cell.delay = 0;
       cell.target = target;
       if (snap) cell.f = cell.target;
@@ -1345,18 +1346,24 @@ export class Board {
         cell.f += (cell.target - cell.f) * k;
         if (Math.abs(cell.target - cell.f) < 0.01) cell.f = cell.target;
         else moving = true;
-      } else if (cell.applied === cell.f) continue;
+      } else if (!(cell.flash > 0) && cell.applied === cell.f) continue;
+      const fl = cell.flash > 0 ? cell.flash : 0;
+      if (fl > 0) {
+        cell.flash = Math.max(0, fl - dt * 2.8);
+        if (cell.flash > 0) moving = true;
+      }
       cell.applied = cell.f;
       const ghost = g.k > 0 && (this.lowerCells.has(ck) === (g.which === 'lower'));
       if (ghost) GHOST_TINT.setRGB(1, 1, 1).lerp(GHOST, g.k);
+      const wr = 1 + 0.24 * fl, wg = 1 + 0.14 * fl, wb = 1 + 0.02 * fl;
       for (const { m, base } of cell.mats) {
-        m.color.copy(base).multiplyScalar(cell.f);
+        m.color.setRGB(base.r * cell.f * wr, base.g * cell.f * wg, base.b * cell.f * wb);
         if (ghost) m.color.multiply(GHOST_TINT);
       }
       const vis = cell.f > 0.005;
       for (const o of cell.objects) o.visible = vis;
       if (cell.insts.length) {
-        _tmpCol.setScalar(cell.f);
+        _tmpCol.setRGB(cell.f * wr, cell.f * wg, cell.f * wb);
         if (ghost) _tmpCol.multiply(GHOST_TINT);
         const yOff = rising.get(ck) ?? 0;
         for (const inst of cell.insts) {

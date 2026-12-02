@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { stoneSide } from './stone.js';
 
 export const DEPTH = 5; // how far the rock is drawn down before it's lost in the dark
+const MIST_COLORS = [0x9aa8c8, 0x7ab88c, 0xa890dc, 0xd8b074, 0xd47864, 0x8cc2ec]; // per-Act abyssal mist tint
 const ROWS = 18;
 const COLS = 6;
 const TOP = -0.04; // just under the floor's edge
@@ -269,7 +270,7 @@ function skirtTexture(width, height, seed) {
 
 export class Bedrock {
   /** Builds the rock under `board`'s outer edge, each stretch in its border tile's cell. */
-  constructor(board) {
+  constructor(board, act = 0) {
     const { width, height } = board.grid;
     const rock = new THREE.MeshStandardMaterial({ map: rockTexture(), bumpMap: rockTexture(), bumpScale: 3, roughness: 1, vertexColors: true, side: THREE.DoubleSide });
     const add = (x, z, geo) => {
@@ -356,12 +357,13 @@ export class Bedrock {
       add(cx ? width - 1 : 0, cz ? height - 1 : 0, cornerGeometry(width, height, cx, cz));
     }
 
-    // Cold mist clinging round the rock, two layers drifting against each other.
+    // Tinted mist clinging round the rock, two layers drifting against each other.
+    const mistColor = MIST_COLORS[act] ?? MIST_COLORS[0];
     this.mists = [];
     for (const [i, y] of [[0, -DEPTH * 0.5], [1, -DEPTH * 0.7]]) {
       const geo = new THREE.PlaneGeometry(width + MARGIN * 2, height + MARGIN * 2).rotateX(-Math.PI / 2);
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-        map: skirtTexture(width, height, 5 + i * 17), color: 0x9aa8c8, transparent: true, opacity: i ? 0.26 : 0.22, depthWrite: false, fog: false,
+        map: skirtTexture(width, height, 5 + i * 17), color: mistColor, transparent: true, opacity: i ? 0.3 : 0.24, depthWrite: false, fog: false,
       }));
       m.position.set((width - 1) / 2, y, (height - 1) / 2);
       m.raycast = () => {};
