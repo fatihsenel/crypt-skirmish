@@ -44,6 +44,51 @@ const sharedGeo = (g) => { g.userData.shared = true; return g; };
 const BASE_RIM_GEO = sharedGeo(new THREE.CylinderGeometry(0.4, 0.43, 0.07, 32));
 const BASE_TOP_GEO = sharedGeo(new THREE.CylinderGeometry(0.37, 0.37, 0.01, 32));
 const ELITE_BAND_GEO = sharedGeo(new THREE.TorusGeometry(0.44, 0.04, 10, 48).rotateX(Math.PI / 2));
+const GEAR_BAND_GEO = sharedGeo(new THREE.TorusGeometry(0.41, 0.016, 8, 36).rotateX(Math.PI / 2));
+
+let glintTex = null;
+/** Soft 4-pointed star glint for enchanted weapons. */
+function glintTexture() {
+  if (glintTex) return glintTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d');
+  const rad = g.createRadialGradient(16, 16, 0, 16, 16, 14);
+  rad.addColorStop(0, 'rgba(255,255,255,1)');
+  rad.addColorStop(0.35, 'rgba(255,255,255,0.55)');
+  rad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = rad;
+  g.fillRect(0, 0, 32, 32);
+  g.strokeStyle = 'rgba(255,255,255,0.9)';
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.moveTo(16, 2); g.lineTo(16, 30);
+  g.moveTo(2, 16); g.lineTo(30, 16);
+  g.stroke();
+  glintTex = new THREE.CanvasTexture(c);
+  return glintTex;
+}
+
+/** Enchantment tint for a hero's equipped weapon/strength gear, or null. */
+function weaponTint(unit) {
+  const it = unit.items ?? [];
+  if (it.includes('weaponPlus2')) return 0x7ef2ff;
+  if (it.includes('weaponPlus1')) return 0x8cc8ff;
+  if (it.includes('gauntletsOgre')) return 0xffa04a;
+  return null;
+}
+
+/** Enchanted filigree tint for a hero's equipped magic gear, or null. */
+function gearTint(unit) {
+  const it = unit.items ?? [];
+  if (!it.length) return null;
+  if (it.includes('altarBlessing')) return 0xffe07a;
+  if (it.includes('weaponPlus2')) return 0x7ef2ff;
+  if (it.includes('ringProtection') || it.includes('cloakProtection') || it.includes('bracersDefense')) return 0x78c4ff;
+  if (it.includes('amuletHealth') || it.includes('periaptWounds')) return 0x72e6a4;
+  if (it.includes('periaptPoison')) return 0x9ef08a;
+  return weaponTint(unit);
+}
 const MARKER_RING_GEO = sharedGeo(new THREE.RingGeometry(0.45, 0.52, 48).rotateX(-Math.PI / 2));
 const MARKER_HALO_GEO = sharedGeo(new THREE.RingGeometry(0.52, 0.62, 48).rotateX(-Math.PI / 2));
 const HURT_GLOW_GEO = sharedGeo(new THREE.RingGeometry(0.4, 0.66, 40).rotateX(-Math.PI / 2));
@@ -78,6 +123,17 @@ function buildBase(unit) {
     band.position.y = 0.075;
     band.name = 'elite-band';
     base.add(band);
+  } else if (unit.team === 'heroes') {
+    const tint = gearTint(unit);
+    if (tint) {
+      const band = new THREE.Mesh(
+        GEAR_BAND_GEO,
+        new THREE.MeshStandardMaterial({ color: tint, emissive: tint, emissiveIntensity: 0.6, metalness: 0.65, roughness: 0.25 }),
+      );
+      band.position.y = 0.073;
+      band.name = 'gear-band';
+      base.add(band);
+    }
   }
   return base;
 }
@@ -121,6 +177,23 @@ export class UnitView {
     // A rigged .glb figure where there is one, else the procedural miniature.
     this.model = buildGltfModel(unit) ?? buildModel(unit);
     this.rig = this.model.gltf ?? null;
+    this.gearBand = this.base.getObjectByName('gear-band') ?? null;
+    this.weaponGlint = null;
+    if (unit.team === 'heroes' && this.rig?.blade) {
+      const wt = weaponTint(unit);
+      if (wt) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: glintTexture(), color: wt, transparent: true, opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending,
+        }));
+        sp.position.copy(this.rig.blade.tip);
+        sp.scale.setScalar(unit.items?.includes('weaponPlus2') ? 0.28 : 0.22);
+        sp.renderOrder = 3;
+        sp.raycast = () => {};
+        sp.userData.outline = true;
+        this.rig.blade.holder.add(sp);
+        this.weaponGlint = { sp, base: sp.scale.x };
+      }
+    }
     // `tilt` lays the figure down while it is prone.
     this.tilt = new THREE.Group();
     this.tilt.add(this.model.root);
@@ -546,6 +619,19 @@ export class UnitView {
       ghostWisp(this.stage.scene, { x: p.x, y: this.raise.position.y + this.model.height * 0.55, z: p.z }, this.model.ghost, this.model.height);
     }
     if (this.torch) this.animateTorch(t, dt);
+    if (this.gearBand) {
+      const p = calm() ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.4 + this.seed);
+      this.gearBand.material.emissiveIntensity = this.unit.alive ? 0.45 + p * 0.45 : 0.1;
+    }
+    if (this.weaponGlint) {
+      const { sp, base } = this.weaponGlint;
+      sp.visible = this.unit.alive && this.group.visible && !this.ghost && !this.gone;
+      if (sp.visible) {
+        const p = calm() ? 0.5 : 0.5 + 0.5 * Math.sin(t * 3.8 + this.seed * 1.7);
+        sp.scale.setScalar(base * (0.78 + p * 0.42));
+        sp.material.opacity = 0.48 + p * 0.42;
+      }
+    }
     if (this.auras.busy) this.auras.tick(t, dt, this.group.visible && !this.ghost && !this.gone);
     if (this.rig) {
       // A badly hurt figure's walk drags.
