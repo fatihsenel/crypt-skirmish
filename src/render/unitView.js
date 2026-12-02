@@ -147,8 +147,9 @@ export class UnitView {
     this.base.traverse((o) => { if (o.isMesh) o.raycast = () => {}; });
     this.model.root.traverse((o) => { if (o.isMesh) o.raycast = () => {}; });
     const dissolveColor = edgeColor(unit);
+    const rimRole = unit.team === 'heroes' ? 'heroes' : (unit.lair || unit.rises) ? 'boss' : unit.elite ? 'elite' : 'monsters';
     for (const o of this.ownMeshes()) {
-      rimLight(o.material, unit.team);
+      rimLight(o.material, rimRole);
       bounceLight(o.material); // torchlight off the floor (bounce.js)
       ghostly(o.material); // a specter's or a shadow's thin middle and glowing edge
       dissolvable(o.material, dissolveColor); // pre-patch so death/dissolve never recompiles mid-fight
@@ -936,7 +937,7 @@ export class UnitView {
   }
 
   /** Melee: wind up overhead, step in and strike, recover. */
-  async swing(target, onImpact, { crit = false } = {}) {
+  async swing(target, onImpact, { crit = false, color = null } = {}) {
     if (this.model.bite) return this.bite(target, onImpact);
     this.cry('attack');
     await this.turnTowards(target.x, target.z);
@@ -944,7 +945,7 @@ export class UnitView {
       const { hit, done } = this.rig.play('melee', { at: 0.45, speed: 1.15 });
       wait(180).then(() => sfx.whoosh(this.unit.code === 'F' || this.unit.code === 'P'));
       // A weapon in hand leaves its own trail through the clip; bare claws the plain arc.
-      const cut = this.rig.blade && this.group.visible ? weaponTrail(this.stage.scene, this.rig.blade, { crit }) : null;
+      const cut = this.rig.blade && this.group.visible ? weaponTrail(this.stage.scene, this.rig.blade, { crit, color }) : null;
       if (!cut) wait(150).then(() => this.trail(target, crit));
       await hit;
       onImpact?.();

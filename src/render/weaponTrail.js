@@ -36,7 +36,7 @@ export function bladePoints(obj) {
   a[axis] = box.min[axis];
   b[axis] = box.max[axis];
   const [near, tip] = a.lengthSq() < b.lengthSq() ? [a, b] : [b, a];
-  return { base: near.lerp(tip, 0.4), tip };
+  return { base: near.lerp(tip, 0.3), tip };
 }
 
 /** The weapon a figure swings: the first shown melee mesh that isn't a shield, right hand first. */
@@ -64,7 +64,7 @@ function catmull(p0, p1, p2, p3, t, out) {
  * Start a trail on `blade` (from bladeOf). It follows the weapon until `stop()`, then fades
  * out and removes itself.
  */
-export function weaponTrail(scene, blade, { crit = false } = {}) {
+export function weaponTrail(scene, blade, { crit = false, color = null } = {}) {
   const pts = MAX * SUB;
   const pos = new Float32Array(pts * 2 * 3);
   const col = new Float32Array(pts * 2 * 3);
@@ -86,9 +86,9 @@ export function weaponTrail(scene, blade, { crit = false } = {}) {
   mesh.renderOrder = 3;
   scene.add(mesh);
 
-  const tint = new THREE.Color(crit ? 0xffc860 : 0xc4cee0);
+  const tint = new THREE.Color(color ?? (crit ? 0xffd666 : 0xdce8ff));
   const samples = []; // { base, tip, at }
-  const life = LIFE / playback.rate;
+  const life = (crit ? 230 : LIFE) / playback.rate;
   let emitting = true;
   let done = false;
   let timer = 0;

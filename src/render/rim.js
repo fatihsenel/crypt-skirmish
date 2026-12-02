@@ -5,13 +5,18 @@
 
 import * as THREE from 'three';
 
-const RIM = 0.32;
-const COLORS = { heroes: 0x8ab8ff, monsters: 0xffa070 };
+const RIMS = {
+  heroes: { color: 0x9ec6ff, strength: 0.44 },
+  elite: { color: 0xffcf60, strength: 0.62 },
+  boss: { color: 0xff6a4a, strength: 0.68 },
+  monsters: { color: 0xffa474, strength: 0.4 },
+};
 
-/** Gives a lit `material` its team's rim (patched once; other patches chain after it). */
-export function rimLight(material, team) {
+/** Gives a lit `material` its role's studio rim (patched once; other patches chain after it). */
+export function rimLight(material, role = 'monsters') {
   if (material.userData.rim || !material.isMeshStandardMaterial && !material.isMeshLambertMaterial && !material.isMeshPhongMaterial) return;
-  const color = new THREE.Color(COLORS[team] ?? COLORS.monsters).multiplyScalar(RIM);
+  const spec = RIMS[role] ?? RIMS.monsters;
+  const color = new THREE.Color(spec.color).multiplyScalar(spec.strength);
   material.userData.rim = { value: color };
   const before = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
@@ -23,7 +28,7 @@ export function rimLight(material, team) {
       {
         vec3 rimView = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(vViewPosition);
         float rimF = 1.0 - clamp(abs(dot(normal, rimView)), 0.0, 1.0);
-        totalEmissiveRadiance += uRim * rimF * rimF * rimF;
+        totalEmissiveRadiance += uRim * pow(rimF, 2.5);
       }`);
   };
   const key = material.customProgramCacheKey?.bind(material);
@@ -49,15 +54,18 @@ function shadowTexture() {
 const SHADOW_GEO = new THREE.PlaneGeometry(1.05, 1.05).rotateX(-Math.PI / 2);
 SHADOW_GEO.userData.shared = true;
 
-/** A dark soft disc on the floor under a figure's base. */
-export function contactShadow() {
+/** A dark soft contact shadow disc on the floor under a figure's base or dungeon prop. */
+export function contactShadow(scale = 1, opacity = 0.55) {
   const mesh = new THREE.Mesh(SHADOW_GEO, new THREE.MeshBasicMaterial({
-    map: shadowTexture(), transparent: true, depthWrite: false, opacity: 0.55,
+    map: shadowTexture(), transparent: true, depthWrite: false, opacity,
     polygonOffset: true, polygonOffsetFactor: -4,
   }));
+  if (scale !== 1) mesh.scale.setScalar(scale);
   mesh.position.y = 0.013;
   mesh.renderOrder = 1;
   mesh.raycast = () => {};
   mesh.userData.outline = true; // not one of the figure's own meshes (flash, dissolve)
+  mesh.userData.noAO = true;
+  mesh.userData.notFloor = true;
   return mesh;
 }

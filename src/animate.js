@@ -210,7 +210,8 @@ export function createAnimations(app) {
       const missed = wide && ((mesh, a, b) => app.board().arrows.fly(stage.scene, mesh, a, b));
       await av.shoot(pos, attack.projectile, () => shootProjectile(stage.scene, attacker, wide ?? pos, attack.projectile, { missed }), onImpact);
     } else {
-      await av.swing(pos, onImpact, { crit: !!r.crit });
+      const trailColor = r.smite || r.strike ? 0xffe27a : r.sneak ? 0x74f0b8 : (attacker.raging || attacker.lair || attacker.rises) ? 0xff7848 : null;
+      await av.swing(pos, onImpact, { crit: !!r.crit, color: trailColor });
     }
     await ending?.landed();
     await reaction;

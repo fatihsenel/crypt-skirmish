@@ -32,6 +32,7 @@ import { Water } from './water.js';
 import { stoneGrain } from './grain.js';
 import { FLAME_GEO, flameMaterial, flameShader, flameTime } from './flame.js';
 import { bounceLight, beginBounce, addBounce, endBounce } from './bounce.js';
+import { contactShadow } from './rim.js';
 import { SpellLight } from './lights.js';
 
 /** Wall height when built from the tile kit (the pack's walls are 4 units: squashed to fit). */
@@ -1459,6 +1460,9 @@ export class Board {
       if (!kitPiece('column', 0)) box(0.5, KIT_WALL * 1.5, 0x6f6862);
       else parts[0].scale.set(0.6, 1.1, 0.6); // 1.4 tall in the kit: about one and a half walls
     }
+    const sh = contactShadow(kind === 'column' ? 0.92 : 0.78, 0.45);
+    sh.position.set(x, 0.013, z);
+    parts.push(sh);
     this.group.add(...parts);
     const cell = this.addToCell(x, z, ...parts);
     for (const c of this.candles) c.cell ??= cell;
@@ -1695,7 +1699,7 @@ export class Board {
     coals.castShadow = false;
     const light = new THREE.PointLight(0xff7a2a, 3, 3.6, 2);
     light.position.set(0, 1.0, 0);
-    g.add(light);
+    g.add(light, contactShadow(0.75, 0.48));
     g.userData.tile = { x, z };
     this.group.add(g);
     this.pickables.push(g);
@@ -2158,6 +2162,7 @@ export class Board {
     g.position.set(x, 0, z);
     g.rotation.y = Math.PI / 4;
     g.userData.tile = { x, z };
+    g.add(contactShadow(0.82, 0.48));
     this.pickables.push(g);
     this.group.add(g);
     // From the kit: the one heaped with coins when it holds a magic item.
