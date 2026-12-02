@@ -23,3 +23,34 @@ CREATE TABLE IF NOT EXISTS tallies (
   n INTEGER NOT NULL,
   PRIMARY KEY (day, event, prop, value)
 );
+
+-- Daily and weekly leaderboard wins: ranked by rounds, downed heroes, and damage taken.
+CREATE TABLE IF NOT EXISTS leaderboard (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  mode TEXT NOT NULL,           -- daily or weekly
+  period TEXT NOT NULL,         -- YYYY-MM-DD (dayKey or Monday weekKey)
+  room TEXT NOT NULL,
+  name TEXT NOT NULL,           -- short player callsign (default 'Wanderer')
+  rounds INTEGER NOT NULL,
+  downed INTEGER NOT NULL,
+  dmg_taken INTEGER NOT NULL,
+  code TEXT NOT NULL            -- winning #watch= fight code
+);
+CREATE INDEX IF NOT EXISTS leaderboard_rank ON leaderboard (mode, period, rounds, downed, dmg_taken, id);
+CREATE INDEX IF NOT EXISTS leaderboard_at ON leaderboard (at);
+
+-- Async ghost echoes: tiles where heroes fell in a daily or weekly crypt.
+CREATE TABLE IF NOT EXISTS echoes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  mode TEXT NOT NULL,           -- daily or weekly
+  period TEXT NOT NULL,         -- YYYY-MM-DD
+  room TEXT NOT NULL,
+  x INTEGER NOT NULL,
+  z INTEGER NOT NULL,
+  hero TEXT NOT NULL,
+  round INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS echoes_period ON echoes (mode, period, id);
+CREATE INDEX IF NOT EXISTS echoes_at ON echoes (at);

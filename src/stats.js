@@ -237,13 +237,16 @@ export const withoutNames = (record) => ({
   party: Object.fromEntries(Object.entries(record.party).map(([code, { name, ...hero }]) => [code, hero])),
 });
 
+/** Whether this page may upload fight data (scores, echoes, losses) to the Worker. */
+export const canUpload = () => on === true && !!LOSS_API && !import.meta.env.DEV && statsAllowed(env());
+
 /**
  * A lost fight for the loss-replay Worker: `code` is the record as a #watch= link carries it
  * (made from withoutNames), `meta` its room, difficulty, tier, mode and rounds. Sent under the
  * same rules as the events.
  */
 export function sendLoss(code, meta) {
-  if (on !== true || !LOSS_API || import.meta.env.DEV || !statsAllowed(env())) return;
+  if (!canUpload()) return;
   fetch(`${LOSS_API}/loss`, {
     method: 'POST', body: JSON.stringify({ code, ...meta }), keepalive: true,
     headers: { 'Content-Type': 'text/plain' }, // a simple request: no preflight

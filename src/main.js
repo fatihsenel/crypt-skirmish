@@ -63,6 +63,7 @@ import { track, setStats, runEvent, abandonEvent, continueEvent, leftEvent, take
 import { replayRate as barRate, replayGate as barGate, replayLabel as barLabel, replayPlay as barPlay, replaySpeed, replayProgress as barProgress } from './ui/replayBar.js';
 import { dayKey, dailyPlan, dailyCampaign, partyAt, loadDaily } from './game/daily.js';
 import { weekKey, weeklyPlan, weeklyCampaign } from './game/weekly.js';
+import { fetchEchoes } from './leaderboard.js';
 import { CoopLobby, fightFrom } from './ui/coop.js';
 import { HERO_SLOTS, LOST_TEXT } from './coop.js';
 import { rebuildRun, isCampStep, enterAct, voteKey, keyAct } from './game/coopRun.js';
@@ -298,6 +299,13 @@ Object.assign(later, {
   onNewCampaign: (difficulty, names, classes, opts) => startCampaign(difficulty, names, classes, opts),
   onDaily: () => startDaily(),
   onWeekly: () => startDaily(true),
+  onLeaderboard: (mode, opener) => {
+    sfx.ui();
+    const plan = mode === 'weekly' ? weeklyPlan(weekKey()) : dailyPlan(dayKey());
+    import('./ui/leaderboard.js').then((m) => m.openLeaderboard({
+      mode, period: plan.key, roomName: levelOf(plan.node).name, opener, onWatch: (rec) => watchFromTitle(rec),
+    }));
+  },
   onWatch: (f) => watchFromTitle(f),
   onShareFight: (f, button, kind) => links.copy(f, button, kind),
   onNewGamePlus: (button) => {
@@ -1060,6 +1068,16 @@ function startFight(resume, watch = null) {
   board.addRubble([...game.rubble].map((k) => { const [x, z] = k.split(',').map(Number); return { x, z }; }));
   board.setGrease(game.grease.keys());
   board.setFog(game.fogTiles());
+  if (daily && !watch) {
+    const targetBoard = board;
+    const echoTicket = fightTicket;
+    fetchEchoes(daily.weekly ? 'weekly' : 'daily', daily.key).then((list) => {
+      if (!list.length || echoTicket !== fightTicket || board !== targetBoard) return;
+      import('./render/echoes.js').then((m) => {
+        if (echoTicket === fightTicket && board === targetBoard) m.mountEchoes(targetBoard, list);
+      }).catch(() => {});
+    });
+  }
   for (const p of game.grid.props.values()) if (p.tipped) board.tipBrazier(p.x, p.z, p.from.x, p.from.z, true);
   if ([...game.grid.gates.values()].some((g) => g.down)) board.setGates(true, true); // a portcullis already down
   views = new Map();

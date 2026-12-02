@@ -163,11 +163,21 @@ export function createPreview(deps) {
       const stone = [...new Set(near.filter((r) => r.stone).map((r) => r.unit.cls))];
       const edge = [...new Set(near.filter((r) => r.edge).map((r) => r.unit.cls))];
       const flights = stairsOn(path);
+      const echo = board.echoes?.get(key(hovered.x, hovered.z));
+      const echoNote = echo && board.isExplored(hovered.x, hovered.z)
+        ? (echo.count > 1 ? `Echo: ${echo.count} heroes fell here (last: ${echo.hero}, round ${echo.round})` : `Echo: ${echo.hero} fell here in round ${echo.round}`)
+        : '';
       hud.hint(`Move ${node.dist * 5} ft` + (flights ? ` · ${flights}` : '') + (who.length ? ` · provokes an opportunity attack from ${who.join(' and ')}` : '')
         + (reachers.length ? ` · in reach of ${listNames(reachers)} next turn` : '')
         + (chargers.length ? ` · ${listNames(chargers)} could charge you here (extra damage, STR save or prone)` : '')
         + (stone.length ? ` · a ${stone.join(' or ')}’s bite here can turn you to stone` : '')
-        + (edge.length ? ` · at the chasm’s edge: a ${edge.join(' or ')} could throw you over` : ''), true);
+        + (edge.length ? ` · at the chasm’s edge: a ${edge.join(' or ')} could throw you over` : '')
+        + (echoNote ? ` · ${echoNote}` : ''), true);
+    } else if (!foe) {
+      const echo = board.echoes?.get(key(hovered.x, hovered.z));
+      if (echo && board.isExplored(hovered.x, hovered.z)) {
+        hud.hint(echo.count > 1 ? `Echo: ${echo.count} heroes fell here (last: ${echo.hero}, round ${echo.round})` : `Echo: ${echo.hero} fell here in round ${echo.round}`);
+      }
     }
   }
 

@@ -2569,6 +2569,7 @@ export class Board {
       l.mesh?.dispose();
     }
     this.stage.tickers.delete(this.tick);
+    this.echoesDispose?.();
     this.riseId = -1;
     this.life?.dispose();
     this.tracks.dispose();

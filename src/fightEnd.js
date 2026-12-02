@@ -17,6 +17,7 @@ import { challengeText, encodeFight, MAX_LINK_CODE } from './game/fightLink.js';
 import { recordDaily, streak, shareText, recordBestFight } from './game/daily.js';
 import { recordWeekly, weekStreak, weeklyShareText } from './game/weekly.js';
 import { trackAll, fightEvents, sendLoss, withoutNames, takeInput } from './stats.js';
+import { loadCallsign, sendScore, sendEcho } from './leaderboard.js';
 
 /**
  * Settle a fight that is over (`game.over` is 'victory' or 'defeat'). `ctx`: the game, its
@@ -102,8 +103,20 @@ function settleDaily(game, nodeId, daily, level, record, awards) {
   const { weekly } = daily;
   const results = weekly ? recordWeekly(daily.key, attempt) : recordDaily(daily.key, attempt);
   const run = weekly ? weekStreak(results, daily.key) : streak(results, daily.key);
-  if (record) recordBestFight(weekly ? 'weekly' : 'daily', daily.key, attempt, record); // to watch from the title
-  if (attempt.won) awards.push(...unlock(weekly ? 'weekly' : 'daily', { streak: run }));
+  const mode = weekly ? 'weekly' : 'daily';
+  if (record) recordBestFight(mode, daily.key, attempt, record); // to watch from the title
+  if (attempt.won) awards.push(...unlock(mode, { streak: run }));
+  // Post won daily/weekly runs to the leaderboard, or record a fallen-hero echo on defeat.
+  if (attempt.won && record) {
+    const dmgTaken = game.blows.reduce((n, b) => n + b.damage, 0);
+    const meta = { mode, period: daily.key, room: nodeId, name: loadCallsign(), rounds: game.round, downed: attempt.downed, dmgTaken };
+    encodeFight(withoutNames(record)).then((code) => code.length <= MAX_LINK_CODE && sendScore({ code, ...meta })).catch(() => {});
+  } else if (!attempt.won) {
+    const fallen = game.units.filter((u) => u.team === 'heroes' && !u.servant && !u.alive);
+    const lastBlow = [...game.blows].reverse().find((b) => b.down);
+    const hero = (lastBlow && fallen.find((u) => u.name === lastBlow.to)) ?? fallen.at(-1);
+    if (hero) sendEcho({ mode, period: daily.key, room: nodeId, x: hero.x, z: hero.z, hero: hero.name, round: game.round });
+  }
   // A won daily can be shared: a mark per hero, a skull if they fell at any point.
   const marks = game.units.filter((u) => u.team === 'heroes' && !u.servant).map((u) => (game.stats[u.slot]?.downed ? 'fell' : 'up'));
   const result = { key: daily.key, room: level.name, level: daily.level, rounds: game.round, marks, streak: run };

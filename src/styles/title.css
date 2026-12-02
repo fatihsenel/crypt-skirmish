@@ -186,6 +186,8 @@
 }
 #title .daily > button:hover { background: linear-gradient(180deg, rgba(var(--c), 0.42), rgba(var(--c), 0.2)); }
 #title .daily > button.again { font-weight: 500; color: #d8cfc0; border-color: #ffffff24; background: #ffffff08; }
+#title .daily > .daily-board { font-weight: 500; font-size: 12px; padding: 6px 12px; color: #d8cfc0; border-color: #ffffff1f; background: #ffffff08; }
+#title .daily > .daily-board:hover { color: #f3e6c8; border-color: rgba(var(--c), 0.5); background: rgba(var(--c), 0.12); }
 /* The best run: Watch on a row of its own in the crypt's colour, the two links as chips under it. */
 #title .daily-best { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
 #title .daily-best[hidden] { display: none; }

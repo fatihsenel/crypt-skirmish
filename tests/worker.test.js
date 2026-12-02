@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import worker, { checkLoss, checkCode, listQuery, tallyRows, GAME, MAX_CODE, KEEP_DAYS, DAILY_CAP, EVENT_CAP } from '../worker/src/index.js';
+import worker, {
+  checkLoss, checkScore, checkEcho, checkCode, listQuery, tallyRows,
+  GAME, MAX_CODE, KEEP_DAYS, DAILY_CAP, EVENT_CAP, SCORE_CAP, ECHO_CAP,
+} from '../worker/src/index.js';
 import { encodeFight } from '../src/game/fightLink.js';
 import { newCampaign } from '../src/game/campaign.js';
 
@@ -151,8 +154,10 @@ describe('loss replay worker', () => {
     await worker.scheduled({}, { DB: db });
     expect(db.calls[0].sql).toBe('DELETE FROM losses WHERE at < ?');
     expect(db.calls[0].args[0]).toBeLessThanOrEqual(before - KEEP_DAYS * 86_400_000 + 1000);
-    expect(db.calls[1].sql).toBe('DELETE FROM tallies WHERE day < ?');
-    expect(db.calls[1].args[0]).toBe(new Date(before - 400 * 86_400_000).toISOString().slice(0, 10));
+    expect(db.calls[1].sql).toBe('DELETE FROM leaderboard WHERE at < ?');
+    expect(db.calls[2].sql).toBe('DELETE FROM echoes WHERE at < ?');
+    expect(db.calls[3].sql).toBe('DELETE FROM tallies WHERE day < ?');
+    expect(db.calls[3].args[0]).toBe(new Date(before - 400 * 86_400_000).toISOString().slice(0, 10));
   });
 
   describe('event tallies', () => {
@@ -235,6 +240,77 @@ describe('loss replay worker', () => {
       expect(db.calls.at(-1).args).toEqual(['2026-11-20', '2026-11-20']); // one day
       await ask("?day=2026-11-20' OR 1=1", 'sekrit');
       expect(db.calls.at(-1).args).toEqual([weekAgo, today]); // not a date: a week
+    });
+  });
+
+  describe('leaderboard and echoes', () => {
+    const wonFight = (over = {}) => encodeFight({
+      node: 'crypt', seed: 11, party: newCampaign('normal').party, difficulty: 'normal', log: [], result: 'victory', check: 'ok', ...over,
+    });
+    const goodScore = { code: 'abc_DEF-123', mode: 'daily', period: '2026-12-02', room: 'crypt', name: 'Brannoc', rounds: 4, downed: 0, dmgTaken: 12 };
+    const goodEcho = { mode: 'daily', period: '2026-12-02', room: 'crypt', x: 5, z: 7, hero: 'Wren', round: 3 };
+    const postPath = (path, body, origin = GAME, ip = '203.0.113.9') => new Request(`https://w.example${path}`, {
+      method: 'POST', headers: { Origin: origin, 'Content-Type': 'text/plain', 'CF-Connecting-IP': ip }, body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+
+    it('validates score and echo payloads field by field', () => {
+      expect(checkScore(goodScore)).toEqual({ row: goodScore });
+      expect(checkScore({ ...goodScore, name: '  ' }).row.name).toBe('Wanderer');
+      expect(checkScore({ ...goodScore, name: '<script>' }).row.name).toBe('script');
+      for (const [k, v] of [['mode', 'campaign'], ['period', '2026-12'], ['room', 'Crypt'], ['rounds', 0], ['downed', -1], ['dmgTaken', -5]]) {
+        expect(checkScore({ ...goodScore, [k]: v }).error, `score.${k}`).toBe(k);
+      }
+      expect(checkEcho(goodEcho)).toEqual({ row: goodEcho });
+      expect(checkEcho({ ...goodEcho, hero: '<bad>' }).row.hero).toBe('bad');
+      for (const [k, v] of [['mode', 'campaign'], ['period', 'bad'], ['room', 'Crypt'], ['x', -1], ['z', 99], ['round', 0]]) {
+        expect(checkEcho({ ...goodEcho, [k]: v }).error, `echo.${k}`).toBe(k);
+      }
+    });
+
+    it('stores a valid daily victory on /score and lists top runs on /leaderboard', async () => {
+      const db = fakeDB();
+      const code = await wonFight();
+      const ok = await worker.fetch(postPath('/score', { ...goodScore, code }), { DB: db, UPLOADS: limiter() });
+      expect(ok.status).toBe(204);
+      const insert = db.calls.find((c) => c.sql.startsWith('INSERT INTO leaderboard'));
+      expect(insert.args.slice(1)).toEqual(['daily', '2026-12-02', 'crypt', 'Brannoc', 4, 0, 12, code]);
+
+      // Defeat replay rejected on /score
+      const lossCode = await lostFight({ node: 'crypt' });
+      expect((await worker.fetch(postPath('/score', { ...goodScore, code: lossCode }), { DB: fakeDB(), UPLOADS: limiter() })).status).toBe(400);
+      // Bad origin rejected
+      expect((await worker.fetch(postPath('/score', { ...goodScore, code }, 'https://evil.example'), { DB: fakeDB(), UPLOADS: limiter() })).status).toBe(403);
+      // Cap enforced
+      expect((await worker.fetch(postPath('/score', { ...goodScore, code }), { DB: fakeDB([], SCORE_CAP), UPLOADS: limiter() })).status).toBe(429);
+
+      // GET /leaderboard
+      const rows = [{ id: 1, name: 'Brannoc', rounds: 4, downed: 0, dmg_taken: 12, code }];
+      const readDb = fakeDB(rows);
+      const res = await worker.fetch(new Request('https://w.example/leaderboard?mode=daily&period=2026-12-02', { headers: { Origin: 'http://localhost:5173' } }), { DB: readDb });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173');
+      expect(await res.json()).toEqual({ scores: rows });
+      expect(readDb.calls[0].args).toEqual(['daily', '2026-12-02']);
+      // Invalid params rejected
+      expect((await worker.fetch(new Request('https://w.example/leaderboard?mode=bad&period=2026-12-02'), { DB: readDb })).status).toBe(400);
+    });
+
+    it('stores fallen-hero echoes on /echo and returns grouped echoes on /echoes', async () => {
+      const db = fakeDB();
+      const ok = await worker.fetch(postPath('/echo', goodEcho), { DB: db, EVENTS: limiter() });
+      expect(ok.status).toBe(204);
+      const insert = db.calls.find((c) => c.sql.startsWith('INSERT INTO echoes'));
+      expect(insert.args.slice(1)).toEqual(['daily', '2026-12-02', 'crypt', 5, 7, 'Wren', 3]);
+
+      expect((await worker.fetch(postPath('/echo', goodEcho, 'https://evil.example'), { DB: fakeDB(), EVENTS: limiter() })).status).toBe(403);
+      expect((await worker.fetch(postPath('/echo', goodEcho), { DB: fakeDB([], ECHO_CAP), EVENTS: limiter() })).status).toBe(429);
+
+      const rows = [{ x: 5, z: 7, hero: 'Wren', round: 3, count: 2 }];
+      const readDb = fakeDB(rows);
+      const res = await worker.fetch(new Request('https://w.example/echoes?mode=daily&period=2026-12-02', { headers: { Origin: GAME } }), { DB: readDb });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ echoes: rows });
+      expect(readDb.calls[0].args).toEqual(['daily', '2026-12-02']);
     });
   });
 });

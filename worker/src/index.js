@@ -35,6 +35,9 @@ export const DAILY_CAP = 1000;
 const MAX_UNPACKED = 200_000;
 const DIFFICULTIES = ['story', 'normal', 'hard'];
 const MODES = ['campaign', 'daily', 'weekly'];
+const BOARD_MODES = ['daily', 'weekly'];
+export const SCORE_CAP = 500;
+export const ECHO_CAP = 500;
 
 /** Events counted per day at most; past it, events are refused until the next day (UTC). */
 export const EVENT_CAP = 20_000;
@@ -111,10 +114,10 @@ export function checkLoss(body) {
 }
 
 /**
- * Is `code` a lost fight in `row`'s room and difficulty? It's unpacked as the game packs a
- * #watch= link (deflated JSON in URL-safe base64; see src/game/fightLink.js), not replayed.
+ * Is `code` a fight in `row`'s room (and difficulty, if given) with `result` ('defeat' or 'victory')?
+ * Unpacked as the game packs a #watch= link (deflated JSON in URL-safe base64; see fightLink.js).
  */
-export async function checkCode(code, row) {
+export async function checkCode(code, row, wantResult = 'defeat') {
   try {
     const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
@@ -130,11 +133,40 @@ export async function checkCode(code, row) {
       parts.push(value);
     }
     const o = JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
-    return !!o && typeof o.v === 'number' && o.n === row.room && o.d === row.difficulty && o.r === 'defeat'
+    return !!o && typeof o.v === 'number' && o.n === row.room && (!row.difficulty || o.d === row.difficulty) && o.r === wantResult
       && Array.isArray(o.l) && !!o.p && typeof o.p === 'object';
   } catch {
     return false;
   }
+}
+
+const cleanTag = (s) => (typeof s === 'string' ? s.replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 20) : '') || 'Wanderer';
+
+/** A leaderboard score submission, checked: { row } or { error }. */
+export function checkScore(body) {
+  if (!body || typeof body !== 'object') return { error: 'not an object' };
+  const { code, mode, period, room, name, rounds, downed, dmgTaken } = body;
+  if (typeof code !== 'string' || !code.length || code.length > MAX_CODE || !/^[\w-]+$/.test(code)) return { error: 'code' };
+  if (!BOARD_MODES.includes(mode)) return { error: 'mode' };
+  if (typeof period !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(period)) return { error: 'period' };
+  if (typeof room !== 'string' || !/^[a-z]{2,20}$/.test(room)) return { error: 'room' };
+  if (!int(rounds, 1, 999)) return { error: 'rounds' };
+  if (!int(downed, 0, 99)) return { error: 'downed' };
+  if (!int(dmgTaken, 0, 99999)) return { error: 'dmgTaken' };
+  return { row: { code, mode, period, room, name: cleanTag(name), rounds, downed, dmgTaken } };
+}
+
+/** A ghost echo submission (where a hero fell in a daily/weekly), checked: { row } or { error }. */
+export function checkEcho(body) {
+  if (!body || typeof body !== 'object') return { error: 'not an object' };
+  const { mode, period, room, x, z, hero, round } = body;
+  if (!BOARD_MODES.includes(mode)) return { error: 'mode' };
+  if (typeof period !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(period)) return { error: 'period' };
+  if (typeof room !== 'string' || !/^[a-z]{2,20}$/.test(room)) return { error: 'room' };
+  if (!int(x, 0, 64)) return { error: 'x' };
+  if (!int(z, 0, 64)) return { error: 'z' };
+  if (!int(round, 1, 999)) return { error: 'round' };
+  return { row: { mode, period, room, x, z, hero: cleanTag(hero), round } };
 }
 
 /** The list's filters from the query string, checked. */
@@ -226,6 +258,61 @@ export default {
       return new Response(null, { status: 204, headers });
     }
 
+    if (url.pathname === '/score' && request.method === 'POST') {
+      if (origin !== GAME) return json({ error: 'origin' }, 403, headers);
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+      if (env.UPLOADS && !(await env.UPLOADS.limit({ key: ip })).success) return json({ error: 'slow down' }, 429, headers);
+      const text = await request.text();
+      if (text.length > MAX_CODE + 500) return json({ error: 'too long' }, 413, headers);
+      let body;
+      try { body = JSON.parse(text); } catch { return json({ error: 'not json' }, 400, headers); }
+      const { row, error } = checkScore(body);
+      if (error) return json({ error }, 400, headers);
+      if (!(await checkCode(row.code, row, 'victory'))) return json({ error: 'fight' }, 400, headers);
+      const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM leaderboard WHERE mode = ? AND period = ?').bind(row.mode, row.period).first();
+      if ((count?.n ?? 0) >= SCORE_CAP) return json({ error: 'full' }, 429, headers);
+      await env.DB.prepare('INSERT INTO leaderboard (at, mode, period, room, name, rounds, downed, dmg_taken, code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(Date.now(), row.mode, row.period, row.room, row.name, row.rounds, row.downed, row.dmgTaken, row.code).run();
+      return new Response(null, { status: 204, headers });
+    }
+
+    if (url.pathname === '/leaderboard' && request.method === 'GET') {
+      const mode = url.searchParams.get('mode');
+      const period = url.searchParams.get('period');
+      if (!BOARD_MODES.includes(mode) || !/^\d{4}-\d{2}-\d{2}$/.test(period ?? '')) return json({ error: 'query' }, 400, headers);
+      const { results } = await env.DB.prepare(
+        'SELECT id, at, room, name, rounds, downed, dmg_taken AS dmgTaken, code FROM leaderboard WHERE mode = ? AND period = ? ORDER BY rounds ASC, downed ASC, dmg_taken ASC, id ASC LIMIT 25',
+      ).bind(mode, period).all();
+      return json({ scores: results }, 200, headers);
+    }
+
+    if (url.pathname === '/echo' && request.method === 'POST') {
+      if (origin !== GAME) return json({ error: 'origin' }, 403, headers);
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+      if (env.EVENTS && !(await env.EVENTS.limit({ key: ip })).success) return json({ error: 'slow down' }, 429, headers);
+      const text = await request.text();
+      if (text.length > 500) return json({ error: 'too long' }, 413, headers);
+      let body;
+      try { body = JSON.parse(text); } catch { return json({ error: 'not json' }, 400, headers); }
+      const { row, error } = checkEcho(body);
+      if (error) return json({ error }, 400, headers);
+      const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM echoes WHERE mode = ? AND period = ?').bind(row.mode, row.period).first();
+      if ((count?.n ?? 0) >= ECHO_CAP) return json({ error: 'full' }, 429, headers);
+      await env.DB.prepare('INSERT INTO echoes (at, mode, period, room, x, z, hero, round) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(Date.now(), row.mode, row.period, row.room, row.x, row.z, row.hero, row.round).run();
+      return new Response(null, { status: 204, headers });
+    }
+
+    if (url.pathname === '/echoes' && request.method === 'GET') {
+      const mode = url.searchParams.get('mode');
+      const period = url.searchParams.get('period');
+      if (!BOARD_MODES.includes(mode) || !/^\d{4}-\d{2}-\d{2}$/.test(period ?? '')) return json({ error: 'query' }, 400, headers);
+      const { results } = await env.DB.prepare(
+        'SELECT x, z, hero, round, COUNT(*) AS count FROM echoes WHERE mode = ? AND period = ? GROUP BY x, z ORDER BY MAX(id) DESC LIMIT 16',
+      ).bind(mode, period).all();
+      return json({ echoes: results }, 200, headers);
+    }
+
     const keyed = () => !!env.READ_KEY && sameKey(request.headers.get('Authorization') ?? '', `Bearer ${env.READ_KEY}`);
 
     if (url.pathname === '/tallies' && request.method === 'GET') {
@@ -265,7 +352,10 @@ export default {
   },
 
   async scheduled(event, env) {
-    await env.DB.prepare('DELETE FROM losses WHERE at < ?').bind(Date.now() - KEEP_DAYS * 86_400_000).run();
+    const cutoff = Date.now() - KEEP_DAYS * 86_400_000;
+    await env.DB.prepare('DELETE FROM losses WHERE at < ?').bind(cutoff).run();
+    await env.DB.prepare('DELETE FROM leaderboard WHERE at < ?').bind(cutoff).run();
+    await env.DB.prepare('DELETE FROM echoes WHERE at < ?').bind(cutoff).run();
     await env.DB.prepare('DELETE FROM tallies WHERE day < ?').bind(day(Date.now() - TALLY_DAYS * 86_400_000)).run();
   },
 };

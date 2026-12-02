@@ -142,6 +142,9 @@ export class Camp {
       if (b?.id === 'title-coop') this.h.onCoop(b);
       if (b?.id === 'title-daily-play') this.h.onDaily();
       if (b?.id === 'title-weekly-play') this.h.onWeekly();
+      if (b?.id === 'title-daily-board' || b?.id === 'title-weekly-board') {
+        this.h.onLeaderboard(b.id === 'title-weekly-board' ? 'weekly' : 'daily', b);
+      }
       if (b?.dataset.best) {
         const fight = this.best?.[b.dataset.best];
         if (fight) this.h.onShareFight(fight, b, b.dataset.kind);
