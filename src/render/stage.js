@@ -93,11 +93,24 @@ export function createStage(container, { width, height }) {
     post.warp(at, kind, opts);
     keepAwake((opts?.ms ?? 700) + 100);
   };
-  /** A crit or a kill's punch (post.js), `strength` 0..1: only with Glow on and full motion. */
+  /** A crit or kill's punch: camera zoom bump everywhere, plus colour fringes when Glow is on. */
+  let zoomAmp = 0;
+  let zoomStart = 0;
+  let zoomLen = 0.42;
   const punch = (strength = 1, ms = 420) => {
-    if (!post || !effects.glow || calm()) return;
-    post.punch(strength, ms);
+    if (calm()) return;
+    if (post && effects.glow) post.punch(strength, ms);
+    zoomAmp = Math.max(zoomAmp, 0.045 * Math.min(1.3, strength));
+    zoomStart = clock.elapsedTime;
+    zoomLen = Math.max(0.15, ms / 1000);
     keepAwake(ms + 100);
+  };
+  /** Brief frame-freeze on heavy crits, executions, and boss phase shifts (skipped under calm()). */
+  let freezeUntil = 0;
+  const hitStop = (ms = 65) => {
+    if (calm() || !(ms > 0)) return;
+    freezeUntil = Math.max(freezeUntil, clock.elapsedTime + ms / 1000);
+    keepAwake(ms + 80);
   };
   /** Draws the scene once (also photo mode's Save image), with the effects that are on. */
   const render = () => {
@@ -191,7 +204,9 @@ export function createStage(container, { width, height }) {
     shadowDirty = false;
     const dt = clock.getDelta();
     const t = clock.elapsedTime;
-    for (const fn of tickers) fn(t, dt);
+    const frozen = t < freezeUntil;
+    if (frozen) keepAwake(50);
+    else for (const fn of tickers) fn(t, dt);
     if (controls.update()) keepAwake(100); // still gliding after a pan or zoom
     const left = (shakeEnd - t) / shakeLen;
     if (left > 0) {
@@ -200,10 +215,23 @@ export function createStage(container, { width, height }) {
       jitter.set(Math.sin(t * 91) * a, Math.sin(t * 73 + 1) * a * 0.6, Math.sin(t * 67 + 2) * a);
       camera.position.add(jitter);
     }
+    const zp = zoomAmp > 0 ? (t - zoomStart) / zoomLen : 1;
+    let savedZoom = null;
+    if (zp < 1) {
+      keepAwake(50);
+      const k = zp < 0.16 ? zp / 0.16 : 1 - (zp - 0.16) / 0.84;
+      savedZoom = camera.zoom;
+      camera.zoom = savedZoom * (1 + zoomAmp * k * k);
+      camera.updateProjectionMatrix();
+    } else zoomAmp = 0;
     render();
     labels.render(scene, camera);
     declutter(labels.domElement);
     if (left > 0) camera.position.sub(jitter);
+    if (savedZoom !== null) {
+      camera.zoom = savedZoom;
+      camera.updateProjectionMatrix();
+    }
     if (backdrop && mood.t >= 1) backdropDrawn = true;
   };
 
@@ -383,7 +411,7 @@ export function createStage(container, { width, height }) {
   /** The diagonal the camera stands on: { x: ±1, z: ±1 } (view.js). */
   const view = () => viewOf(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
 
-  return { scene, camera, renderer, controls, tickers, shake, fit, setInsets, perf, render, setEffects, setMood, setBackdrop, refresh, warp, punch, turn, finishTurn, turnHome, view, dom: renderer.domElement };
+  return { scene, camera, renderer, controls, tickers, shake, hitStop, fit, setInsets, perf, render, setEffects, setMood, setBackdrop, refresh, warp, punch, turn, finishTurn, turnHome, view, dom: renderer.domElement };
 }
 
 /**

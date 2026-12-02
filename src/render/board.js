@@ -5,6 +5,7 @@ import { key } from '../game/grid.js';
 import { tween, wait, easeOut, easeInOut, linear, keepAwake, calm } from './tween.js';
 import { dustFx, glintFx } from './effects.js';
 import { Motes } from './motes.js';
+import { Atmosphere } from './atmosphere.js';
 import { gust } from './gust.js';
 import { Marks } from './marks.js';
 import { Floors } from './floors.js';
@@ -662,6 +663,7 @@ export class Board {
 
     this.torchDim = 1; // the torches gutter for a moment as the lair shakes (lairShake)
     this.motes = new Motes(this.group); // embers and dust over the fires, grit into chasms (motes.js)
+    this.atmosphere = new Atmosphere(this.group, grid, act); // per-Act ambient dust, spores, wisps, sand, embers or snow
     this.ao = new Map(); // tile key -> its strips of shade
     for (let z = 0; z < grid.height; z++) for (let x = 0; x < grid.width; x++) this.addAO(x, z);
 
@@ -794,6 +796,7 @@ export class Board {
       if (this.fireLit) this.fire.material.opacity = 0.8 + Math.sin(t * 6) * 0.1 + Math.sin(t * 15) * 0.06;
       if (this.stairs?.lit) this.stairs.light.intensity = 3 + Math.sin(t * 3) * 0.8;
       this.motes.tick(t, dt);
+      this.atmosphere.tick(t, dt);
       if (ripples && sway) ripples.offset.set(t * 0.025, t * 0.016); // the water's ripples drift
       if (sway && this.instShores.length) {
         const dirtyShores = new Set();
@@ -2576,6 +2579,7 @@ export class Board {
     this.mirror?.dispose();
     rising.clear();
     this.motes.dispose();
+    this.atmosphere.dispose();
     this.wisps.dispose();
   }
 }

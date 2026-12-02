@@ -1222,6 +1222,9 @@ function startFight(resume, watch = null) {
     hud.log(`<span class="monsters" data-unit="${r.unit.id}">${r.unit.name}</span> shifts into phase two: “${r.line}”`, 'sys');
     hud.toast(`${r.unit.name}: “${r.line}”`, 'news');
     sfx.elite();
+    stage.shake(0.28, 420);
+    stage.punch(0.9, 480);
+    stage.hitStop(70);
     keepInView(r.unit);
     const v = view(r.unit);
     v?.flashElite();

@@ -159,7 +159,8 @@ export function createAnimations(app) {
         hitFx(stage.scene, { ...pos, undead: target.undead, code: target.code, ac: target.ac }, attacker, { crit: r.crit });
         tv?.impact(r.crit, av);
         if (r.crit) stage.shake(0.3, 420);
-        if (r.crit || !target.alive) { // the crit punch: colour fringes, a drained picture and a heartbeat
+        if (r.crit || !target.alive) { // the crit/kill punch: hit-stop, zoom bump, colour fringes and a heartbeat
+          stage.hitStop?.(r.crit ? 75 : 45);
           stage.punch(r.crit ? 1 : 0.6);
           if (!unseen(target)) sfx.thump(r.crit ? 1 : 0.6);
         }
