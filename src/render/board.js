@@ -415,7 +415,22 @@ const SHAFT_GEO = sharedGeo(new THREE.PlaneGeometry(1, SHAFT_DEPTH));
 }
 let shaftMat = null;
 const shaftMaterial = () => (shaftMat ??= new THREE.MeshStandardMaterial({ color: 0x9a8c80, map: rockTexture(), bumpMap: rockTexture(), bumpScale: 3, roughness: 1, vertexColors: true }));
-const CHASM_MIST = new THREE.MeshBasicMaterial({ color: 0x3a4862, transparent: true, opacity: 0.4, depthWrite: false });
+const CHASM_GLOWS = [0x4a6aa0, 0x3d8a5e, 0x7a54b8, 0xb87c38, 0xd9562e, 0x4ea6e0]; // per-Act chasm up-glow
+let chasmGlowMap = null;
+function chasmGlowTex() {
+  if (chasmGlowMap) return chasmGlowMap;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const rad = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+  rad.addColorStop(0, 'rgba(255,255,255,0.95)');
+  rad.addColorStop(0.55, 'rgba(255,255,255,0.38)');
+  rad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = rad;
+  g.fillRect(0, 0, 64, 64);
+  chasmGlowMap = new THREE.CanvasTexture(c);
+  return chasmGlowMap;
+}
 const CHASM_FLOOR = new THREE.MeshBasicMaterial({ color: 0x000000 });
 
 /** Cracked floor (rules 6): a dark web of splits over the tile, drawn once and shared. */
@@ -704,7 +719,14 @@ export class Board {
       this.addFlight(up, down, false, grid);
     }
 
-    // Chasms: a black shaft with rough rock walls dropping out of sight.
+    // Chasms: a black shaft with rough rock walls dropping out of sight, lit from below by each Act's abyssal glow.
+    const chasmColor = CHASM_GLOWS[act] ?? CHASM_GLOWS[0];
+    this.chasmMistMat = new THREE.MeshBasicMaterial({ color: chasmColor, transparent: true, opacity: 0.36, depthWrite: false });
+    this.chasmMistMat.userData.shared = true;
+    this.chasmGlowMat = new THREE.MeshBasicMaterial({
+      color: chasmColor, map: chasmGlowTex(), transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    this.chasmGlowMat.userData.shared = true;
     for (const k of grid.chasms) {
       const [x, z] = k.split(',').map(Number);
       this.addShaft(x, z);
@@ -798,6 +820,7 @@ export class Board {
       if (this.stairs?.lit) this.stairs.light.intensity = 3 + Math.sin(t * 3) * 0.8;
       this.motes.tick(t, dt);
       this.atmosphere.tick(t, dt);
+      if (this.chasmGlowMat && !calm()) this.chasmGlowMat.opacity = 0.26 + 0.09 * Math.sin(t * 1.4);
       if (ripples && sway) ripples.offset.set(t * 0.025, t * 0.016); // the water's ripples drift
       if (sway && this.instShores.length) {
         const dirtyShores = new Set();
@@ -1071,12 +1094,18 @@ export class Board {
       face.userData.noAO = true;
       parts.push(face, ...shaftRubble(x, z, dx, dz, SHAFT_DEPTH)); // stones lodged on the way down
     }
-    const mist = new THREE.Mesh(WATER_GEO, CHASM_MIST);
-    mist.position.set(x, -0.8, z);
+    const mist = new THREE.Mesh(WATER_GEO, this.chasmMistMat);
+    mist.position.set(x, -0.78, z);
+    mist.userData.noAO = true;
+    const glow = new THREE.Mesh(WATER_GEO, this.chasmGlowMat);
+    glow.position.set(x, -0.32, z);
+    glow.userData.noAO = true;
+    glow.userData.notFloor = true;
+    glow.raycast = () => {};
     const bottom = new THREE.Mesh(WATER_GEO, CHASM_FLOOR);
     bottom.position.set(x, -SHAFT_DEPTH, z);
     bottom.userData.noAO = true;
-    parts.push(mist, bottom);
+    parts.push(mist, glow, bottom);
     this.group.add(...parts);
     const cell = this.addToCell(x, z, ...parts);
     this.motes.add(new THREE.Vector3(x, -0.02, z), () => cell.f, { embers: 0, dust: 3, spread: 0.4, fall: true }); // grit trickling down
@@ -2592,6 +2621,8 @@ export class Board {
     rising.clear();
     this.motes.dispose();
     this.atmosphere.dispose();
+    this.chasmMistMat?.dispose();
+    this.chasmGlowMat?.dispose();
     this.wisps.dispose();
   }
 }
