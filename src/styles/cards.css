@@ -61,10 +61,10 @@
 #end-turn.spent { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(217, 180, 90, 0.35), 0 0 16px rgba(217, 180, 90, 0.35); animation: end-glow 1.8s ease-in-out infinite; }
 @keyframes end-glow { 50% { box-shadow: 0 0 0 1px rgba(217, 180, 90, 0.5), 0 0 24px rgba(217, 180, 90, 0.55); } }
 [data-motion=reduce] #end-turn.spent { animation: none; }
-/* A foe still in reach (renderActionBar): a small tag over End turn, no dialog. */
-.turn-buttons { position: relative; }
+/* A foe still in reach (renderActionBar): floats cleanly above the action bar's right edge on desktop. */
+#actionbar .bar { position: relative; }
 #end-nudge {
-  position: absolute; right: 0; bottom: calc(100% + 8px);
+  position: absolute; right: 12px; bottom: calc(100% + 8px);
   padding: 3px 10px 3px 20px; border-radius: 999px; white-space: nowrap; pointer-events: none;
   font-size: 12px; font-weight: 600; color: #ffd9c4;
   background: linear-gradient(180deg, rgba(70, 26, 20, 0.95), rgba(42, 16, 14, 0.95));

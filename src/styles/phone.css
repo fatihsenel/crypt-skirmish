@@ -48,7 +48,7 @@
   #attacks-less { left: 4px; bottom: 14px; }
   #attacks.more-right ~ .turn-buttons #attacks-more, #attacks.more-left ~ #attacks-less { display: grid; place-items: center; }
   /* Can still attack: in the gap over End turn, clear of the hero's pips. */
-  #end-nudge { top: -2px; bottom: auto; font-size: 11px; padding: 2px 8px 2px 18px; }
+  #end-nudge { top: -2px; right: 0; bottom: auto; font-size: 11px; padding: 2px 8px 2px 18px; }
   #end-nudge .who { display: none; }
   #end-nudge .cap { display: inline; }
   #hint { font-size: 12px; max-width: 100%; }
