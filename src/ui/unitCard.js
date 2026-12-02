@@ -38,9 +38,15 @@ function attackLine(game, u, a) {
 export function unitCard(game, u) {
   const kind = u.team === 'heroes' && !u.servant ? `${u.cls} · Level ${u.level}`
     : `${u.cls}${u.cr !== undefined ? ` · CR ${CR[u.cr] ?? u.cr}` : ''}${u.undead ? ' · Undead' : ''}`;
+  const acParts = [
+    u.shielded && '+5 Shield',
+    u.faithFrom && '+2 Faith',
+    game.bulwarked?.(u) && '+1 Bulwark',
+    game.bondedGuard?.(u) && '+1 Bond',
+  ].filter(Boolean);
   const chips = u.alive ? [
     `HP ${u.hp}/${u.maxHp}${u.tempHp > 0 ? ` +${u.tempHp}` : ''}`,
-    `AC ${game.acOf(u)}`,
+    `AC ${game.acOf(u)}${acParts.length ? ` (${acParts.join(', ')})` : ''}`,
     `Speed ${u.speed * 5} ft`,
     ...(game.order?.includes(u) ? [`Initiative ${u.initiative}`] : []),
   ] : [];
@@ -64,6 +70,8 @@ export function unitCard(game, u) {
     u.attacks?.some((a) => a.rider?.condition === 'petrified') && 'Its bite can turn a hero to stone for a turn: no moving or acting, STR and DEX saves fail, and hits on them come easy.',
     u.stench && `Stench: a hero starting a turn next to it makes a CON save (DC ${u.stench.dc}) or is poisoned.`,
     u.rises && !u.roused && 'At half HP his fallen house rises to fight again.',
+    u.resist?.length && `Resists ${u.resist.join(', ')}.`,
+    u.immune?.length && `Immune to ${u.immune.join(', ')}.`,
   ].filter(Boolean);
   const tags = [
     ...(u.team === 'heroes' ? u.passives.map((p) => PASSIVES[p].split(':')[0]) : []),
@@ -74,7 +82,9 @@ export function unitCard(game, u) {
     ${status.map((t) => `<p class="tip-note">${esc(t)}</p>`).join('')}
     ${conds.length || u.marked ? `<ul class="tip-list tip-conds">${u.marked ? `<li><b>${esc(SPELLS[markOf(u)].name)}</b> <span>${esc(SPELLS[markOf(u)].desc)}</span></li>` : ''}${conds.map((c) => {
       const [name, ...rest] = (CONDITION_INFO[c] ?? cap(c)).split(': ');
-      return `<li class="cond ${c}"><b>${esc(name)}</b> <span>${esc(rest.join(': '))}</span></li>`;
+      const turns = u.conditions[c]?.turns;
+      const dur = Number.isFinite(turns) && turns > 0 ? ` (${turns}t)` : '';
+      return `<li class="cond ${c}"><b>${esc(name)}${dur}</b> <span>${esc(rest.join(': '))}</span></li>`;
     }).join('')}</ul>` : ''}
     ${attacks.length ? `<ul class="tip-list">${attacks.map((a) => attackLine(game, u, a)).join('')}</ul>` : ''}
     ${traits.map((t) => `<p>${esc(t)}</p>`).join('')}

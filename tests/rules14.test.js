@@ -3,6 +3,7 @@ import { Game, RULES } from '../src/game/combat.js';
 import { seeded } from '../src/game/dice.js';
 import { levelById } from '../src/game/maps.js';
 import { newCampaign, completeFight, parseSave, serialize } from '../src/game/campaign.js';
+import { canSplitPotions, splitPotions } from '../src/game/potions.js';
 import { bondKey, cleanBonds, mergeBonds, isBonded, bondedPartners, BOND_THRESHOLD } from '../src/game/bonds.js';
 import { RoomCore } from '../worker/src/room.js';
 
@@ -113,5 +114,17 @@ describe('Co-op tactical pings & live spectating', () => {
     // Spectator leaving decrements spectator count
     room.leave('bbbbbbbb22', 1009);
     expect(room.view().spectators).toBe(0);
+  });
+
+  it('splits uneven potions evenly across living heroes', () => {
+    const camp = newCampaign('normal');
+    camp.party.F.potions = 5;
+    camp.party.W.potions = 0;
+    camp.party.R.potions = 1;
+    camp.party.C.potions = 0;
+    expect(canSplitPotions(camp)).toBe(true);
+    const after = splitPotions(camp);
+    expect(canSplitPotions(after)).toBe(false);
+    expect([after.party.F.potions, after.party.W.potions, after.party.R.potions, after.party.C.potions]).toEqual([2, 2, 1, 1]);
   });
 });

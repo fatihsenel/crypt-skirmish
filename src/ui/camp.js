@@ -542,7 +542,7 @@ export class Camp {
       if (report.relic) parts.push(`<p>Relic found: <b class="relic">${esc(RELICS[report.relic].name)}</b>. ${esc(RELICS[report.relic].desc)}</p>`);
       if (report.forged?.length) {
         for (const [a, b] of report.forged) {
-          parts.push(`<p>Bond forged: <b class="relic">${esc(heroUnit(a, state.party[a]).name)} &amp; ${esc(heroUnit(b, state.party[b]).name)}</b> (+1 AC when adjacent; +1 hit &amp; +2 dmg on shared targets).</p>`);
+          parts.push(`<p>Bond forged: <b class="relic">${esc(heroUnit(a, state.party[a]).name)} &amp; ${esc(heroUnit(b, state.party[b]).name)}</b>.</p>`);
         }
       }
       if (report.levelUps.length) {
@@ -679,7 +679,7 @@ export class Camp {
         : `<span class="item-chip" data-hint="${esc(ITEMS[it].desc)}">${esc(ITEMS[it].name)}<button type="button" data-unequip="${code}:${i}" aria-label="Put ${esc(ITEMS[it].name)} back in the pack">×</button></span>`)).join('');
       const partners = bondedPartners(state.bonds, code).map((p) => heroUnit(p, state.party[p]).name);
       const bondChip = partners.length
-        ? `<span class="item-chip boon" data-hint="Shield of Comrades (+1 AC adjacent) · Tandem Strike (+1 hit, +2 dmg on shared targets)">Bonded: ${esc(partners.join(', '))}</span>`
+        ? `<span class="item-chip boon" data-hint="+1 AC adjacent · +1 hit, +2 dmg on shared targets">Bonded: ${esc(partners.join(', '))}</span>`
         : '';
       const allChips = items + bondChip;
       return `<div class="hero-card ${code}">
@@ -746,15 +746,18 @@ export class Camp {
   }
 
   packHtml(state) {
-    if (!state.pack.length) return '<p class="muted">The pack is empty. Magic items from chests land here.</p>';
-    return state.pack.map((id, i) => {
+    const p = HERO_CODES.filter((c) => !state.party[c].dead).map((c) => state.party[c].potions ?? 0);
+    const split = p.length > 1 && Math.max(...p) - Math.min(...p) > 1 ? '<div class="pack-item"><button id="camp-split-potions" type="button">Split potions evenly</button></div>' : '';
+    if (!state.pack.length) return split + '<p class="muted">The pack is empty. Magic items from chests land here.</p>';
+    return split + state.pack.map((id, i) => {
       const it = ITEMS[id];
       if (it.kind === 'key') return `<div class="pack-item"><div><b class="loot">${esc(it.name)}</b><small>${esc(it.desc)}</small></div></div>`;
       const give = HERO_CODES.map((code) => {
         const why = equipProblem(state, i, code);
         const name = heroUnit(code, state.party[code]).name;
-        const gain = why ? why : equipPreview(state, i, code).join(' · ') || 'No change for them';
-        return `<button type="button" data-equip="${i}:${code}" ${why ? 'disabled' : ''}><b>${esc(name)}</b><small>${esc(gain)}</small></button>`;
+        const deltas = why ? [] : equipPreview(state, i, code);
+        const gain = why ? why : deltas.join(' · ') || 'No change for them';
+        return `<button type="button" data-equip="${i}:${code}"${deltas.length ? ' class="good"' : ''} ${why ? 'disabled' : ''}><b>${esc(name)}</b><small>${esc(gain)}</small></button>`;
       }).join('');
       return `<div class="pack-item"><div><b class="loot">${esc(it.name)}</b><small>${esc(it.desc)}</small></div>
         <div class="give-label">Give to</div><div class="give">${give}</div></div>`;
@@ -774,6 +777,7 @@ export class Camp {
     if (!b) return;
     if (b.id === 'camp-trade') this.h.onTrade(b);
     if (b.id === 'camp-town') this.h.onTown(b);
+    else if (b.id === 'camp-split-potions') this.h.onSplitPotions();
     else if (b.dataset.enter) this.h.onEnter(b.dataset.enter);
     else if (b.dataset.equip) {
       const [i, code] = b.dataset.equip.split(':');

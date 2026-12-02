@@ -147,7 +147,9 @@ export class Hud {
     }
     $('#initiative').addEventListener('click', (ev) => {
       const chip = chipOf(ev);
-      if (!this.touch || !chip) return;
+      if (!chip) return;
+      this.onLogName?.(Number(chip.dataset.unit), 'click');
+      if (!this.touch) return;
       if (this.unitTip.key === this.tipKey(chip)) return this.unitTip.hide(); // tap again to close
       this.showUnitTip(chip, 'below', false);
     });

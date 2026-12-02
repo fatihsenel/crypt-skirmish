@@ -10,6 +10,7 @@ import {
   NODES, DIFFICULTIES, newCampaign, completeFight, takeRest, equip, unequip, choosePick, chooseStyle, choosePath, settlePicks, serialize,
   choices, START_NODE, runDifficulty, newGamePlus, fightRelics, takeEvent, eventProblem, easeRun, easeOffer, heroName,
 } from './game/campaign.js';
+import { splitPotions } from './game/potions.js';
 import { pendingScene, sceneProblem, takeScene } from './game/story.js';
 import { raiseHero, recruitHero, livingCodes } from './game/grave.js';
 import { Heirlooms } from './ui/heirlooms.js';
@@ -238,6 +239,13 @@ Object.assign(later, {
     if (coop?.run) return coopOwn(['unequip', code, i], code);
     sfx.ui();
     campaign = unequip(campaign, code, i);
+    writeSave(campaign);
+    camp.show(campaign);
+  },
+  onSplitPotions: () => {
+    if (coop?.run) return;
+    sfx.chest();
+    campaign = splitPotions(campaign);
     writeSave(campaign);
     camp.show(campaign);
   },

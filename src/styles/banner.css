@@ -6,6 +6,7 @@
   pointer-events: none;
   background: radial-gradient(ellipse at center, transparent 56%, rgba(5, 4, 9, 0.5) 100%);
 }
+.give .good small { color: #a6d9a2; }
 
 /* The end-of-fight banner, the victory screen's skull and the run summary. */
 #banner {
