@@ -503,8 +503,9 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   it.
 - **Easy on phone batteries:** the board is drawn at full speed only while something moves or
   you touch the screen; the rest of the time a few frames a second keep the torches
-  flickering, and shadows are redrawn less often. Phones draw at 1.5 pixels per point with a
-  smaller shadow map, and the title's skull slows down when left alone for 15 seconds.
+  flickering, and shadows are redrawn less often. Phones start at 1.5 pixels per point with a
+  smaller shadow map; the sharpness then follows how smoothly the board draws (sharper on a
+  fast phone, softer on a struggling device), and the title's skull slows down when left alone for 15 seconds.
 
 ## Interface
 
@@ -595,7 +596,12 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   a blow nearby, and each act has its own light (cold blue, grave-green, violet, amber, ember;
   the Endless Crypt takes them in turn). A named foe gets a camera sweep when first seen, a lair
   action makes the torches gutter and dust fall, and the blow that wins a fight plays slowly,
-  close up. The screen's edges darken red while a hero is near death. A figure that waded
+  close up. Then the winners throw up their arms, and a hero beside a fallen friend kneels by
+  them. Each act has its own stone too: moss in the catacombs, violet veins in the nest, warm
+  sandstone in the sunken halls, soot on the bridge and rime in the Frozen Deep. A hero's
+  plain blows trail in their class's colour, and with Glow on a computer the torch nearest the
+  hero whose turn it is throws the figures' shadows across the floor. The camp's map is drawn
+  in sepia ink on an old parchment sheet. The screen's edges darken red while a hero is near death. A figure that waded
   through water leaves wet footprints, and one that walked through blood red ones; they dry
   over a few rounds. Pools mirror the figures and flames above them (with Glow on), new ground
   comes into sight in a wave out from the hero who sees it, and pebbles, bones and pot shards
@@ -1079,7 +1085,8 @@ src/
     floors.js        damp stone by water, frost round Ice Storm, glowing seams under coals
     dither.js        walls fading out of the way in a screen-door pattern
     rim.js           each figure's rim of light and the soft shadow at its feet
-    grain.js         stone grain on the floors and walls: mottling, pits and bumps, no texture
+    grain.js         stone grain on the floors and walls: mottling, pits and bumps, no texture;
+                     each act's stone (moss, veins, sandstone, soot, rime)
     bounce.js        warm and cool light thrown back off the floor by torches, braziers and pools
     soft.js          smoke, dust and blasts fading out where they meet the floor
     flame.js         the torches' flames, drawn by a shader on a card facing the camera
@@ -1168,7 +1175,7 @@ src/
   tallies.js         the Worker's event counts read into numbers (the digest, ?losses, the crash check)
   ui/losses.js       the unlisted ?losses page: play stats and players' lost fights to watch (with styles/losses.css)
   style.css          the game's styles: imports styles/*.css in cascade order, one file per part of the screen (shop, town, coop,
-                     speechBubble and losses load with their own scripts)
+                     speechBubble, campMap and losses load with their own scripts)
   offline.js         registers the offline copy (public/sw.js), hands it the files already loaded, looks for a new deploy
 tests/               Vitest rules, replay and input tests, and a check that every spell animates
 scripts/

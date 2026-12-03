@@ -1,0 +1,21 @@
+/* The camp's map, drawn: an old dark parchment sheet in a ruled frame, its paths and names in
+   sepia ink. Loaded with the game (main.js), off the title's budget; until then the plain map. */
+.map-wrap:has(#camp-map) {
+  padding: 6px 8px; border-radius: 6px; border: 1px solid #c8a05a44;
+  background: radial-gradient(ellipse at 50% 35%, #3b2f1f, #261c12 65%, #1a130c);
+  box-shadow: inset 0 0 36px #000a, inset 0 0 0 4px #1a130cdd, inset 0 0 0 5px #c8a05a30;
+}
+#camp-map .edge { stroke: #e6c99038; }
+#camp-map .edge.done, #camp-map .edge.open { stroke: var(--gold); }
+#camp-map .node circle { fill: #241a10; stroke: #e6c99055; }
+#camp-map .node text {
+  fill: #c4ab80; font: 600 11.5px var(--display); letter-spacing: 0.02em;
+  paint-order: stroke; stroke: #1d150d; stroke-width: 3px;
+}
+#camp-map .node.cleared circle { fill: #33261a; stroke: rgba(217, 180, 90, 0.55); }
+#camp-map .node.available circle { stroke: var(--gold); }
+#camp-map .node.available text { fill: var(--ink); }
+#camp-map .node.selected circle { fill: rgba(217, 180, 90, 0.25); }
+#camp-map .node:focus-visible circle { stroke: #fff; }
+#camp-map .node.here circle { stroke: var(--hero); }
+#camp-map .node circle.elite-pip { fill: #ffd36b; stroke: #1c1720; }

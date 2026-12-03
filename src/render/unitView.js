@@ -676,9 +676,9 @@ export class UnitView {
     const level = down ? 0 : this.hurt;
     const still = calm();
     const k = 1 - Math.exp(-dt * 6);
-    const stoop = level ? (level === 2 ? 0.3 : 0.18) : 0;
-    const sway = level === 2 && !still ? Math.sin((t + this.seed) * 2.1) * 0.07 : 0;
-    const { yaw, roll } = this.idle(t, dt, down || still);
+    const stoop = this.kneeling ? 0.32 : level ? (level === 2 ? 0.3 : 0.18) : 0;
+    const sway = level === 2 && !still && !this.kneeling ? Math.sin((t + this.seed) * 2.1) * 0.07 : 0;
+    const { yaw, roll } = this.idle(t, dt, down || still || this.kneeling || this.cheering);
     this.lean.rotation.x += (stoop - this.lean.rotation.x) * k;
     this.lean.rotation.z += (sway + roll - this.lean.rotation.z) * k;
     this.lean.rotation.y += (yaw - this.lean.rotation.y) * (1 - Math.exp(-dt * 5));
@@ -1012,6 +1012,52 @@ export class UnitView {
     }, linear);
     await tween(160, (t) => this.group.position.lerpVectors(b, to, t), linear);
     this.settle();
+  }
+
+  /**
+   * The fight is won: turn to the camera and throw the arms up (the raise-hands clip, or the
+   * miniature's arms), with a little hop unless motion is calm. `delay` staggers a party.
+   */
+  async cheer(delay = 0) {
+    if (!this.unit.alive || this.held || this.prone || !this.group.visible) return;
+    await wait(delay);
+    this.cheering = true; // no idle glances from now on
+    const cam = this.stage.camera.position;
+    await this.turnTowards(cam.x, cam.z, 260);
+    const fig = this.figure;
+    const hop = calm() ? null : tween(420, (t) => { fig.position.y = 0.075 + Math.sin(t * Math.PI) * 0.12; }, linear);
+    if (this.rig?.has('cast')) {
+      // Held where the hands are highest, not at the clip's end (they come down again there).
+      const { hit } = this.rig.play('cast', { at: 0.34, speed: 1.2, hold: true });
+      await hit;
+      if (this.rig.oneShot) this.rig.oneShot.paused = true;
+    } else if (this.model.armR) {
+      const { armR, armL } = this.model;
+      this.armsBusy = true; // stays up: the banner follows
+      const r0 = armR.rotation.x;
+      const l0 = armL.rotation.x;
+      await tween(260, (t) => {
+        armR.rotation.x = lerp(r0, -2.7, t);
+        armL.rotation.x = lerp(l0, -2.7, t);
+      }, easeOut);
+    }
+    await hop;
+  }
+
+  /** Kneel by a fallen friend at (x, z): face it and sink down on one knee. */
+  async kneel(x, z, delay = 0) {
+    if (!this.unit.alive || this.held || this.prone || !this.group.visible) return;
+    await wait(delay);
+    await this.turnTowards(x, z, 300);
+    const fig = this.figure;
+    const lean = this.lean;
+    const x0 = lean.rotation.x;
+    keepAwake(900);
+    await tween(calm() ? 1 : 700, (t) => {
+      fig.position.y = 0.075 - t * 0.16 * (this.model.height ?? 1);
+      lean.rotation.x = lerp(x0, 0.32, t);
+    }, easeInOut);
+    this.kneeling = true; // animateHurt leaves the lean alone from now on
   }
 
   /** Feet settling on new ground: a quick dip and back. */

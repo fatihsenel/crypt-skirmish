@@ -1287,7 +1287,7 @@ export class Board {
       if (!n) continue;
       const m = b.material.clone();
       delete m.userData.shared;
-      if (m.userData.grain) stoneGrain(m, m.userData.grain);
+      if (m.userData.grain) stoneGrain(m, m.userData.grain, this.act);
       bounceLight(m);
       let geo = b.geo;
       let fadeAttr = null;
@@ -1348,7 +1348,7 @@ export class Board {
         if (!o.isMesh) return;
         o.material = o.material.clone();
         delete o.material.userData.shared;
-        if (o.material.userData.grain) stoneGrain(o.material, o.material.userData.grain);
+        if (o.material.userData.grain) stoneGrain(o.material, o.material.userData.grain, this.act);
         if (o.material.userData.flame) flameShader(o.material);
         bounceLight(o.material); // the warm and cool light off torches' floors and pools (bounce.js)
         cell.mats.push({ m: o.material, base: o.material.color.clone() });
@@ -2683,6 +2683,37 @@ export class Board {
   }
 
   /** Show or hide the tile highlights and threats (not ice) without forgetting them: photo mode. */
+  /**
+   * Torch shadows (desktop with Glow): the torch nearest `at` (the figure whose turn it is)
+   * throws the figures' and walls' shadows across the floor. Only ever one torch casts, so
+   * moving it from torch to torch keeps the shaders' light count and nothing recompiles.
+   */
+  setTorchShadow(on, at = null) {
+    let best = null;
+    if (on && this.torches.length) {
+      const from = at ?? this.torches[0].home;
+      let d = Infinity;
+      for (const t of this.torches) {
+        const e = Math.hypot(t.home.x - from.x, t.home.z - from.z);
+        if (e < d) { d = e; best = t; }
+      }
+    }
+    for (const t of this.torches) {
+      const want = t === best;
+      if (t.light.castShadow === want) continue;
+      t.light.castShadow = want;
+      if (want) {
+        const sh = t.light.shadow;
+        sh.mapSize.set(512, 512);
+        sh.camera.near = 0.05;
+        sh.camera.far = 7;
+        sh.bias = -0.004;
+        sh.radius = 4;
+      }
+    }
+    this.stage.renderer.shadowMap.needsUpdate = true;
+  }
+
   /** Reflections in the water on or off (reflect.js; with the Glow setting). */
   setReflections(on) {
     this.haze?.setShafts(on); // the shafts of light go with the Glow setting too

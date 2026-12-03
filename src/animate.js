@@ -17,6 +17,12 @@ import { attackMoment, spellMoment, lineFor, downSpeaker, replySpeaker, lastWord
 import { hear } from './game/bestiary.js';
 import { speak, speaking } from './render/speechBubble.js';
 
+/** A hero's plain blow leaves a trail in its class's colour (an ability's or magic weapon's wins). */
+const CLASS_TRAIL = {
+  F: 0xb8d0f0, P: 0xf2d27a, Z: 0xff7a58, W: 0x92a8ff, K: 0xc488ff, S: 0xff8ac8,
+  R: 0x9ee0b8, A: 0xb0e07a, M: 0xffbc6a, C: 0xfff0b8, B: 0xff9ad6, D: 0x8ee090,
+};
+
 /** Where a missed shot from `from` passes its mark `to`: a little to one side of it. */
 function wideOf(from, to) {
   const dx = to.x - from.x;
@@ -214,7 +220,8 @@ export function createAnimations(app) {
         : r.sneak ? 0x74f0b8
           : (attacker.raging || attacker.lair || attacker.rises) ? 0xff7848
             : attacker.items?.includes('weaponPlus2') ? 0x7ef2ff
-              : attacker.items?.includes('weaponPlus1') ? 0x9ad0ff : null;
+              : attacker.items?.includes('weaponPlus1') ? 0x9ad0ff
+                : attacker.team === 'heroes' ? CLASS_TRAIL[attacker.code] ?? null : null;
       await av.swing(pos, onImpact, { crit: !!r.crit, color: trailColor });
     }
     await ending?.landed();
@@ -1574,6 +1581,25 @@ export function createAnimations(app) {
     lastWords: (over) => {
       const fight = app.game();
       return quip(lastWordsSpeaker(over, fight.units, fight.current, seen), over === 'victory' ? 'win' : 'gloat');
+    },
+    /**
+     * The fight is over: the winning side cheers, and on a win a hero beside a fallen friend
+     * kneels by them instead. Resolves once the first poses have begun (the banner follows).
+     */
+    celebrate: (over) => {
+      const fight = app.game();
+      const side = over === 'victory' ? 'heroes' : 'monsters';
+      const fallen = fight.units.filter((u) => u.team === 'heroes' && !u.alive && !u.servant);
+      let i = 0;
+      for (const u of fight.units) {
+        if (u.team !== side || !u.alive) continue;
+        const v = view(u);
+        if (!v) continue;
+        const near = side === 'heroes' && fallen.find((f) => Math.max(Math.abs(f.x - u.x), Math.abs(f.z - u.z)) <= 1);
+        if (near) v.kneel(near.x, near.z, i++ * 140);
+        else v.cheer(i++ * 140);
+      }
+      return wait(i ? 1500 + i * 140 : 0);
     },
     /** A named foe comes into view for the first time this fight: it says who it is. */
     intro: (unit) => quip(unit, 'intro'),

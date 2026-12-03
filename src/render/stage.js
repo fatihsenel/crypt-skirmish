@@ -16,7 +16,12 @@ export function createStage(container, { width, height }) {
   // Phones have dense screens and small batteries: 1.5 device pixels per CSS pixel is sharp
   // enough there (the labels and HUD are HTML, at full sharpness) and draws half as many as 3.
   const coarse = matchMedia('(pointer: coarse)').matches;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarse ? 1.5 : 2));
+  // It adapts after that (`sharpness` below): sharper while frames come quickly, softer when
+  // they lag, so a fast phone gets up to 2 and a slow laptop down to 1.
+  const RATIOS = [1, 1.25, 1.5, 1.75, 2].filter((r) => r <= Math.max(1, window.devicePixelRatio));
+  let ratioAt = RATIOS.indexOf(Math.min(window.devicePixelRatio, coarse ? 1.5 : 2));
+  if (ratioAt < 0) ratioAt = RATIOS.length - 1;
+  renderer.setPixelRatio(RATIOS[ratioAt]);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap; // three dropped PCFSoftShadowMap; soft through the sun's radius
   renderer.shadowMap.autoUpdate = false; // redrawn while something moves, see draw()
@@ -262,6 +267,30 @@ export function createStage(container, { width, height }) {
   // Frames drawn back to back while something moves, and their time: how smoothly this
   // device draws the board (main.js reports it once a visit, play stats).
   const perf = { frames: 0, seconds: 0 };
+  // Adaptive sharpness: every 90 frames drawn back to back, a slow average (past 26 ms, or a
+  // quarter of them past 40) steps the pixel ratio down, a quick one (under 13 ms) steps it up
+  // again, never above the start on a desktop (2) nor more than once every 4 seconds.
+  const top = ratioAt + (coarse ? 1 : 0);
+  let tally = { n: 0, ms: 0, slow: 0 };
+  let stepped = 0;
+  const sharpness = (ms, now) => {
+    tally.n++;
+    tally.ms += ms;
+    if (ms > 40) tally.slow++;
+    if (tally.n < 90) return;
+    const avg = tally.ms / tally.n;
+    const lag = avg > 26 || tally.slow > tally.n / 4;
+    tally = { n: 0, ms: 0, slow: 0 };
+    if (now - stepped < 4000) return;
+    const want = lag ? ratioAt - 1 : avg < 13 ? ratioAt + 1 : ratioAt;
+    if (want === ratioAt || want < 0 || want >= RATIOS.length || want > top) return;
+    ratioAt = want;
+    stepped = now;
+    renderer.setPixelRatio(RATIOS[ratioAt]);
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    post?.setSize(container.clientWidth, container.clientHeight);
+    invalidate();
+  };
   let lastFrame = 0;
   const start = () => {
     if (looping || backdrop) return;
@@ -269,7 +298,11 @@ export function createStage(container, { width, height }) {
     looping = true;
     lastFrame = 0;
     renderer.setAnimationLoop((now) => {
-      if (lastFrame && now - lastFrame < 500) { perf.frames++; perf.seconds += (now - lastFrame) / 1000; }
+      if (lastFrame && now - lastFrame < 500) {
+        perf.frames++;
+        perf.seconds += (now - lastFrame) / 1000;
+        sharpness(now - lastFrame, now);
+      }
       lastFrame = now;
       draw();
       if (!backdrop && animating()) return;

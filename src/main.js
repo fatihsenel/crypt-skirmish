@@ -68,6 +68,7 @@ import { fetchEchoes } from './leaderboard.js';
 import { CoopLobby, fightFrom } from './ui/coop.js';
 import { HERO_SLOTS, LOST_TEXT } from './coop.js';
 import { rebuildRun, isCampStep, enterAct, voteKey, keyAct } from './game/coopRun.js';
+import './styles/campMap.css'; // the camp's map as drawn parchment, off the title's budget
 
 tips.pick = pickTip; // the tips' words load with the game, off the title
 
@@ -687,8 +688,11 @@ onSystemMotion(applyMotion);
 /** The Glow setting: bloom (render/post.js), on Auto everywhere but phones. */
 const glowOn = () => settings.glow === 'on' || (settings.glow === 'auto' && !matchMedia('(pointer: coarse)').matches);
 /** And reflections in the water (render/reflect.js), which go with it. */
+/** Torch shadows go with Glow, on a fine pointer only (six shadow passes a redraw). */
+const torchShadows = () => glowOn() && !matchMedia('(pointer: coarse)').matches;
 const applyGlow = () => {
   board?.setReflections(glowOn());
+  board?.setTorchShadow(torchShadows(), game?.current);
   return stage.setEffects({ glow: glowOn() });
 };
 stage.setEffects({ glow: glowOn() }); // (the board, made later, takes its reflections from glowOn)
@@ -1617,6 +1621,7 @@ async function onTurnStart(unit) {
   flushReveals();
   setPeek(null); // a new turn's view starts from here
   for (const v of views.values()) v.setActive(v.unit === unit);
+  if (unit.team === 'heroes') board?.setTorchShadow(torchShadows(), unit); // the torch by the hero casts
   if (!unseen(unit)) keepInView(unit);
   selected = null;
   controls.disarm();
@@ -1729,6 +1734,8 @@ async function checkGameOver() {
   }
   const g = game;
   if (anim.lastWords(game.over)) await wait(1400); // the last word, before the banner
+  if (game !== g) return true;
+  await anim.celebrate(game.over); // the winners cheer
   if (game !== g) return true;
   // A co-op fight leaves nothing behind on this device but the bestiary's blows.
   const none = () => {};

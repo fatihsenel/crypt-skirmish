@@ -164,6 +164,10 @@ server on 5173.
   tweens, waits, input), else about 15 a second (`stage.js`). Anything else that moves the
   scene for a while (a camera glide, a clip, fog) calls `keepAwake(ms)`, or it will stutter.
   Shadows are redrawn on those frames and every 4th idle one (`shadowMap.autoUpdate` is off).
+  With Glow on a fine pointer, the torch nearest the hero whose turn it is casts shadows too
+  (`board.setTorchShadow`: only ever one, so the light count holds and nothing recompiles).
+  The pixel ratio adapts to frame time (`sharpness` in `stage.js`: 1 to 2, a phone up to 2
+  from its 1.5 start, a desktop never above its start).
   Draw a frame with `stage.render()`, never `renderer.render`: with glow (bloom, the `glow`
   setting: `auto` is off on a coarse pointer, `applyGlow` in `main.js`) or photo mode's blur on,
   `stage.setEffects` loads `render/post.js` (its own chunk: `vite.config.js` keeps three's
@@ -171,7 +175,8 @@ server on 5173.
   which swaps the background for its inverse-ACES colour so it isn't tone-mapped twice. Only
   light above its threshold glows, so keep plain highlights below white.
   Walls get a shading strip at their feet (`addAO` in `board.js`; `redoAO` after a secret
-  door opens). The pack's floors and walls get stone grain (`render/grain.js`, `stoneGrain`, by world
+  door opens). The pack's floors and walls get stone grain (`render/grain.js`, `stoneGrain`, its
+  act's stone from `ACT_STONE`: moss, veins, sandstone, soot, rime; by world
   position, from a material's `userData.grain` set in `dungeonKit.js`) and every board and figure
   material the bounce light (`render/bounce.js`: up to `MAX` spots filled each frame by
   `board.tickBounce`, the camera from `stage.render`); both are patched in `addToCell` after the
@@ -262,7 +267,10 @@ server on 5173.
   shows, at most 30 frames a second; its fire is a PointLight of its own scene, its flames a
   `flameShader(material, time)` on its own clock.
   A figure holding a weapon mesh (`rig.blade`, `bladeOf` in `render/weaponTrail.js`) leaves a
-  `weaponTrail` through its melee clip; the rest keep `slashFx`.
+  `weaponTrail` through its melee clip; the rest keep `slashFx`. A hero's plain blow takes its
+  class's colour (`CLASS_TRAIL` in `animate.js`). When a fight ends the winners cheer and a hero
+  beside a fallen friend kneels (`celebrate` in `animate.js`, `UnitView.cheer` and `kneel`),
+  before the banner. The camp map's parchment is `styles/campMap.css`, loaded by `main.js`.
   `render/floors.js` (`board.floors`) draws damp stone by water, frost from `setIce`
   (`setFrost`) and glowing seams from `setFire` (`setSeams`); blood marks dry through
   `marks.age()` on the `round` event, updating the fog's `base` colour, not the material's.
@@ -396,7 +404,7 @@ server on 5173.
   through `stage.render()` and reads the canvas back. Monster turns wait for it (`whileAway`), and leaving restores the camera
   and frustum exactly.
 - `src/ui/` is plain HTML overlays. Styles are in `src/styles/` (one file per part of the screen, imported in cascade order by
-  `src/style.css`; the panels loaded later, `banner`, `shop`, `town`, `coop`, `speechBubble` and `losses`, are
+  `src/style.css`; the panels loaded later, `banner`, `shop`, `town`, `coop`, `speechBubble`, `campMap` and `losses`, are
   there too but imported by their own scripts, off the title's budget), markup in `index.html`.
   The camp redraws itself on every change; `show` in `camp.js` puts focus back on the same
   control (`focusKey`), and `arrive` focuses the way on and announces the room's results.
