@@ -1,12 +1,121 @@
 // What comes out of an opened chest, drawn: a spray of coins that arcs over to the hero who
 // opened it, and each find (a potion, a scroll, a piece of gear) floating up out of the chest with
-// a glint, turning, then flying to the hero. Drawn only; under reduced motion the finds simply
-// glint where they are and fade.
+// a glint, turning, then flying to the hero. First a beam goes up from the chest in the colour of
+// its best find (`rarityOf`: white for a potion or supply, blue for a scroll, violet for gear, gold
+// for something to attune to or a boon). Drawn only; under reduced motion the beam shows without
+// rising and the finds simply glint where they are and fade.
 
 import * as THREE from 'three';
 import { tween, wait, calm, linear, easeOut } from './tween.js';
 import { glintFx } from './effects.js';
 import { liftAt } from './board.js';
+import { SpellLight } from './lights.js';
+
+/** Beam colours by rarity: common, uncommon, rare, very rare. */
+export const RARITY_COLORS = [0xf2ece0, 0x5aa8ff, 0xb070ff, 0xffc040];
+
+/** How rare a find is (0-3), from its item (game/items.js); the best of `items` for a chest. */
+export function rarityOf(items) {
+  let best = -1;
+  for (const it of items) {
+    if (!it) continue;
+    const r = it.attune || it.kind === 'boon' ? 3 : it.kind === 'gear' ? 2 : it.kind === 'scroll' ? 1 : 0;
+    best = Math.max(best, r);
+  }
+  return best;
+}
+
+let beamMap = null;
+/** The beam's fall-off: bright at the foot, gone at the top, soft at the sides. */
+function beamTexture() {
+  if (beamMap) return beamMap;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 128;
+  const g = c.getContext('2d');
+  const up = g.createLinearGradient(0, 128, 0, 0);
+  up.addColorStop(0, 'rgba(255,255,255,1)');
+  up.addColorStop(0.35, 'rgba(255,255,255,0.55)');
+  up.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = up;
+  g.fillRect(0, 0, 64, 128);
+  g.globalCompositeOperation = 'destination-in';
+  const side = g.createLinearGradient(0, 0, 64, 0);
+  side.addColorStop(0, 'rgba(0,0,0,0)');
+  side.addColorStop(0.5, 'rgba(0,0,0,1)');
+  side.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = side;
+  g.fillRect(0, 0, 64, 128);
+  beamMap = new THREE.CanvasTexture(c);
+  return beamMap;
+}
+
+/**
+ * A beam of `rarity`'s colour rises from the chest at `from`, holds while the finds come out and
+ * fades. A very rare find's beam is wider and rings. Not waited on by the loot.
+ */
+export async function rarityBeam(scene, from, rarity) {
+  if (rarity < 0) return;
+  const color = RARITY_COLORS[Math.min(3, rarity)];
+  const still = calm();
+  const g = new THREE.Group();
+  g.position.set(from.x, liftAt(from.x, from.z) + 0.25, from.z);
+  const width = 0.34 + rarity * 0.08;
+  const height = 2.2 + rarity * 0.5;
+  const mat = new THREE.MeshBasicMaterial({
+    map: beamTexture(), color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  });
+  // Two crossed cards and a thin core, so it reads from any side.
+  const card = new THREE.PlaneGeometry(width, height).translate(0, height / 2, 0);
+  const core = new THREE.PlaneGeometry(width * 0.35, height * 1.1).translate(0, height * 0.55, 0);
+  const coreMat = mat.clone();
+  coreMat.color = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.3);
+  const parts = [new THREE.Mesh(card, mat), new THREE.Mesh(card, mat), new THREE.Mesh(core, coreMat), new THREE.Mesh(core, coreMat)];
+  parts[1].rotation.y = parts[3].rotation.y = Math.PI / 2;
+  for (const m of parts) { m.renderOrder = 3; g.add(m); }
+  // A ring spreading on the floor round the chest for the rarest.
+  let ring = null;
+  if (rarity >= 3 && !still) {
+    ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    ring.position.y = -0.2;
+    g.add(ring);
+  }
+  const light = new SpellLight(color, 0, 3 + rarity, 2);
+  light.position.y = 0.6;
+  g.add(light);
+  scene.add(g);
+  const glow = 0.42 + rarity * 0.1;
+  await tween(still ? 1 : 260, (t) => {
+    g.scale.set(1, still ? 1 : 0.2 + 0.8 * t, 1);
+    mat.opacity = glow * t;
+    coreMat.opacity = glow * 0.9 * t;
+    light.intensity = (0.8 + rarity * 0.5) * t;
+  }, easeOut);
+  await tween(still ? 1400 : 1500, (t) => {
+    const pulse = still ? 1 : 0.85 + 0.15 * Math.sin(t * Math.PI * 8);
+    mat.opacity = glow * pulse;
+    for (const m of parts) m.rotation.y += still ? 0 : 0.01;
+    if (ring) {
+      ring.scale.setScalar(1 + t * 3);
+      ring.material.opacity = 0.8 * (1 - t);
+    }
+  }, linear);
+  await tween(500, (t) => {
+    mat.opacity = glow * (1 - t);
+    coreMat.opacity = glow * 0.9 * (1 - t);
+    light.intensity = (0.8 + rarity * 0.5) * (1 - t);
+    if (!still) g.scale.x = g.scale.z = 1 - 0.6 * t;
+  }, linear);
+  g.removeFromParent();
+  card.dispose();
+  core.dispose();
+  mat.dispose();
+  coreMat.dispose();
+  ring?.geometry.dispose();
+  ring?.material.dispose();
+}
 
 const GOLD = new THREE.MeshStandardMaterial({ color: 0xd8a84a, metalness: 0.8, roughness: 0.35, emissive: 0x3a2508 });
 const COIN = new THREE.CylinderGeometry(0.035, 0.035, 0.01, 10);

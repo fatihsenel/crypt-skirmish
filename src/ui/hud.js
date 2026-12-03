@@ -19,6 +19,9 @@ const $ = (sel) => document.querySelector(sel);
 /** Standard actions few turns need: they sit behind More with Grapple, Help and Give potion. */
 const RARE_ACTIONS = new Set(['disengage', 'search']);
 const FLINCH_MS = 420; // a portrait's flinch (styles/flourish.css)
+const DEAL_MS = 460; // a portrait dealt in as a round begins, each DEAL_GAP after the one before
+const DEAL_GAP = 55;
+const BURN_MS = 950; // a slain foe's portrait burning away
 /** A monk's features that spend ki (the button shows what's left). */
 const KI_COST = new Set(['flurry', 'patientDefense', 'stepOfTheWind', 'stunningStrike']);
 const LOG_KEY = 'crypt-skirmish:log'; // '0' when the log beside the board is folded
@@ -109,6 +112,8 @@ export class Hud {
   constructor({ onEndTurn, onUndo, onChoose, onRestart, onEase, onNext, onMap, onToggleSound, onToggleMusic }) {
     this.handlers = { onChoose };
     this.flinched = new Map(); // unit id -> when its portrait last flinched
+    this.burned = new WeakMap(); // a slain foe -> when its portrait caught fire
+    this.dealt = null; // { game, round, at }: when this round's portraits were dealt
     this.canUndo = false; // the controller sets it: the last move can be taken back
     $('#end-turn').addEventListener('click', onEndTurn);
     $('#undo').addEventListener('click', onUndo);
@@ -1291,6 +1296,17 @@ export class Hud {
     chip.classList.add('flinch');
   }
 
+  /** A foe was slain (as its death plays): its portrait chars and burns out of the turn order. */
+  burn(u) {
+    this.burned.set(u, performance.now());
+    const chip = document.querySelector(`#initiative .chip[data-unit="${u.id}"]`);
+    if (chip) {
+      chip.style.setProperty('--burn-at', '0ms');
+      chip.classList.add('burning');
+    }
+    setTimeout(() => this.game && this.renderInitiative(this.game), BURN_MS + 30); // and it's gone
+  }
+
   renderInitiative(game) {
     this.game = game;
     this.unitTip.refresh();
@@ -1300,17 +1316,25 @@ export class Hud {
     this.markRound(game.round, game.round === (this.shownRound ?? -1) + 1);
     this.shownRound = game.round;
     const now = performance.now();
+    // A new round deals the portraits in like a hand of cards (kept through a redraw by `--deal-at`).
+    if (game.round >= 1 && (this.dealt?.game !== game || this.dealt.round !== game.round)) this.dealt = { game, round: game.round, at: now };
+    const dealing = this.dealt ? now - this.dealt.at : 1e9;
+    let place = 0;
     $('#initiative').innerHTML = round + game.order
+      .filter((u) => u.team === 'heroes' || u.alive || !this.burned.has(u) || now - this.burned.get(u) < BURN_MS)
       .map((u) => {
+        const burning = this.burned.has(u) && !u.alive ? now - this.burned.get(u) : -1;
+        const delay = place++ * DEAL_GAP - dealing;
+        const deal = delay > -DEAL_MS ? { cls: ' dealt', at: `;--deal-at:${Math.round(delay)}ms` } : { cls: '', at: '' };
         const cls = ['chip', u.team, u === game.current ? 'current' : '', u.alive ? '' : 'dead', u.dying ? 'dying' : ''].join(' ');
         const pct = Math.max(0, (u.hp / u.maxHp) * 100);
         // A live portrait (styles/flourish.css): it darkens as the HP go, cracks when it falls,
         // and a blow that just landed keeps its flinch through the redraw (`flinch`).
         const since = now - (this.flinched.get(u.id) ?? -1e4);
-        const live = ` style="--hp:${(pct / 100).toFixed(2)}${since < FLINCH_MS ? `;--flinch-at:-${Math.round(since)}ms` : ''}"`;
-        const flinch = since < FLINCH_MS ? ' flinch' : '';
+        const live = ` style="--hp:${(pct / 100).toFixed(2)}${since < FLINCH_MS ? `;--flinch-at:-${Math.round(since)}ms` : ''}${deal.at}${burning >= 0 ? `;--burn-at:-${Math.round(burning)}ms` : ''}"`;
+        const flinch = (since < FLINCH_MS ? ' flinch' : '') + deal.cls + (burning >= 0 ? ' burning' : '');
         if (this.unknown?.(u)) {
-          return `<div class="${cls} unknown" aria-label="Something you haven't seen yet">
+          return `<div class="${cls}${deal.cls} unknown"${deal.at ? ` style="${deal.at.slice(1)}"` : ''} aria-label="Something you haven't seen yet">
             <span class="pic">${unknownIcon()}<b class="init">?</b></span><span class="nm">???</span><span class="mini"><i style="width:100%"></i></span>
           </div>`;
         }

@@ -79,6 +79,7 @@ import { pageTurn } from './ui/pageTurn.js';
 import './styles/flourish.css'; // damage numbers by kind and the boss title cards
 import { watchMapToken } from './ui/mapToken.js';
 import { showBossCard } from './ui/bossCard.js';
+import { showRoomCard, hideRoomCard } from './ui/roomCard.js';
 import { watchMapDress } from './ui/mapDress.js';
 import { decorateCamp, watchCampExtras } from './ui/campExtras.js';
 import { scoutFor, scoutRoom } from './game/scouting.js';
@@ -970,6 +971,7 @@ stage.tickers.add(() => {
       if (SPEECH.NAMED.has(u.code) && u.alive) {
         bossSweep(u); // and the camera turns to it
         if (u.name === TEMPLATES[u.code]?.name && !photo.active) { // its title card (not a numbered one)
+          hideRoomCard();
           showBossCard(u, { act: actFor(nodeId ?? game.levelId ?? ''), portrait: () => portraits.get(u), calm: calm() });
         }
       }
@@ -1221,6 +1223,13 @@ function startFight(resume, watch = null) {
     const heroes = game.units.filter((u) => u.team === 'heroes');
     const mid = (k) => heroes.reduce((n, u) => n + u[k], 0) / (heroes.length || 1);
     board.rise({ x: mid('x'), z: mid('z') });
+    // The room's name brushed across the top with its act's sketch (ui/roomCard.js).
+    const id = nodeId ?? game.levelId ?? '';
+    const deep = /^deep:[^:]+:(\d+)/.exec(id);
+    const shownFor = game;
+    if (level?.name) setTimeout(() => { // once the turn order has its place
+      if (game === shownFor && !photo.active && !game.over) showRoomCard(level.name, { act: actFor(id), kicker: deep ? `The Endless Crypt · Floor ${deep[1]}` : null, calm: calm() });
+    }, 450);
   }
   // A monster first seen where it began (not on a restored fight) makes an entrance (render/entrance.js).
   homes = new Map(resume ? [] : game.units.filter((u) => u.team === 'monsters').map((u) => [u.id, `${u.x},${u.z}`]));
@@ -1303,6 +1312,10 @@ function startFight(resume, watch = null) {
     // Shown once the blow has landed.
     wait(500).then(() => {
       if (r.cause === 'damage') floatText(stage.scene, { x: r.unit.x, z: r.unit.z - 0.5 }, r.broken ? 'Concentration lost' : 'Concentration held', r.broken ? 'warn' : 'heal');
+      // The sigil at the caster's feet (render/auras.js): a held save shakes it, a lost one breaks it.
+      const auras = unseen(r.unit) ? null : view(r.unit)?.auras;
+      if (!r.broken) auras?.jolt('focus');
+      else if (r.cause !== 'switch' && auras?.shatter('focus')) sfx.shatter();
       for (const u of [r.unit, ...r.touched]) view(u)?.updateStatus();
     });
   });

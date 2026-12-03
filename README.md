@@ -613,7 +613,12 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   Shield of Faith, Bardic Inspiration, Death Ward and a blessing circle their figure with a ring of
   runes until they end. By the fire a badly hurt hero sits bandaged and each relic glows in a
   hero's hand; after a defeat the party sits hunched over a low fire. A won room's finds (gold,
-  potions, items, a relic) drop one by one onto a cloth on the banner. A sword, axe or knife leaves a pale
+  potions, items, a relic) drop one by one onto a cloth on the banner. A caster holding a spell
+  stands on a slowly turning sigil in its school's colour, which flickers when they're hit and
+  shatters if they lose it. Entering a room brushes its name in ink across the top with a small
+  sketch of its act. An opened chest sends up a beam coloured by its best find: white, blue for
+  a scroll, purple for gear, gold for a boon or an attuned item. Each round deals the turn
+  order's portraits in like a hand of cards, and a slain foe's card burns away. A sword, axe or knife leaves a pale
   trail along the path of its swing (gold on a critical hit). A blow knocks off what the target is made of: bone chips, rot,
   ooze, stone dust, linen, splinters, ichor, or sparks off heavy armour, and a heavy blow
   splashes the wall behind with it. A critical hit or a kill lands with a heartbeat thump and,
@@ -1162,7 +1167,7 @@ src/
     blows.js         how a blow lands by weapon: a squash, a cut-streak, a shaft left stuck in the figure
     entrance.js      how a monster comes on: up from the floor, on a thread, out of mist or the dark
     bones.js         the heap of bones a slain skeleton leaves
-    loot.js          coins and finds flying out of an opened chest to the hero
+    loot.js          coins and finds flying out of an opened chest to the hero, and its rarity beam
     critters.js      bats, falling dust and a wall spider as a round begins
     clutter.js       pebbles, bones and shards that roll aside
     glyphs.js        runes round a caster, by school
@@ -1175,7 +1180,8 @@ src/
     wisps.js         haze at the edge of the explored map and over a lower hall
     outline.js       the outlines on the hovered figure and the foes in reach
     life.js          banners and cobwebs stirring, drips into pools, a rat out of sight, light shafts
-    auras.js         conditions drawn on a figure (bubbles, flames, frost, stars, rings, Shield, buff runes)
+    auras.js         conditions drawn on a figure (bubbles, flames, frost, stars, rings, Shield, buff runes,
+                     the concentration sigil)
     mood.js          each act's light colours and colour grade
     motes.js         embers rising from fires and dust in their light
     post.js          glow (bloom), ambient occlusion, the act's colour grade, the lens blur at
@@ -1234,6 +1240,7 @@ src/
   ui/mapToken.js     the party's token on the camp's map: leans toward the chosen room, walks the path after a fight
   ui/mapDress.js     the camp's map dressed by act along its edges, a stamp by each cleared room, a new act inked in
   ui/pageTurn.js     a parchment page turning between camp and fight
+  ui/roomCard.js     a room's name brushed in ink with its act's sketch as the fight begins (styles/flourish.css)
   ui/bossCard.js     a named foe's title card: an ink banner with its portrait, name and title (with styles/flourish.css,
                      which also styles damage numbers by kind)
   ui/coop.js         Play together's lobby: the room, the players, the fight or run and who plays which hero

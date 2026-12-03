@@ -1,13 +1,14 @@
 // Conditions shown on the figure itself, drawn only: green bubbles off a poisoned figure, small
 // flames on a burning one, frost glinting round a paralysed one (its pose held), stars circling a
-// stunned one's head, a slow ring at a concentrating caster's feet and a shimmer when a Shield
+// stunned one's head, a sigil in the spell's school colour turning at a concentrating caster's
+// feet (it flickers when a blow tests it and shatters when it breaks) and a shimmer when a Shield
 // goes up. Lasting help is a ring of runes circling the figure: gold for Shield of Faith, rose round
 // the head for Bardic Inspiration, pale violet for Death Ward, white at the feet for a blessing.
 // The tags over the name still say what each is. Reduced motion keeps them still.
 
 import * as THREE from 'three';
 import { calm } from './tween.js';
-import { runes } from './glyphs.js';
+import { runes, schoolColor } from './glyphs.js';
 
 let bubbleMap = null;
 /** A bubble: a thin bright rim and a glint. */
@@ -71,6 +72,79 @@ function star() {
   g.fill();
   starMap = new THREE.CanvasTexture(c);
   return starMap;
+}
+
+let sigilMap = null;
+/** Concentration's sigil: two rings with runes between them round a six-pointed star, the middle clear. */
+function sigil() {
+  if (sigilMap) return sigilMap;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.translate(128, 128);
+  g.strokeStyle = 'rgba(255,255,255,1)';
+  g.shadowColor = 'rgba(255,255,255,0.9)';
+  g.shadowBlur = 6;
+  g.lineWidth = 5;
+  g.beginPath();
+  g.arc(0, 0, 120, 0, Math.PI * 2);
+  g.stroke();
+  g.lineWidth = 2.5;
+  g.beginPath();
+  g.arc(0, 0, 92, 0, Math.PI * 2);
+  g.stroke();
+  for (let i = 0; i < 48; i++) { // ticks round the outer ring
+    const a = (i / 48) * Math.PI * 2;
+    const r0 = i % 4 ? 114 : 108;
+    g.beginPath();
+    g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+    g.lineTo(Math.cos(a) * 120, Math.sin(a) * 120);
+    g.stroke();
+  }
+  const glyphs = runes();
+  for (let i = 0; i < 8; i++) { // runes between the rings
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    g.save();
+    g.rotate(a + Math.PI / 2);
+    g.drawImage(glyphs[i % glyphs.length].image, -11, -117, 22, 22);
+    g.restore();
+  }
+  g.lineWidth = 2;
+  g.globalAlpha = 0.75;
+  for (const turn of [0, Math.PI / 3]) { // the star, its points on the inner ring
+    g.beginPath();
+    for (let i = 0; i <= 3; i++) {
+      const a = turn + (i / 3) * Math.PI * 2 - Math.PI / 2;
+      g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 92, Math.sin(a) * 92);
+    }
+    g.stroke();
+  }
+  g.globalCompositeOperation = 'destination-out'; // keep the middle clear for the figure's base
+  g.globalAlpha = 1;
+  g.shadowBlur = 0;
+  g.beginPath();
+  g.arc(0, 0, 40, 0, Math.PI * 2);
+  g.fill();
+  sigilMap = new THREE.CanvasTexture(c);
+  return sigilMap;
+}
+
+/** Shards of a broken sigil, flat on the floor at first, thrown out and up. */
+function shards(color, count = 12) {
+  const tri = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0.06, 0, -0.04, -0.04, 0, 0.05, -0.03, 0], 3));
+  return Array.from({ length: count }, (_, i) => {
+    const m = new THREE.Mesh(tri, new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    }));
+    const a = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+    const r = 0.5 + Math.random() * 0.12;
+    m.position.set(Math.cos(a) * r, 0.03, Math.sin(a) * r);
+    m.rotation.set(-Math.PI / 2, 0, Math.random() * Math.PI * 2);
+    m.scale.setScalar(1 + Math.random() * 0.8);
+    m.renderOrder = 2;
+    m.userData = { v: new THREE.Vector3(Math.cos(a) * (0.9 + Math.random() * 0.7), 1.1 + Math.random() * 0.9, Math.sin(a) * (0.9 + Math.random() * 0.7)), spin: (Math.random() - 0.5) * 14 };
+    return m;
+  });
 }
 
 let ringMap = null;
@@ -218,18 +292,33 @@ const KINDS = {
       }
     },
   },
-  focus: {
-    make: () => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
-        map: dashes(), color: 0x9fb8ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
-      }));
-      m.position.y = 0.016;
-      m.renderOrder = 1;
-      return [m];
+  focus: { // the spell's id says the colour (`tint`); `jolt` flickers it, `shatter` breaks it
+    make: (id) => {
+      const flat = (map, size) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
+          map, color: schoolColor(id), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+        }));
+        m.renderOrder = 1;
+        return m;
+      };
+      const outer = flat(sigil(), 1.45);
+      outer.position.y = 0.016;
+      const inner = flat(dashes(), 0.95);
+      inner.position.y = 0.02;
+      return [outer, inner];
     },
-    move([m], t, h, k, still) {
-      m.rotation.y = still ? 0 : t * 0.5;
-      m.material.opacity = k * (still ? 0.6 : 0.5 + 0.1 * Math.sin(t * 2));
+    tint: (parts, id) => { for (const p of parts) p.material.color.setHex(schoolColor(id)); },
+    move([outer, inner], t, h, k, still) {
+      outer.rotation.y = still ? 0 : t * 0.35;
+      inner.rotation.y = still ? 0 : -t * 0.8;
+      // A blow tests it: it stutters for a moment and swells, then steadies (`jolt`).
+      const since = (performance.now() - (outer.userData.jolt ?? -1e4)) / 1000;
+      const shake = since < 0.7 ? 1 - since / 0.7 : 0;
+      const flick = shake ? 1 - shake * (0.5 + 0.5 * Math.sin(since * 70)) * 0.8 : 1;
+      outer.scale.setScalar(1 + shake * 0.12);
+      const base = still ? 0.7 : 0.6 + 0.12 * Math.sin(t * 2);
+      outer.material.opacity = k * base * flick;
+      inner.material.opacity = k * base * 0.7 * flick;
     },
   },
   shield: {
@@ -267,15 +356,44 @@ export class Auras {
       const want = !!on[kind];
       const a = this.live.get(kind);
       if (want && !a) {
-        const parts = KINDS[kind].make();
+        const parts = KINDS[kind].make(on[kind]);
         this.parent.add(...parts);
-        this.live.set(kind, { parts, k: 0, want: true });
-      } else if (a) a.want = want;
+        this.live.set(kind, { parts, k: 0, want: true, value: on[kind] });
+      } else if (a) {
+        a.want = want;
+        if (want && a.value !== on[kind]) {
+          KINDS[kind].tint?.(a.parts, on[kind]);
+          a.value = on[kind];
+        }
+      }
     }
   }
 
+  /** A blow tested `kind` (concentration held): it flickers. */
+  jolt(kind) {
+    const a = this.live.get(kind);
+    if (a) a.parts[0].userData.jolt = performance.now();
+  }
+
+  /** `kind` broke (concentration lost): it bursts into shards that fly and fade, or just fades under `calm()`. */
+  shatter(kind) {
+    const a = this.live.get(kind);
+    if (!a) return false;
+    if (calm()) {
+      a.want = false;
+      return true;
+    }
+    const color = a.parts[0].material.color.getHex();
+    this.drop(a);
+    this.live.delete(kind);
+    const bits = shards(color);
+    this.parent.add(...bits);
+    this.bits = [...(this.bits ?? []), { bits, age: 0 }];
+    return true;
+  }
+
   get busy() {
-    return this.live.size > 0;
+    return this.live.size > 0 || !!this.bits?.length;
   }
 
   tick(t, dt, visible) {
@@ -289,6 +407,26 @@ export class Auras {
       }
       KINDS[kind].move(a.parts, t, this.height, a.k, still);
     }
+    for (const b of this.bits ?? []) {
+      b.age += dt;
+      for (const m of b.bits) {
+        const { v, spin } = m.userData;
+        v.y -= dt * 4.5;
+        m.position.addScaledVector(v, dt);
+        if (m.position.y < 0.02) { m.position.y = 0.02; v.set(v.x * 0.5, 0, v.z * 0.5); }
+        m.rotation.x += spin * dt * 0.6;
+        m.rotation.z += spin * dt;
+        m.material.opacity = Math.max(0, 1 - b.age / 0.75);
+      }
+    }
+    for (const b of (this.bits ?? []).filter((x) => x.age >= 0.75)) {
+      for (const m of b.bits) {
+        m.removeFromParent();
+        m.material.dispose();
+      }
+      b.bits[0]?.geometry.dispose();
+    }
+    if (this.bits) this.bits = this.bits.filter((x) => x.age < 0.75);
   }
 
   drop(a) {
@@ -302,5 +440,7 @@ export class Auras {
   dispose() {
     for (const a of this.live.values()) this.drop(a);
     this.live.clear();
+    for (const b of this.bits ?? []) for (const m of b.bits) m.removeFromParent();
+    this.bits = [];
   }
 }

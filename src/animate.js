@@ -14,7 +14,7 @@ import { rollBadge, attackRoll, saveRoll } from './render/rollBadge.js';
 import { lobFx, missileFx, coneFx, mistFx, shieldFx, healFx, alertFx, radiantFx, turnFx, raiseFx, fireballFx, iceStormFx, hitFx, splashOf, fireBurstFx, frostCrystalsFx, d20Fx, lightningFx, spiritWeapon, burstFx, SHATTER_TINT, ENTANGLE_TINT, STORM_TINT, CAVE_TINT, FOG_TINT, GREASE_TINT } from './render/effects.js';
 import { wait, tween, easeOut, calm } from './render/tween.js';
 import { JELLY_SCALE } from './render/models.js';
-import { lootFx } from './render/loot.js';
+import { lootFx, rarityBeam, rarityOf } from './render/loot.js';
 import { sfx } from './audio/sfx.js';
 import { voices } from './audio/voices.js';
 import { attackMoment, spellMoment, lineFor, downSpeaker, replySpeaker, lastWordsSpeaker, canSay, SPEECH } from './speech.js';
@@ -521,6 +521,7 @@ export function createAnimations(app) {
     if (!unseen(unit) && (!unit.alive || (unit.team === 'heroes' && !unit.servant))) voices.bark(unit, unit.alive ? 'hurt' : 'die');
     if (unit.alive) return v.flinch();
     sfx.death(unit.code);
+    if (unit.team !== 'heroes') hud.burn?.(unit); // its card burns out of the turn order
     if (unit.team === 'monsters' && !unseen(unit)) wait(250).then(() => mark(remainsOf(unit), [unit]));
     // and the gold it carried spills out (coins.js), unless it went over an edge
     if (unit.team === 'monsters' && !unseen(unit) && !unit.fell) {
@@ -734,6 +735,7 @@ export function createAnimations(app) {
     const text = [...(n ? [`+${n} potion${n > 1 ? 's' : ''}`] : []), ...items].join(' · ');
     if (items.length) sfx.discover();
     floatText(stage.scene, { x, z }, text || 'Empty', 'heal');
+    rarityBeam(stage.scene, { x, z }, rarityOf(r.loot.map((l) => ITEMS[l]))); // its best find's colour, not waited on
     await lootFx(stage.scene, { x, z }, unit, r.loot.map((l) => ITEMS[l]?.kind ?? 'gear')); // render/loot.js
     await wait(r.loot.length ? 100 : 300);
   }

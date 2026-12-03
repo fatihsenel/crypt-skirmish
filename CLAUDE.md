@@ -261,7 +261,7 @@ server on 5173.
   (`STUFF` by code, `MAKEUP`, sparks off AC 17 and up). A killing blow throws a monster back (`impact`);
   a skeleton falls into a heap (`collapse`, `render/bones.js`, also on a restored fight; its
   meshes are `userData.keep`, out of `fadeMeshes`), and Undead Fortitude plays `stagger`. An
-  opened chest's loot flies to the hero (`lootFx`, `render/loot.js`, in `playChest`), A creaking ceiling sheds grit until it falls
+  opened chest's loot flies to the hero (`lootFx`, `render/loot.js`, in `playChest`) after a beam in its best find's colour (`rarityBeam`, `rarityOf`: `RARITY_COLORS`), A creaking ceiling sheds grit until it falls
   (`board.creak`, from the `creak` event), an ambush's scout shows where the monsters wait
   (`glimpse` in `main.js`, through `board.eyes`), and an exhausted figure droops (`animateHurt`
   reads `unit.exhaustion`). The
@@ -321,7 +321,7 @@ server on 5173.
   `camera.js`, its `back` undone by the next `startFight`) and inks the fight's map
   (`inkBattleMap`, `render/battleMap.js`: the heroes' `move` paths kept in `trails`, `kills`;
   `#stage > canvas.inked` warms the picture). The turn order's portraits are live through
-  `--hp` and `hud.flinch` (styles in `flourish.css`). A level-up lights a pillar over the hero
+  `--hp` and `hud.flinch` (styles in `flourish.css`); a new round deals them in (`dealt`, `--deal-at`) and a slain foe's burns away (`hud.burn` from `damageReaction`, then it's left out). A concentrating caster stands on the `focus` aura's sigil (`auras.jolt` when a save holds, `auras.shatter` when it breaks, from the `concentration` event in `main.js`). A new fight's room name is `showRoomCard` (`ui/roomCard.js`, its act's sketch; `hideRoomCard` before a boss's card). A level-up lights a pillar over the hero
   by the fire (`hearth.celebrate(codes)` from `showCamp`) and gilds their camp card
   (`leveled` in `decorateCamp`, styles in `campMap.css`). The hearth's `dress` bandages a hero
   under three quarters of their HP and puts each relic in a hand (`handslotr`: the glTF loader
