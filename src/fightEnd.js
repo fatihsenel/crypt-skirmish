@@ -12,13 +12,14 @@ import { storyOutro } from './game/story.js';
 import { fightRecap, winRecap, fightNumbers } from './game/recap.js';
 import { recordBlows, loadBestiary, slainTotal, loadElitesSlain } from './game/bestiary.js';
 import { recordRun, saveLastFight } from './game/history.js';
-import { livingCodes } from './game/grave.js';
+import { livingCodes, deathsIn } from './game/grave.js';
+import { classOf } from './game/units.js';
 import { unlock } from './game/achievements.js';
 import { challengeText, encodeFight, MAX_LINK_CODE } from './game/fightLink.js';
 import { recordDaily, streak, shareText, recordBestFight } from './game/daily.js';
 import { recordWeekly, weekStreak, weeklyShareText } from './game/weekly.js';
 import { trackAll, fightEvents, sendLoss, withoutNames, takeInput } from './stats.js';
-import { achievementEvents, diveEndEvent } from './statsEvents.js';
+import { achievementEvents, diveEndEvent, diedEvent } from './statsEvents.js';
 import { loadCallsign, sendScore, sendEcho } from './leaderboard.js';
 
 /**
@@ -78,6 +79,7 @@ export function settleFight({ game, nodeId, campaign, record, daily, challenge, 
   if ((saving && !deep) || daily || challenge) {
     const mode = challenge ? 'challenge' : daily ? (daily.weekly ? 'weekly' : 'daily') : 'campaign';
     trackAll(fightEvents({ game, nodeId, campaign, mode, final: final && won, input: takeInput() }));
+    if (campaign?.grave && saving) trackAll(deathsIn(game).map((code) => diedEvent(classOf(code, campaign.party?.[code]), nodeId)));
     if (!won && record && !challenge) {
       const meta = { room: nodeId, difficulty: record.difficulty, tier: record.tier ?? 0, mode, rounds: game.round };
       encodeFight(withoutNames(record)).then((code) => code.length <= MAX_LINK_CODE && sendLoss(code, meta)).catch(() => {});

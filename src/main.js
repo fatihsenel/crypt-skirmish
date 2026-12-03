@@ -63,7 +63,10 @@ import { announce } from './ui/announce.js';
 import { installDebug, sampleVictory } from './debug.js';
 import { saveLoaded } from './offline.js';
 import { track, setStats, runEvent, abandonEvent, continueEvent, leftEvent, takeInput, perfEvent } from './stats.js';
-import { buildEvent, tradeEvent, townEvent, scoutEvent, bountyEvent, floorEvent, diveEndEvent, coopEvent, settingsEvent } from './statsEvents.js';
+import {
+  buildEvent, tradeEvent, townEvent, scoutEvent, bountyEvent, floorEvent, diveEndEvent, coopEvent, settingsEvent,
+  levelUpEvent, relicEvent, restEvent, diveStartEvent, installedEvent, usedEvent,
+} from './statsEvents.js';
 import { replayRate as barRate, replayGate as barGate, replayLabel as barLabel, replayPlay as barPlay, replaySpeed, replayProgress as barProgress } from './ui/replayBar.js';
 import { dayKey, dailyPlan, dailyCampaign, partyAt, loadDaily } from './game/daily.js';
 import { weekKey, weeklyPlan, weeklyCampaign } from './game/weekly.js';
@@ -107,7 +110,14 @@ const perfCheck = setInterval(() => {
   track(...perfEvent({ ...stage.perf, dpr: stage.renderer.getPixelRatio() }));
 }, 5000);
 // Once a visit, a minute in, the settings as they stand (play stats): which way players turn them.
-setTimeout(() => track(...settingsEvent(settings)), 60_000);
+setTimeout(() => track(...settingsEvent(settings, !!window.matchMedia?.('(display-mode: standalone)').matches)), 60_000);
+// The first press of each tool in a visit (play stats: which ones players find), and an install.
+const usedSeen = new Set();
+document.addEventListener('click', (e) => {
+  const ev = usedEvent(e.target.closest?.('button[id]')?.id, usedSeen);
+  if (ev) track(...ev);
+}, { capture: true, passive: true });
+window.addEventListener('appinstalled', () => track(...installedEvent()));
 
 // --- campaign & saves ---------------------------------------------------------
 // Storage can be blocked (private windows, sandboxed previews); the game still runs.
@@ -466,6 +476,7 @@ function startEndless() {
   daily = null;
   challenge = null;
   campaign = dive ?? newEndless(won, newSeed());
+  if (!dive) track(...diveStartEvent(campaign.endless.gen));
   const saved = campaign.fight;
   delete campaign.fight;
   if (!dive) writeSave(campaign);
@@ -624,6 +635,7 @@ function enterRoom(id) {
   if (NODES[id].kind === 'rest') {
     campaign = takeRest(campaign, id);
     writeSave(campaign);
+    track(...restEvent(id));
     sfx.heal();
     showCamp({ rest: id });
     return;
@@ -661,6 +673,8 @@ function leaveRoom() {
     const b = bountyEvent(nodeId, report.bounty);
     if (b) track(...b);
   }
+  if (report.relic) track(...relicEvent(report.relic, nodeId));
+  for (const l of report.levelUps) track(...levelUpEvent(classOf(l.code, state.party[l.code]), l.level));
   campaign = state;
   writeSave(campaign);
   // Two heroes trade a line in camp (with speech bubbles on).

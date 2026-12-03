@@ -690,8 +690,9 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   loss Worker, to see where runs end and what breaks in which browser. They cover runs, rooms
   and dailies started, won, lost or left (with rounds, classes, falls and the input used),
   choices at the stops, difficulty changes, replays watched, sharing, heroes' builds, the
-  pedlar's trades, the village, scouting, bounties, achievements, Endless floors, co-op, the
-  settings and a frame-rate band once a visit, and crashes by where they happened in the code (never the message). A lost run or
+  pedlar's trades, the village, scouting, bounties, achievements, level-ups, relics, rests,
+  Grave mode's deaths, Endless dives, co-op, installs, which tools get pressed, the settings
+  and a frame-rate band once a visit, and crashes by where they happened in the code (never the message). A lost run or
   daily also sends its fight, without the heroes' names, so it can be watched (see Loss
   replays). No cookies, names or saves, and links' fights stay out of the address it sends.
   Off with Settings › Share anonymous play stats, or Do Not Track; test links and the dev
@@ -1226,8 +1227,8 @@ src/
   debug.js           window.__debug and the ?victory sample run
   stats.js           anonymous play stats (Umami): the setting, the events, the script loaded after the title,
                      and the event counts and lost fights sent to the loss-replay Worker
-  statsEvents.js     the later events (builds, trades, village, scouting, bounties, achievements, Endless,
-                     co-op, settings), kept off the title's budget
+  statsEvents.js     the later events (builds, trades, village, scouting, bounties, achievements, level-ups,
+                     relics, rests, deaths, Endless, co-op, installs, tools used, settings), off the title's budget
   tallies.js         the Worker's event counts read into numbers (the digest, ?losses, the crash check)
   ui/losses.js       the unlisted ?losses page: play stats and players' lost fights to watch (with styles/losses.css)
   style.css          the game's styles: imports styles/*.css in cascade order, one file per part of the screen (shop, town, coop,

@@ -75,7 +75,14 @@ const TALLY_EVENTS = {
   'endless-floor': ['floor', 'gen'],
   'dive-end': ['floor', 'how'],
   'coop-start': ['kind', 'players'],
-  settings: ['speed', 'motion', 'glow', 'text', 'sound', 'music', 'rolls', 'throwDice', 'colorblind', 'bubbles'],
+  settings: ['speed', 'motion', 'glow', 'text', 'sound', 'music', 'rolls', 'throwDice', 'colorblind', 'bubbles', 'standalone'],
+  'level-up': ['cls', 'level'],
+  relic: ['relic', 'room'],
+  'long-rest': ['room'],
+  'hero-died': ['cls', 'room'], // Grave mode
+  'dive-start': ['gen'],
+  installed: [],
+  used: ['what'], // a tool's first press in a visit
 };
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
 /** A property's value as stored: a short plain word or a small number, else nothing. */
