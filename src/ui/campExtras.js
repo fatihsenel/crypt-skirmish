@@ -1,0 +1,89 @@
+/**
+ * The camp's later additions, written into its panels after each redraw (`onShown`), since the
+ * camp's own script is on the title's budget: a room's bounty, scouting ahead, exhaustion from
+ * pressing on, and each hero's attunement. The rules are game/roomGoals.js; loaded with the game.
+ */
+import { NODES, heroUnit } from '../game/campaign.js';
+import { roomGoal, partyExhaustion, PRESS_AFTER, PRESS_GOLD } from '../game/roomGoals.js';
+import { scoutOf, scoutProblem, roomMonsters, SCOUT_DC } from '../game/scouting.js';
+import { ITEMS, attuned, ATTUNE_MAX } from '../game/items.js';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const signed = (n) => (n < 0 ? `${n}` : `+${n}`);
+
+/** What each level of exhaustion does (SRD), as the camp says it. */
+export const EXHAUSTION = ['', 'ability checks at disadvantage', 'speed halved', 'attacks and saves at disadvantage'];
+
+/** The room card's extras for fight room `id`. `together`: a run together, where no one scouts. */
+function roomExtras(state, id, together) {
+  const out = [];
+  const goal = roomGoal(id);
+  if (goal) {
+    out.push(`<p class="bounty" data-hint="Met when the room is won: the gold comes with the room’s own."><span class="tag">Bounty</span> ${esc(goal.text)} <b>+${goal.gold} gold</b></p>`);
+  }
+  const worn = partyExhaustion(state);
+  if (worn) {
+    out.push(`<p class="worn"><span class="tag">Exhausted ${worn}</span> ${esc(cap(EXHAUSTION.slice(1, worn + 1).join('; ')))}. Pressing on pays <b>+${Math.round(PRESS_GOLD * worn * 100)}% gold</b>; a long rest clears it.</p>`);
+  } else if (!state.endless && (state.pressed ?? 0) >= PRESS_AFTER - 1 && NODES[id].next.length && !NODES[id].actBreak) {
+    out.push('<p class="worn soon"><span class="tag">Weary</span> Another room without a long rest and the party will be exhausted: ability checks at disadvantage.</p>');
+  }
+  if (!together) {
+    const s = state.scout?.node === id ? state.scout : null;
+    if (s) {
+      const name = heroUnit(s.code, state.party[s.code]).name;
+      const ambush = s.result === 'ambush';
+      const seen = roomMonsters(id).map((m) => `<span>${m.count > 1 ? `${m.count} × ` : ''}${esc(m.name)}</span>`).join('');
+      out.push(`<div class="scouted ${s.result}"><p><span class="tag">${ambush ? 'Unseen' : 'Spotted'}</span> ${esc(name)} ${ambush ? 'slipped close and counted them' : 'was seen, and the room is awake'} <small>(Stealth ${s.d20} ${signed(s.bonus)} = ${s.d20 + s.bonus} vs DC ${s.dc})</small>. ${ambush ? 'The party strikes first.' : 'No one in there is caught unaware.'}</p>${seen ? `<div class="seen">${seen}</div>` : ''}</div>`);
+    } else if (!scoutProblem(state, id)) {
+      const sc = scoutOf(state);
+      const dc = NODES[id].boss ? SCOUT_DC.boss : SCOUT_DC.room;
+      out.push(`<button type="button" class="scout-btn" data-scout="${id}" data-hint="Unseen, the party learns what waits there and every hero acts before the monsters in the first round. Seen, the room starts awake: no one is caught unaware.">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        <span>Send ${esc(sc.name)} ahead</span><small>Stealth ${signed(sc.bonus)} vs DC ${dc}</small></button>`);
+    }
+  }
+  return out.join('');
+}
+
+/** The room's results, added under the camp's report. */
+function reportExtras(report) {
+  const out = [];
+  const b = report?.bounty;
+  if (b) out.push(b.met ? `<b class="bounty-met">Bounty met</b> (${esc(b.text.toLowerCase())}): <b class="gold">+${b.gold} gold</b>.` : `Bounty missed (${esc(b.text.toLowerCase())}).`);
+  if (report?.pressGold) out.push(`Fought through exhaustion: <b class="gold">+${report.pressGold} gold</b>.`);
+  if (report?.exhausted) out.push(`<b class="worn-note">The party is exhausted (level ${report.exhausted}):</b> ${esc(EXHAUSTION.slice(1, report.exhausted + 1).join('; '))}, until a long rest.`);
+  return out.length ? `<p class="report-extra">${out.join(' ')}</p>` : '';
+}
+
+/** Fill in the camp's extras after a redraw. */
+export function decorateCamp(camp, { together = false } = {}) {
+  const state = camp.state;
+  if (!state) return;
+  const report = document.querySelector('#camp-report');
+  if (report && !report.querySelector('.report-extra')) report.insertAdjacentHTML('beforeend', reportExtras(camp.report));
+  const gate = document.querySelector('#camp-room .room-gate:not(.rest)');
+  const id = camp.selected;
+  if (gate && !state.endless && NODES[id]?.kind === 'fight' && !gate.querySelector('.room-extra')) {
+    const html = roomExtras(state, id, together);
+    if (html) gate.querySelector('.enter-room')?.insertAdjacentHTML('beforebegin', `<div class="room-extra">${html}</div>`);
+  }
+  for (const card of document.querySelectorAll('#camp-party .hero-card:not(.fallen)')) {
+    const code = [...card.classList].find((c) => state.party[c]);
+    const rec = code && state.party[code];
+    const meta = card.querySelector('.hero-meta');
+    if (!rec || !meta || meta.querySelector('.attuned')) continue;
+    const n = attuned(rec.items);
+    const names = rec.items.filter((i) => ITEMS[i]?.attune).map((i) => ITEMS[i].name);
+    meta.insertAdjacentHTML('beforeend', `<span class="attuned" data-hint="Attuned to ${n} of ${ATTUNE_MAX} magic items${names.length ? `: ${esc(names.join(', '))}` : ''}">Attuned <i>${'◆'.repeat(n)}</i><s>${'◇'.repeat(Math.max(0, ATTUNE_MAX - n))}</s></span>`
+      + (rec.exhaustion ? `<span class="exhaustion" data-hint="${esc(EXHAUSTION.slice(1, rec.exhaustion + 1).join('; '))}. A long rest clears it.">Exhausted ${rec.exhaustion}</span>` : ''));
+  }
+}
+
+/** Presses on the camp's extras: the scout's button. */
+export function watchCampExtras(onScout) {
+  document.querySelector('#camp')?.addEventListener('click', (ev) => {
+    const b = ev.target.closest?.('[data-scout]');
+    if (b) onScout(b.dataset.scout);
+  });
+}

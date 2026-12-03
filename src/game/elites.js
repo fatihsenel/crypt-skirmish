@@ -23,7 +23,7 @@ import { hash } from './dice.js';
  * Tandem Strike) and multi-phase bosses at half HP. A saved fight, replay or
  * link carries the number it began under (none means 1), so it plays back by its own rules.
  */
-export const RULES = 14;
+export const RULES = 15;
 
 /**
  * New Game+ 2 and deeper: each room's strongest monster is an elite with one of these traits

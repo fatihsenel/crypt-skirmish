@@ -173,6 +173,24 @@ describe('fights recorded under rules 12', () => {
   }
 });
 
+// Whole fights recorded under rules 14 by scripts/v14-fixtures.mjs, with the old code: rules 15
+// (exhaustion, scouting, the Armory's fire and the Nest's and Icefall's falling ceilings) must leave them as they were.
+const FOURTEEN = JSON.parse(readFileSync(new URL('./fixtures/v14-fights.json', import.meta.url), 'utf8'));
+
+describe('fights recorded under rules 14', () => {
+  for (const f of FOURTEEN) {
+    it(`replay ${f.room} (seed ${f.seed}) unchanged`, () => {
+      const party = dailyCampaign({ level: f.level, classes: f.classes }).party;
+      const g = new Game(levelOf(f.room), { party, difficulty: DIFFICULTIES.normal, rng: seeded(f.seed), rules: 14 });
+      const r = replayFight(g, f.log);
+      expect(r.ok).toBe(true);
+      expect(g.over).toBe(f.over);
+      expect(fightCheck(g)).toBe(f.check);
+      expect(g.rng()).toBe(f.next);
+    });
+  }
+});
+
 describe('the rules a fight began under', () => {
   it('ride with a saved record and a link', async () => {
     const { watchable } = await import('../src/game/history.js');

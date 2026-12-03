@@ -27,6 +27,7 @@ export function watchable(fight) {
   if (Number.isInteger(fight.rules) && fight.rules > 1) kept.rules = fight.rules; // its rules (none means the first)
   const relics = cleanRelics(fight.relics); // the bosses' relics the party had (none means none)
   if (relics.length) kept.relics = relics;
+  if (['ambush', 'alert'].includes(fight.scout)) kept.scout = fight.scout; // rules 15: how the scouting went
   if (typeof fight.check === 'string') kept.check = fight.check; // its end, for a link (fightLink.js)
   return JSON.stringify(kept).length <= MAX_FIGHT_SIZE ? kept : null;
 }

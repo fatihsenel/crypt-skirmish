@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { makeFloor, floorId, parseFloorId, levelOf, allReachable, floorTier, newEndless, afterFloor, parseEndless, nextFloor, restFloor } from '../src/game/endless.js';
-import { newCampaign, completeFight, serialize, HERO_CODES } from '../src/game/campaign.js';
+import { newCampaign, serialize, HERO_CODES } from '../src/game/campaign.js';
+import { completeFight } from '../src/game/settle.js';
 import { Game } from '../src/game/combat.js';
 import { seeded } from '../src/game/dice.js';
 import { Grid } from '../src/game/grid.js';

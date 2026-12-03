@@ -8,9 +8,10 @@ import { levelById, LEVELS } from '../src/game/maps.js';
 import { createUnit } from '../src/game/units.js';
 import { SPECS, filesForRoom } from '../src/render/modelSpecs.js';
 import {
-  cleanName, newCampaign, choices, completeFight, takeRest, equip, unequip, levelForXp, serialize, parseSave, NODES, DIFFICULTIES,
+  cleanName, newCampaign, choices, takeRest, equip, unequip, levelForXp, serialize, parseSave, NODES, DIFFICULTIES,
   recordDefeat, runSummary, heroUnit,
 } from '../src/game/campaign.js';
+import { completeFight } from '../src/game/settle.js';
 
 // Deterministic RNG that returns the given sequence of d-results for a die size.
 const fixed = (...values) => {

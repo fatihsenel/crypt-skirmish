@@ -261,7 +261,9 @@ LEVELS.push(
     loot: [['potion', 'potion', 'gauntletsOgre']],
     asleep: ['3,7', '2,8'], // rats nesting in the silk
     patrols: { '12,1': [[14, 3], [12, 2]] },
-    ceilings: [[10, 7], [10, 2]], // rules 10: cracked ceilings a charge, Shatter or Thunderwave brings down
+    // Rules 10: cracked ceilings a charge, Shatter or Thunderwave brings down; rules 15: the webs
+    // drag them down by themselves on rounds 5 and 7.
+    ceilings: [[10, 7, 5], [10, 2, 7]],
     loot10: [['potion', 'potion', 'gauntletsOgre', 'scrollFogCloud']],
   },
   {
@@ -359,6 +361,8 @@ LEVELS.push(
     loot: [['weaponPlus2', 'potion'], ['potion']],
     patrols: { '12,6': [[13, 9], [9, 7]] },
     secrets: [[10, 5]], // rules 9: a secret door from the upper hall to the lower one
+    // Rules 15: the lower hall's spilled lamp oil catches, the racks first, then toward the door.
+    blaze: [[3, 12, 6, 14, 7], [5, 9, 6, 11, 6]],
   },
   {
     id: 'tomb',
@@ -545,7 +549,8 @@ LEVELS.push(
     ],
     loot: [['cloakProtection', 'potion']],
     ice: [[7, 6, 12, 6], [12, 8, 14, 9]],
-    ceilings: [[9, 2], [10, 6], [12, 9]], // icicles: a breath, a charge, Shatter or Thunderwave brings them down
+    // Icicles: a breath, a charge, Shatter or Thunderwave brings them down; rules 15: they fall on rounds 4, 6 and 8.
+    ceilings: [[9, 2, 4], [10, 6, 6], [12, 9, 8]],
   },
   {
     id: 'hoard',

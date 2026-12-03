@@ -15,9 +15,10 @@ import { Game } from './combat.js';
 import { seeded } from './dice.js';
 import { levelOf } from './endless.js';
 import {
-  NODES, newCampaign, choices, completeFight, recordDefeat, easeOffer, easeRun, takeRest, takeEvent, eventProblem,
+  NODES, newCampaign, choices, recordDefeat, easeOffer, easeRun, takeRest, takeEvent, eventProblem,
   equip, equipProblem, unequip, chooseStyle, choosePath, choosePick, settlePicks, runDifficulty, fightRelics, HERO_CODES,
 } from './campaign.js';
+import { completeFight } from './settle.js';
 import { pendingScene, sceneProblem, takeScene } from './story.js';
 import { buy, buyProblem, sell, sellPrice, canTrade } from './shop.js';
 import { build, buildProblem } from './town.js';

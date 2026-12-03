@@ -37,27 +37,32 @@ export const ITEMS = {
     apply: (u) => { u.weaponBonus += 2; },
   },
   ringProtection: {
+    attune: true,
     name: 'Ring of Protection', kind: 'gear',
     desc: '+1 AC and +1 to saving throws.',
     apply: (u) => { u.acBonus += 1; u.saveBonus += 1; },
   },
   cloakProtection: {
+    attune: true,
     name: 'Cloak of Protection', kind: 'gear',
     desc: '+1 AC and +1 to saving throws.',
     apply: (u) => { u.acBonus += 1; u.saveBonus += 1; },
   },
   bracersDefense: {
+    attune: true,
     name: 'Bracers of Defense', kind: 'gear',
     desc: '+2 AC while wearing no armor and carrying no shield (the Wizard).',
     only: (u) => (u.cls === 'Wizard' ? null : 'Only a hero in no armor can use them'),
     apply: (u) => { u.acBonus += 2; },
   },
   gauntletsOgre: {
+    attune: true,
     name: 'Gauntlets of Ogre Power', kind: 'gear',
     desc: 'Strength becomes 19, and +1 damage with Strength weapons.',
     apply: (u) => { u.stats.str = Math.max(u.stats.str, 19); u.strDamage = (u.strDamage ?? 0) + 1; },
   },
   amuletHealth: {
+    attune: true,
     name: 'Amulet of Health', kind: 'gear',
     desc: 'Constitution becomes 19: more hit points and stronger Constitution saves.',
     apply: (u) => {
@@ -69,6 +74,7 @@ export const ITEMS = {
     },
   },
   periaptPoison: {
+    attune: true,
     name: 'Periapt of Proof against Poison', kind: 'gear',
     desc: 'Can’t be poisoned: goblin arrows, rat and spider bites, ghoul claws and ghast stench don’t take hold.',
     apply: (u) => { (u.immune ??= []).push('poisoned'); },
@@ -79,6 +85,7 @@ export const ITEMS = {
     desc: 'Opens the Saint’s Reliquary, after the Halls in the fourth act.',
   },
   periaptWounds: {
+    attune: true,
     name: 'Periapt of Wound Closure', kind: 'gear',
     desc: 'Whenever the wearer regains hit points, they regain twice as many.',
     apply: (u) => { u.healTwice = true; },
@@ -89,6 +96,11 @@ export const ITEMS = {
     apply: (u) => { u.hitBonus = (u.hitBonus ?? 0) + 1; u.acBonus += 1; },
   },
 };
+
+/** A hero is attuned to at most this many magic items at once (SRD); `attune` marks those that need it. */
+export const ATTUNE_MAX = 3;
+/** How many of a hero's items need attunement. */
+export const attuned = (items = []) => items.filter((id) => ITEMS[id]?.attune).length;
 
 /** Equip a list of item ids on a unit (after levelling). */
 export function applyItems(unit, items = []) {

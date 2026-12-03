@@ -53,3 +53,51 @@
 @keyframes token-step { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-2.5px) rotate(5deg); } }
 [data-motion=reduce] #camp-map .party-token { transition: none; }
 [data-motion=reduce] #camp-map .party-token .bob { animation: none; }
+
+/* The camp's later parts (ui/campExtras.js): a room's bounty, scouting ahead, exhaustion, attunement. */
+.room-extra { display: grid; gap: 8px; max-width: 470px; margin: 14px auto 0; text-align: left; }
+.room-extra p { margin: 0 !important; max-width: none; font-size: 13px; line-height: 1.45; }
+.room-extra .tag, #camp-report .report-extra b:first-child { font: 700 10px var(--display); letter-spacing: 0.14em; text-transform: uppercase; }
+.room-extra .tag { display: inline-block; margin-right: 6px; padding: 2px 7px 1px; border-radius: 4px; vertical-align: 1px; }
+.room-extra .bounty {
+  padding: 8px 12px; border-radius: 8px; color: #e9dcc0;
+  background: linear-gradient(90deg, rgba(217, 180, 90, 0.16), rgba(217, 180, 90, 0.04));
+  border: 1px solid rgba(217, 180, 90, 0.32); border-left: 3px solid var(--gold);
+}
+.room-extra .bounty .tag { background: var(--gold); color: #1b140a; }
+.room-extra .bounty b { color: #ffd77a; white-space: nowrap; }
+.room-extra .worn { padding: 8px 12px; border-radius: 8px; color: #e8cfc4; background: rgba(224, 83, 61, 0.1); border: 1px solid rgba(224, 83, 61, 0.35); border-left: 3px solid var(--hp-low); }
+.room-extra .worn .tag { background: var(--hp-low); color: #fff3ee; }
+.room-extra .worn b { color: #ffd77a; }
+.room-extra .worn.soon { color: #e4d6bb; background: rgba(227, 179, 65, 0.08); border-color: rgba(227, 179, 65, 0.3); border-left-color: var(--hp-mid); }
+.room-extra .worn.soon .tag { background: var(--hp-mid); color: #1b140a; }
+.room-extra .scouted { padding: 9px 12px; border-radius: 8px; border: 1px solid; }
+.room-extra .scouted small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.room-extra .scouted.ambush { color: #d8e6ff; background: rgba(127, 176, 255, 0.1); border-color: rgba(127, 176, 255, 0.38); }
+.room-extra .scouted.ambush .tag { background: var(--hero); color: #0c1626; }
+.room-extra .scouted.alert { color: #f2d4cc; background: rgba(255, 125, 107, 0.09); border-color: rgba(255, 125, 107, 0.36); }
+.room-extra .scouted.alert .tag { background: var(--monster); color: #2a0d08; }
+.room-extra .seen { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.room-extra .seen span { padding: 2px 8px; border-radius: 999px; font-size: 12px; color: #ece4d4; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(236, 228, 212, 0.16); }
+#camp-room .room-extra button.scout-btn {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center;
+  width: 100%; padding: 9px 14px; text-align: left; border-radius: 8px; cursor: pointer;
+  color: #d8e6ff; background: linear-gradient(180deg, rgba(127, 176, 255, 0.16), rgba(127, 176, 255, 0.06));
+  border: 1px dashed rgba(127, 176, 255, 0.5); transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+#camp-room .room-extra button.scout-btn:hover { background: linear-gradient(180deg, rgba(127, 176, 255, 0.26), rgba(127, 176, 255, 0.1)); border-style: solid; transform: translateY(-1px); }
+.room-extra .scout-btn svg { grid-row: span 2; width: 24px; height: 24px; color: var(--hero); }
+.room-extra .scout-btn span { font: 600 14px var(--display); letter-spacing: 0.02em; }
+.room-extra .scout-btn small { font-size: 12px; color: #9fb4d6; }
+[data-motion=reduce] #camp-room .room-extra button.scout-btn { transition: none; transform: none; }
+#camp-report .report-extra { margin: 8px 0 0; padding-top: 8px; border-top: 1px dashed rgba(217, 180, 90, 0.3); font-size: 13px; }
+#camp-report .report-extra .gold, #camp-report .report-extra .bounty-met { color: #ffd77a; }
+#camp-report .report-extra .worn-note { color: #ff9a86; }
+.hero-meta .attuned { color: #b9a6e8; letter-spacing: 0.04em; white-space: nowrap; }
+.hero-meta .attuned s { text-decoration: none; opacity: 0.45; }
+.hero-meta .attuned :is(i, s) { font-style: normal; font-size: 14px; line-height: 1; letter-spacing: 1px; vertical-align: -1px; }
+.hero-meta .exhaustion { padding: 0 6px; border-radius: 4px; color: #fff3ee; background: rgba(224, 83, 61, 0.75); font-weight: 600; white-space: nowrap; }
+@media (max-width: 640px) {
+  .room-extra { margin-top: 12px; gap: 7px; }
+  .room-extra p { font-size: 12.5px; }
+}

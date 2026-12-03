@@ -3,7 +3,8 @@ import { Game } from '../src/game/combat.js';
 import { seeded } from '../src/game/dice.js';
 import { levelById } from '../src/game/maps.js';
 import { RELICS, relicFrom, cleanRelics } from '../src/game/items.js';
-import { NODES, newCampaign, completeFight, newGamePlus, parseSave, serialize, heroUnit, fightRelics, takeRest } from '../src/game/campaign.js';
+import { NODES, newCampaign, newGamePlus, parseSave, serialize, heroUnit, fightRelics, takeRest } from '../src/game/campaign.js';
+import { completeFight } from '../src/game/settle.js';
 import { watchable } from '../src/game/history.js';
 
 const room = (relics = [], node = 'crypt', seed = 1) =>

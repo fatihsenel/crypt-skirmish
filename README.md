@@ -318,6 +318,22 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   (only for a hero in no armor), Gauntlets of Ogre Power, an Amulet of Health, a Periapt of
   Proof against Poison and, from the Saint's Reliquary, a Periapt of Wound Closure. Each hero's
   button in the pack shows what the item would change for them, such as "AC 15 → 17".
+  Every item but a runed weapon needs attunement, and a hero can be attuned to three at most
+  (the pips on their card).
+- **Bounties:** each room offers one, shown under its name: win by a round, keep every hero
+  standing, open every chest, free the prisoner or keep the gong silent. Met, it pays about
+  half the room's gold again.
+- **Scouting:** before going in, send the stealthiest hero ahead (Send … ahead, a Stealth check
+  against DC 13, 15 for a boss). Unseen, they count what waits there and the whole party acts
+  before the monsters in the first round; seen, no one in the room is caught unaware. Not in
+  a run together or the Endless Crypt.
+- **Pressing on:** from the third room in a row without a long rest, every hero gains a level of
+  exhaustion after each room, up to 3: ability checks at disadvantage, then half speed, then
+  attacks and saves at disadvantage. Each level a room is fought through adds a quarter to its
+  gold; a long rest clears it all.
+- **Rooms that change:** in the Black Armory spilled oil catches fire on rounds 3 and 5 and
+  burns on, and in the Spider Nest and the Icefall cracked ceilings creak a round before they
+  come down by themselves.
 - **Relics:** each boss leaves one behind. A relic isn't worn: it works for the whole party for
   the rest of the run, and the camp lists them.
   - Morvath's Phylactery: the first hero who would drop to 0 HP stays on 1 HP. Once used, it
@@ -899,13 +915,21 @@ A few things differ from the SRD to keep the game simple.
   the Ranger. A disarmed trap is reset against the monsters rather than taken apart, and fliers
   pass over it.
 - A pit is 10 ft deep for 1d6, and climbing out is a STR check as the turn starts. A falling
-  ceiling is a house trap.
+  ceiling is a house trap, and some come down by themselves on a set round, after a round of
+  creaking. A room's spreading fire is the brazier's coals, lasting the rest of the fight.
 - A gong's wave and a hold-out's dead arrive at the start of a round, at the end of the
   initiative order.
 
 ### Items and the campaign
 
-- A hero can use one runed weapon at a time.
+- A hero can use one runed weapon at a time. Attunement takes no short rest: a hero attunes
+  to an item in camp by wearing it, up to three, and a runed weapon needs none.
+- Exhaustion goes to level 3 at most and comes only from pressing on: three or more rooms in a
+  row without a long rest. A long rest clears every level (the SRD's clears one).
+- Scouting is a camp step, not the SRD's surprise: its d20 comes from the run (the room, the
+  rooms cleared, the XP), so reloading doesn't reroll it. Success puts every hero first in the
+  initiative order; failure wakes every monster in the room.
+- Bounties are not from the SRD.
 - Gauntlets of Ogre Power also add +1 damage with Strength weapons, so they still help a hero
   whose Strength is already 19 or more.
 - The Periapt of Wound Closure doubles all healing its wearer receives (the SRD's doubles Hit
@@ -1048,6 +1072,9 @@ src/
     items.js         magic items and the bosses' relics
     abilities.js     actions and spells
     campaign.js      the dungeon map, XP, the pack, rests, New Game+, save data
+    settle.js        a won room settled for the run: XP, gold, loot, relics, gifts, exhaustion
+    roomGoals.js     each room's bounty, and exhaustion from pressing on
+    scouting.js      scouting a room from camp
     story.js         the scenes between fights, their choices and the ending they make
     shop.js          gold for each room, and what the pedlar sells and pays
     town.js          the village rebuilt between acts: its stages, costs and gifts
@@ -1165,6 +1192,7 @@ src/
   speech.js          the speech bubbles' lines and when each figure speaks
   links.js           copying and opening #watch= and #play= links
   coop.js            Play together: the connection to a room on the relay, its log of commands
+  ui/campExtras.js   the camp's bounty, scouting, exhaustion and attunement, added after each redraw
   ui/mapToken.js     the party's token on the camp's map: leans toward the chosen room, walks the path after a fight
   ui/coop.js         Play together's lobby: the room, the players, the fight or run and who plays which hero
   game/coopRun.js    Play together's whole run: camp steps and fights from one log, rebuilt on joining

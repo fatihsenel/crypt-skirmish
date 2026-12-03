@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { newCampaign, newGamePlus, parseSave, serialize, completeFight, HERO_CODES, heroUnit } from '../src/game/campaign.js';
+import { newCampaign, newGamePlus, parseSave, serialize, HERO_CODES, heroUnit } from '../src/game/campaign.js';
+import { completeFight } from '../src/game/settle.js';
 import { TOWN, COSTS, stageOf, canBuild, buildProblem, build } from '../src/game/town.js';
 import { stock, priceOf, sellPrice, buy, PRICES } from '../src/game/shop.js';
 import { ITEMS } from '../src/game/items.js';

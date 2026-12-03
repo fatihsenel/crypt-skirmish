@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { Game, ELITE_TRAITS, eliteTrait, isMelee } from '../src/game/combat.js';
 import { seeded } from '../src/game/dice.js';
 import { levelById } from '../src/game/maps.js';
-import { NODES, newCampaign, runDifficulty, completeFight, recordDefeat, runSummary, runShareText, roomElite } from '../src/game/campaign.js';
+import { NODES, newCampaign, runDifficulty, recordDefeat, runSummary, runShareText, roomElite } from '../src/game/campaign.js';
+import { completeFight } from '../src/game/settle.js';
 import { runRecord } from '../src/game/history.js';
 
 const room = (tier, seed = 1, node = 'crypt') => {

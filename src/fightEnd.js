@@ -5,7 +5,8 @@
 import { ELITE_TRAITS } from './game/combat.js';
 import { levelOf, isFloor, loadBestFloor, restFloor } from './game/endless.js';
 import { relicFrom } from './game/items.js';
-import { NODES, DIFFICULTIES, completeFight, recordDefeat, easeOffer, runSummary, runShareText } from './game/campaign.js';
+import { NODES, DIFFICULTIES, recordDefeat, easeOffer, runSummary, runShareText } from './game/campaign.js';
+import { completeFight } from './game/settle.js';
 import { fightCheck } from './game/replay.js';
 import { storyOutro } from './game/story.js';
 import { fightRecap, winRecap, fightNumbers } from './game/recap.js';

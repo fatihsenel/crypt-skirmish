@@ -144,6 +144,20 @@ server on 5173.
   condition. Their lines are `hud.logPath`, their animations `playPathBlow` in `animate.js`.
   Rules-12 fights are replayed by `tests/fixtures/v12-fights.json` (`scripts/v12-fixtures.mjs`);
   `tests/paths.test.js` checks each path.
+  Rules 15: exhaustion (a party record's `exhaustion` 1-3, copied onto the hero: `checkMode`
+  makes ability checks disadvantaged from 1, speed halves at 2, `exhausted` attacks and saves at
+  3), scouting (the Game's `scout`, `ambush` puts the heroes first like the horn, `alert` leaves
+  no one `unaware`; `sc` in a link) and rooms that change by round (`roomShifts` from `newRound`:
+  `level.blaze` `[round, x0, z0, x1, z1]` adds lasting `room` coals, the `blaze` event; a
+  ceiling's third number is the round it falls, `creak` the round before, then `collapse` with
+  `caveIns`). Rules-14 fights are replayed by `tests/fixtures/v14-fights.json`
+  (`scripts/v14-fixtures.mjs`). The camp side is outside the rules: `game/roomGoals.js` (a
+  room's bounty, `roomGoal`/`goalMet`; pressing on, `PRESS_AFTER`, `state.pressed`, cleared by
+  `restParty`) and `game/scouting.js` (`scoutRoom`, its d20 from the run, `state.scout`), and
+  attunement is `attune: true` items, `ATTUNE_MAX` in `equipProblem`. A won room is settled by
+  `completeFight` in `game/settle.js`, kept out of `campaign.js` because the title loads that.
+  The camp shows these through `ui/campExtras.js` (`decorateCamp` from the camp's `onShown`,
+  its styles in `styles/campMap.css`), since `camp.js` is on the title's budget.
   `RULES` lives in `game/elites.js`.
   Act six (the Frozen Deep: `rimegate`, `icefall`, `hoard`) needed no bump: its rules are
   template and room fields older fights never had. Black ice is `level.ice` rects (`this.frozen`:
@@ -455,7 +469,7 @@ server on 5173.
   `outro`; an earlier act's boss has `actBreak`, and a save that finished at it before the
   next act existed is reopened by `parseSave`.
 - **Relic:** `RELICS` in `game/items.js` (its `boss` is the room that drops it) and its rule in
-  `Game` (`this.relics`) or `completeFight`. Relics ride in the fight record and links (`rl`).
+  `Game` (`this.relics`) or `completeFight` (`game/settle.js`). Relics ride in the fight record and links (`rl`).
 - **Endless Crypt:** `game/endless.js`. A floor is the room id `deep:<seed>:<floor>` (and
   `:<gen>` from generation 2), rebuilt by `makeFloor` (`levelOf(id)` finds any room, campaign or
   floor; use it, not `levelById(NODES[id].level)`, where a fight's room is looked up). The dive is
@@ -477,7 +491,7 @@ server on 5173.
   `carry` the hero field) are always in stock and go to whoever carries fewest.
 - **Village stage:** `TOWN` in `game/town.js` (a stage's `desc`, `look`, `news`; `COSTS`), its
   rule where it lands: the pedlar's `stock`, `priceOf` or `sellPrice(id, state)` in `shop.js`,
-  or `villageGifts` in `completeFight` (between rooms, or at an act's end; never in a fight, so
+  or `villageGifts` in `completeFight` (`game/settle.js`; between rooms, or at an act's end; never in a fight, so
   no `RULES` bump). The campaign's `town` (`cleanTown` in `parseSave`); `ui/town.js` is the
   panel (`onTown`), and in a run together a `town` step settled by vote (`GROUP_ACTS`).
 - **Grave mode:** `game/grave.js` (`state.grave`, opt-in, no `RULES` bump). A true death (a hero

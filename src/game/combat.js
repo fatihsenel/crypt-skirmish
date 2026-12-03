@@ -157,12 +157,14 @@ export class Game extends Spellcasting {
    * @param party  hero state from the previous level, keyed by hero slot (F W R C)
    */
   /** senses: false makes every monster aware from the start (the old behaviour). */
-  constructor(level, { rng = Math.random, party = null, senses = true, difficulty = null, relics = [], bonds = null, rules = RULES } = {}) {
+  constructor(level, { rng = Math.random, party = null, senses = true, difficulty = null, relics = [], bonds = null, rules = RULES, scout = null } = {}) {
     super();
     // Which rules the fight is played by (see RULES): a saved fight, replay or link keeps its own.
     this.rules = rules;
     this.levelId = String(level.id ?? '');
     this.relics = [...relics]; // the run's boss relics (items.js RELICS)
+    // Rules 15: the camp's scouting (roomGoals.js): 'ambush' (the heroes go first) or 'alert' (the room starts awake).
+    this.scout = rules >= 15 && (scout === 'ambush' || scout === 'alert') ? scout : null;
     this.bonds = cleanBonds(bonds); // rules 14: forged hero bonds from the campaign
     this.bondGains = {}; // rules 14: bond progress earned in this fight
     this.tandemPairs = new Set(); // rules 14: pairs that already scored tandem progress this round
@@ -231,7 +233,8 @@ export class Game extends Spellcasting {
     if (this.rules >= 10) {
       if (level.added10) this.grid.spawns.push(...level.added10.map(([code, x, z]) => ({ code, x, z })));
       for (const [x, z] of level.pits ?? []) this.grid.traps.set(key(x, z), { x, z, revealed: false, sprung: false, pit: true });
-      for (const [x, z] of level.ceilings ?? []) this.ceilings.set(key(x, z), { x, z, fallen: false });
+      // Rules 15: a ceiling's third number is the round it comes down by itself.
+      for (const [x, z, falls] of level.ceilings ?? []) this.ceilings.set(key(x, z), { x, z, fallen: false, ...(this.rules >= 15 && falls && { falls }) });
       [...this.grid.chests.values()].forEach((c, i) => { if (level.loot10?.[i] && !c.mimic) c.loot = [...level.loot10[i]]; });
     }
     // Rules 11: the room's later monsters and its high ground (ledges, [x0, z0, x1, z1] each):
@@ -325,7 +328,7 @@ export class Game extends Spellcasting {
         if (saved.level) applyLevel(u, saved.level, saved.picks);
         if (saved.name) u.name = saved.name;
         applyItems(u, saved.items);
-        for (const f of ['hp', 'alive', 'slots', 'potions', 'layOnHands', ...SUPPLIES, 'scrolls']) {
+        for (const f of ['hp', 'alive', 'slots', 'potions', 'layOnHands', ...SUPPLIES, 'scrolls', 'exhaustion']) {
           if (saved[f] !== undefined) u[f] = structuredClone(saved[f]);
         }
         if (!u.alive) Object.assign(u, { alive: true, hp: 1 }); // carried out by the party
@@ -336,6 +339,13 @@ export class Game extends Spellcasting {
     if (this.rules >= 11) for (const u of this.units) if (u.team === 'heroes' && !u.corpse) applyStyle(u, party?.[u.slot]?.style);
     // Rules 13: a hero's second path, if the party record names one.
     if (this.rules >= 13) for (const u of this.units) if (u.team === 'heroes' && !u.corpse) applyPath(u, party?.[u.slot]?.path);
+    // Rules 15: exhaustion from pressing on (the party record's, 0 to 3): at 2 a hero's speed is halved.
+    for (const u of this.units) {
+      if (this.rules < 15 || u.team !== 'heroes' || u.corpse || !u.exhaustion) delete u.exhaustion;
+      else if (u.exhaustion >= 2) u.speed = Math.floor(u.speed / 2);
+    }
+    // Rules 15: a room whose fire spreads (level.blaze: [round, x0, z0, x1, z1] each).
+    this.blaze = this.rules >= 15 ? (level.blaze ?? []).map((b) => [...b]) : [];
     // Rules 9: whoever stands by the gong rings it once it knows the party is here, and a
     // Wizard or Warlock comes in with an owl familiar beside them.
     if (this.gong) {
@@ -354,7 +364,7 @@ export class Game extends Spellcasting {
     if (this.relics.includes('scale')) for (const u of this.units) if (u.team === 'heroes') u.acBonus += 1;
 
     // Monsters start out unaware of the party (see updateAwareness).
-    if (senses) {
+    if (senses && this.scout !== 'alert') { // rules 15: a scout who was spotted woke the room
       for (const u of this.units) {
         if (u.team !== 'monsters' || !u.alive) continue;
         u.unaware = true;
@@ -530,7 +540,7 @@ export class Game extends Spellcasting {
     }
     // Advantage: a raging barbarian's STR saves, Danger Sense's DEX saves. Restrained: DEX at disadvantage.
     const adv = (stat === 'str' && unit.raging) || (stat === 'dex' && !!unit.passives?.includes('dangerSense'));
-    const dis = stat === 'dex' && this.has(unit, 'restrained');
+    const dis = (stat === 'dex' && this.has(unit, 'restrained')) || unit.exhaustion >= 3; // rules 15: exhaustion 3
     if (dis && !adv) d20 = Math.min(d20, rollDice(1, 20, this.rng).total);
     else if (adv && !dis) d20 = Math.max(d20, rollDice(1, 20, this.rng).total);
     const aura = this.auraBonus(unit);
@@ -920,7 +930,8 @@ export class Game extends Spellcasting {
       u.initiative = u.initRoll + abilityMod(u.stats.dex);
     }
     // Varek's Barrow Horn: the heroes go first, each side in its own initiative order.
-    const first = (u) => (this.relics.includes('horn') && u.team === 'heroes' ? 0 : 1);
+    // Rules 15: so does a party whose scout slipped close unseen (an ambush).
+    const first = (u) => ((this.relics.includes('horn') || this.scout === 'ambush') && u.team === 'heroes' ? 0 : 1);
     this.order = this.living().sort(
       (a, b) => first(a) - first(b) || b.initiative - a.initiative || b.stats.dex - a.stats.dex,
     );
@@ -2133,7 +2144,7 @@ export class Game extends Spellcasting {
   coolCoals(unit) {
     if (!this.fire?.length) return;
     const before = this.fire.length;
-    for (const f of this.fire) if (f.by === unit || !f.by.alive) f.turns--;
+    for (const f of this.fire) if (f.by && (f.by === unit || !f.by.alive)) f.turns--; // a room's own fire (rules 15) burns on
     this.fire = this.fire.filter((f) => f.turns > 0);
     if (this.fire.length !== before) this.emit('coals', { tiles: this.burningTiles(), out: true });
   }
@@ -2254,6 +2265,7 @@ export class Game extends Spellcasting {
     if (attacker.invisibleFrom) adv.push('invisible');
     if (target.invisibleFrom) dis.push('target invisible');
     if (this.has(attacker, 'restrained')) dis.push('restrained');
+    if (attacker.exhaustion >= 3) dis.push('exhausted'); // rules 15
     if (this.has(target, 'restrained')) adv.push('target restrained');
     if (this.has(target, 'paralyzed')) adv.push('target paralyzed');
     if (this.has(target, 'stunned')) adv.push('target stunned');
@@ -3197,6 +3209,35 @@ export class Game extends Spellcasting {
     return out.length ? out : null;
   }
 
+  /**
+   * Rules 15: the room changes as the rounds go by. A blaze (level.blaze) catches on its round and
+   * burns for the rest of the fight, burning whoever stands there; a cracked ceiling with a round
+   * (level.ceilings' third number) creaks the round before and comes down on its round.
+   */
+  roomShifts() {
+    const lit = [];
+    for (const [round, x0, z0, x1, z1] of this.blaze) {
+      if (round !== this.round) continue;
+      for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (!this.grid.isSolid(x, z)) lit.push({ x, z });
+    }
+    if (lit.length) {
+      (this.fire ??= []).push({ by: null, turns: Infinity, room: true, tiles: new Set(lit.map((t) => key(t.x, t.z))) });
+      const result = { tiles: lit, burns: [] };
+      this.emit('blaze', result);
+      for (const u of this.units.filter((o) => o.alive && !o.corpse && !o.flies && lit.some((t) => t.x === o.x && t.z === o.z))) {
+        result.burns.push(this.burn(u));
+        if (this.over) return;
+      }
+      this.noise(lit[0], 4);
+    }
+    const creaks = [...this.ceilings.values()].filter((c) => !c.fallen && c.falls === this.round + 1);
+    if (creaks.length) this.emit('creak', { ceilings: creaks });
+    const due = [...this.ceilings.values()].filter((c) => !c.fallen && c.falls && c.falls <= this.round);
+    const caveIns = due.map((c) => this.caveIn(c)).filter(Boolean);
+    if (caveIns.length) this.emit('collapse', { caveIns });
+    if (lit.length || caveIns.length) this.updateAwareness();
+  }
+
   /** A cracked ceiling falls: CAVE_DAMAGE on everyone within 5 ft (DEX save for half, prone on a failure); rubble after. */
   caveIn(c) {
     if (c.fallen || this.over) return null;
@@ -3291,6 +3332,8 @@ export class Game extends Spellcasting {
         if (this.over) return;
       }
     }
+    if (this.rules >= 15) this.roomShifts();
+    if (this.over) return;
     const c = this.captive;
     if (c && !c.freed && !c.lost && c.until && this.round > c.until) {
       c.lost = true;
@@ -3546,9 +3589,14 @@ export class Game extends Spellcasting {
     return result;
   }
 
+  /** An ability check's d20: at disadvantage when poisoned, or (rules 15) exhausted. */
+  checkMode(unit) {
+    return this.has(unit, 'poisoned') || unit.exhaustion >= 1 ? 'dis' : 'normal';
+  }
+
   /** Athletics (d20 + STR + proficiency) against the defender's best of STR or DEX. */
   contest(attacker, defender) {
-    const a = this.rollD20(this.has(attacker, 'poisoned') ? 'dis' : 'normal');
+    const a = this.rollD20(this.checkMode(attacker));
     const b = rollDice(1, 20, this.rng).total;
     const bonus = this.shoveBonus(attacker);
     const resistBonus = this.shoveResist(defender);
@@ -3763,7 +3811,7 @@ export class Game extends Spellcasting {
     } else {
       attacker.attacksLeft--;
     }
-    const mode = this.has(attacker, 'poisoned') ? 'dis' : 'normal';
+    const mode = this.checkMode(attacker);
     const a = this.rollD20(mode);
     const b = rollDice(1, 20, this.rng).total;
     const bonus = this.shoveBonus(attacker);
@@ -4023,7 +4071,7 @@ export class Game extends Spellcasting {
       case 'cunningHide':
       case 'nimbleHide': {
         const poisoned = this.has(unit, 'poisoned');
-        const { d20, rolls } = this.rollD20(unit.noisyArmor || poisoned ? 'dis' : 'normal');
+        const { d20, rolls } = this.rollD20(unit.noisyArmor || this.checkMode(unit) === 'dis' ? 'dis' : 'normal');
         const bonus = this.stealthBonus(unit);
         Object.assign(result, { d20, rolls, bonus, total: d20 + bonus, noisy: !!unit.noisyArmor, poisoned });
         unit.hidden = Math.max(1, d20 + bonus);
@@ -4035,14 +4083,14 @@ export class Game extends Spellcasting {
         result.checks = this.enemiesOf(unit)
           .filter((h) => h.hidden && this.inSight(unit, h))
           .map((h) => {
-            const { d20 } = this.rollD20(this.has(unit, 'poisoned') ? 'dis' : 'normal');
+            const { d20 } = this.rollD20(this.checkMode(unit));
             return { unit: h, d20, bonus, total: d20 + bonus, dc: h.hidden, success: d20 + bonus >= h.hidden };
           });
         result.found = result.checks.filter((c) => c.success).map((c) => c.unit);
         // Rules 9: and runs a hand along the walls within 10 ft for a secret door.
         if (unit.team === 'heroes' && this.rules >= 9) {
           result.walls = [...this.secrets.values()].filter((sd) => !sd.found && gridDistance(unit, sd) <= 2).map((sd) => {
-            const { d20 } = this.rollD20(this.has(unit, 'poisoned') ? 'dis' : 'normal');
+            const { d20 } = this.rollD20(this.checkMode(unit));
             return { door: sd, d20, bonus, total: d20 + bonus, dc: SECRET_DC, success: d20 + bonus >= SECRET_DC };
           });
         }

@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { Game } from '../src/game/combat.js';
 import { levelById } from '../src/game/maps.js';
-import { NODES, newCampaign, completeFight, takeEvent, eventProblem, choices, nodeShown, parseSave, serialize, heroUnit, HERO_CODES } from '../src/game/campaign.js';
+import { NODES, newCampaign, takeEvent, eventProblem, choices, nodeShown, parseSave, serialize, heroUnit, HERO_CODES } from '../src/game/campaign.js';
+import { completeFight } from '../src/game/settle.js';
 import { SCENES, pendingScene, sceneProblem, takeScene, storyOutro, cleanStory, TENDING } from '../src/game/story.js';
 
 const won = (state, node) => {

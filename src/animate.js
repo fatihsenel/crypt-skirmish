@@ -1586,6 +1586,8 @@ export function createAnimations(app) {
      * The fight is over: the winning side cheers, and on a win a hero beside a fallen friend
      * kneels by them instead. Resolves once the first poses have begun (the banner follows).
      */
+    /** Rules 15: a room's cracked ceilings come down by themselves (game.roomShifts). */
+    caveIns: (list) => playCaveIns(list),
     celebrate: (over) => {
       const fight = app.game();
       const side = over === 'victory' ? 'heroes' : 'monsters';

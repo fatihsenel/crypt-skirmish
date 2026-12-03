@@ -7,9 +7,10 @@ import { Game, ELITE_TRAITS, RULES, TORCH } from './game/combat.js';
 import { LEVELS } from './game/maps.js';
 import { Grid } from './game/grid.js';
 import {
-  NODES, DIFFICULTIES, newCampaign, completeFight, takeRest, equip, unequip, choosePick, chooseStyle, choosePath, settlePicks, serialize,
+  NODES, DIFFICULTIES, newCampaign, takeRest, equip, unequip, choosePick, chooseStyle, choosePath, settlePicks, serialize,
   choices, START_NODE, runDifficulty, newGamePlus, fightRelics, takeEvent, eventProblem, easeRun, easeOffer, heroName,
 } from './game/campaign.js';
+import { completeFight } from './game/settle.js';
 import { splitPotions } from './game/potions.js';
 import { pendingScene, sceneProblem, takeScene } from './game/story.js';
 import { raiseHero, recruitHero, livingCodes } from './game/grave.js';
@@ -70,9 +71,22 @@ import { HERO_SLOTS, LOST_TEXT } from './coop.js';
 import { rebuildRun, isCampStep, enterAct, voteKey, keyAct } from './game/coopRun.js';
 import './styles/campMap.css'; // the camp's map as drawn parchment, off the title's budget
 import { watchMapToken } from './ui/mapToken.js';
+import { decorateCamp, watchCampExtras } from './ui/campExtras.js';
+import { scoutFor, scoutRoom } from './game/scouting.js';
 
 tips.pick = pickTip; // the tips' words load with the game, off the title
 watchMapToken(); // the party's standard on the camp's map
+// Scouting a room from camp (game/roomGoals.js): not in a run together.
+watchCampExtras((id) => {
+  if (coop?.run || !campaign) return;
+  campaign = scoutRoom(campaign, id);
+  writeSave(campaign);
+  const s = campaign.scout;
+  if (s?.result === 'ambush') sfx.discover();
+  else sfx.whoosh(true);
+  camp.show(campaign);
+  if (s) announce(s.result === 'ambush' ? 'Unseen: the party will strike first.' : 'Spotted: the room will be awake.');
+});
 
 // All levels share one size, so the stage is set up once.
 const stage = createStage(document.getElementById('stage'), {
@@ -230,7 +244,10 @@ const town = new Town(() => campaign, (id) => {
 // The camp itself is made in boot.js, which put the title up before this file arrived.
 Object.assign(later, {
   onEnter: (id) => (coop?.run ? coopVote(voteKey(enterAct(campaign, id))) : enterRoom(id)),
-  onShown: () => coopMarks(),
+  onShown: () => {
+    decorateCamp(camp, { together: !!coop?.run }); // bounties, scouting, exhaustion, attunement (ui/campExtras.js)
+    coopMarks();
+  },
   onEquip: (i, code) => {
     if (coop?.run) return coopOwn(['equip', i, code], code);
     sfx.chest();
@@ -342,6 +359,9 @@ Object.assign(later, {
     }
   },
 });
+// boot.js hands on only the handlers it lists, and the camp calls onShown as it redraws, so it
+// goes straight onto the camp (no wait for main.js, which is here by then).
+camp.h.onShown = later.onShown;
 
 // The 3D emblem loads on its own and replaces its still (the same size, so nothing jumps) when
 // it's ready. With Data Saver on, or on a 2G connection, the still stays and the skull isn't
@@ -1015,9 +1035,12 @@ function startFight(resume, watch = null) {
   const from = watch ?? resume ?? challenge?.rec ?? coop?.fight;
   const rules = from ? from.rules ?? 1 : RULES;
   const ru = rules > 1 ? { rules } : {};
-  game = new Game(level, { party, difficulty: runDifficulty(difficulty, tier), rng: seeded(seed), relics, bonds, rules });
-  fight = daily || challenge || watch || coop ? null : { node: nodeId, seed, ...ru, log: [], check: null, explored: [], seen: [], ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }) };
-  if (!watch) record = { node: nodeId, seed, ...ru, party: structuredClone(party), difficulty, ...(tier && { tier }), ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }), log: resume ? [...resume.log] : [] };
+  // Rules 15: how the camp's scouting went (roomGoals.js); a saved fight, replay or link keeps its own.
+  const scout = (from ? from.scout : !daily && scoutFor(campaign, nodeId)) || null;
+  const sc = scout ? { scout } : {};
+  game = new Game(level, { party, difficulty: runDifficulty(difficulty, tier), rng: seeded(seed), relics, bonds, rules, scout });
+  fight = daily || challenge || watch || coop ? null : { node: nodeId, seed, ...ru, log: [], check: null, explored: [], seen: [], ...sc, ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }) };
+  if (!watch) record = { node: nodeId, seed, ...ru, ...sc, party: structuredClone(party), difficulty, ...(tier && { tier }), ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }), log: resume ? [...resume.log] : [] };
   feats = { maxHit: 0, sneaks: 0, stayDown: false, held: false, coals: false, pinned: false, teamwork: false, edge: false };
   if (!watch) takeInput(); // the fight's presses count from here (play stats)
   game.on('attack', (r) => {
@@ -1469,6 +1492,23 @@ function startFight(resume, watch = null) {
   });
   game.on('recharged', (r) => { if (r.breath && !unseen(r.unit)) hud.logRecharged(r); });
   game.on('caveIn', (r) => hud.logCaveIn(r));
+  // Rules 15: the room changes as the rounds go by (game.roomShifts).
+  game.on('blaze', (r) => {
+    board.setFire(game.burningTiles());
+    hud.log('Spilled oil catches, and the fire spreads across the floor.', 'sys');
+    sfx.fireImpact();
+    const mid = r.tiles[Math.floor(r.tiles.length / 2)];
+    if (inView(mid)) floatText(stage.scene, { x: mid.x, z: mid.z - 0.5 }, 'Fire spreads!', 'warn');
+    board.gust(mid, 3, 0.4);
+    keepAwake(800);
+  });
+  game.on('creak', (r) => {
+    hud.log('Dust sifts from a cracked ceiling: it will come down next round.', 'sys');
+    board.lairShake();
+    for (const c of r.ceilings) if (inView(c)) floatText(stage.scene, { x: c.x, z: c.z - 0.5 }, 'Creaking…', 'warn');
+    keepAwake(800);
+  });
+  game.on('collapse', (r) => { anim.caveIns(r.caveIns); });
   game.on('fog', (r) => {
     board.setFog(r.tiles);
     hud.log('The fog cloud thins away.', 'sys');

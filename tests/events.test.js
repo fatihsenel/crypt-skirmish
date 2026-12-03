@@ -2,9 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { Game } from '../src/game/combat.js';
 import { levelById } from '../src/game/maps.js';
 import {
-  NODES, EVENTS, newCampaign, completeFight, takeRest, takeEvent, eventProblem, choices, equip, equipPreview,
+  NODES, EVENTS, newCampaign, takeRest, takeEvent, eventProblem, choices, equip, equipPreview,
   heroUnit, parseSave, serialize, HERO_CODES,
 } from '../src/game/campaign.js';
+import { completeFight } from '../src/game/settle.js';
 
 /** Win room `node` at once (every monster down), or just open its chests when `loot`. */
 const won = (state, node) => {
