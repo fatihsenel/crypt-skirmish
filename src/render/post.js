@@ -89,6 +89,44 @@ const TiltShader = {
     }`,
 };
 
+// Photo mode's looks, on the finished picture: 1 an old print (sepia, grain that moves, a burnt
+// vignette and the odd scratch), 2 a miniature (with the tilt-shift strong: richer colour and a
+// little more contrast, like a painted model under a lamp).
+const LookShader = {
+  uniforms: { tDiffuse: { value: null }, look: { value: 0 }, time: { value: 0 }, aspect: { value: 1 } },
+  vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float look; uniform float time; uniform float aspect; varying vec2 vUv;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main() {
+      vec4 t = texture2D(tDiffuse, vUv);
+      vec3 c = t.rgb;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      if (look < 1.5) {
+        vec3 sep = vec3(l * 1.07 + 0.06, l * 0.92 + 0.04, l * 0.7 + 0.02);
+        sep = (sep - 0.5) * 1.12 + 0.5;
+        float g = hash(floor(vUv * vec2(aspect, 1.0) * 520.0) + floor(time * 18.0)) - 0.5;
+        sep += g * 0.09;
+        float f = floor(time * 6.0); // a scratch or two, somewhere new a few times a second
+        for (int i = 0; i < 2; i++) {
+          float at = hash(vec2(f, float(i) + 3.0));
+          float on = step(0.55, hash(vec2(f, float(i) + 7.0)));
+          sep -= smoothstep(0.0012, 0.0, abs(vUv.x - at + sin(vUv.y * 9.0 + at * 20.0) * 0.002)) * on * 0.16;
+        }
+        vec2 d = (vUv - 0.5) * vec2(aspect, 1.0);
+        float v = smoothstep(0.95, 0.35, length(d) / max(aspect, 1.0) * 1.35);
+        sep *= mix(vec3(0.42, 0.3, 0.2), vec3(1.0), v);
+        c = sep;
+      } else {
+        c = mix(vec3(l), c, 1.35);
+        c = (c - 0.5) * 1.08 + 0.5;
+      }
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), t.a);
+    }`,
+};
+const LOOKS = { print: 1, miniature: 2 };
+const MINI = { band: 0.1, px: 5 };
+
 // Spells that shake the air: a shockwave ring bending the picture as it spreads (Thunderwave,
 // Shatter, a fireball's blast) and a heat shimmer wobbling over flames. Up to WARPS at once, each
 // (x, y in uv, age 0-1, kind 0 ring / 1 heat) with its radius in screen heights.
@@ -181,14 +219,20 @@ export function createPost(renderer, scene, camera) {
   const tiltY = new ShaderPass(TiltShader);
   composer.addPass(tiltX);
   composer.addPass(tiltY);
+  let tiltPx = TILT.px;
+  const lastSize = size.clone();
   const tiltSize = (w, h) => {
-    tiltX.uniforms.step.value.set(TILT.px / w, 0);
-    tiltY.uniforms.step.value.set(0, TILT.px / h);
+    lastSize.set(w, h);
+    tiltX.uniforms.step.value.set(tiltPx / w, 0);
+    tiltY.uniforms.step.value.set(0, tiltPx / h);
   };
   tiltSize(size.x, size.y);
   composer.addPass(new OutputPass());
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
+  const lookPass = new ShaderPass(LookShader);
+  lookPass.enabled = false;
+  composer.addPass(lookPass);
   const want = { tint: new THREE.Vector3(1, 1, 1), sat: 1, contrast: 1 };
   let punch = null; // { strength, start, ms }
 
@@ -200,13 +244,19 @@ export function createPost(renderer, scene, camera) {
   const look = new THREE.Vector3();
   return {
     /** Which effects to draw. */
-    set({ glow, blur }) {
+    set({ glow, blur, look }) {
       bloom.enabled = glow;
       wantAo = glow && !coarse;
       ao.enabled = wantAo;
-      bokeh.enabled = blur;
-      tiltX.enabled = tiltY.enabled = glow && !blur; // photo mode's depth of field takes over
+      const mini = look === 'miniature';
+      bokeh.enabled = blur && !mini; // a miniature's tilt-shift is its own blur
+      tiltX.enabled = tiltY.enabled = mini || (glow && !blur); // photo mode's depth of field takes over
+      for (const p of [tiltX, tiltY]) p.uniforms.band.value = mini ? MINI.band : TILT.band;
+      tiltPx = mini ? MINI.px * renderer.getPixelRatio() : TILT.px; // the miniature's blur the same on any screen
+      tiltSize(lastSize.x, lastSize.y);
       grade.enabled = glow; // the grade goes with the Glow setting (photo mode's blur alone stays ungraded)
+      lookPass.enabled = !!LOOKS[look];
+      lookPass.uniforms.look.value = LOOKS[look] ?? 0;
     },
     /** The act's colour grade ({ tint, sat, contrast }, or none), eased in over about a second. */
     setGrade(g = NO_GRADE, { snap = false } = {}) {
@@ -285,6 +335,10 @@ export function createPost(renderer, scene, camera) {
           wu.waves.value[i].set(p.x * 0.5 + 0.5, p.y * 0.5 + 0.5, Math.min(0.999, (now - w.start) / w.ms), w.kind === 'heat' ? 1 : 0);
           wu.radii.value[i] = (w.radius * 0.8) / height;
         }
+      }
+      if (lookPass.enabled) {
+        lookPass.uniforms.time.value = now / 1000;
+        lookPass.uniforms.aspect.value = (camera.right - camera.left) / (camera.top - camera.bottom);
       }
       scene.background = toned;
       composer.render();

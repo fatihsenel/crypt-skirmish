@@ -97,4 +97,4 @@ body.touch #photo-bar button { min-height: 44px; }
 }
 #replay-bar .replay-take[hidden] { display: none; }
 #replay-bar .replay-icon:disabled { opacity: 0.35; }
-#photo-bar #photo-blur[aria-pressed="true"] { border-color: var(--gold); background: rgba(217, 180, 90, 0.16); }
+#photo-bar [aria-pressed="true"] { border-color: var(--gold); background: rgba(217, 180, 90, 0.16); }

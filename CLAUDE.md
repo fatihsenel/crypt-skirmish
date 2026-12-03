@@ -259,7 +259,10 @@ server on 5173.
   (`STUFF` by code, `MAKEUP`, sparks off AC 17 and up). A killing blow throws a monster back (`impact`);
   a skeleton falls into a heap (`collapse`, `render/bones.js`, also on a restored fight; its
   meshes are `userData.keep`, out of `fadeMeshes`), and Undead Fortitude plays `stagger`. An
-  opened chest's loot flies to the hero (`lootFx`, `render/loot.js`, in `playChest`), and the
+  opened chest's loot flies to the hero (`lootFx`, `render/loot.js`, in `playChest`), A creaking ceiling sheds grit until it falls
+  (`board.creak`, from the `creak` event), an ambush's scout shows where the monsters wait
+  (`glimpse` in `main.js`, through `board.eyes`), and an exhausted figure droops (`animateHurt`
+  reads `unit.exhaustion`). The
   `round` event lets `board.critters` (`render/critters.js`) send bats, dust or a wall spider. Many small parts of one piece (links, a lamp's
   parts) are joined into a mesh a material by `mergeMeshes` (`render/merge.js`) before the piece
   goes into its cell: a draw call each otherwise, again in the shadow and GTAO passes. Doors, chests and portcullises
@@ -287,13 +290,17 @@ server on 5173.
   before the banner (a sword class holds its swing's wind-up, `BLADE_CHEER`). The camp's
   parchment (map, room card, headings, hero cards) is `styles/campMap.css`, loaded by `main.js`;
   the party's token on the map is `ui/mapToken.js` (`watchMapToken`: it watches `#camp-map`'s
-  redraws, leans toward the chosen room and walks the line after a fight; drawn only).
+  redraws, leans toward the chosen room and walks the line after a fight; drawn only), and
+  `ui/mapDress.js` (`watchMapDress`) dresses each act's stretch of the map and stamps cleared rooms.
   Clean feet print the act's ground (`GROUND` in `tracks.js`: moss, sand, ash, frost), and sand
   and snow puff up under a step in sight (`PUFF`, `board.tread`). A speech bubble opens with its
   first word written, so a busy frame never shows it empty.
   `render/floors.js` (`board.floors`) draws damp stone by water, frost from `setIce`
-  (`setFrost`) and glowing seams from `setFire` (`setSeams`); blood marks dry through
-  `marks.age()` on the `round` event, updating the fog's `base` colour, not the material's.
+  (`setFrost`), glowing seams from `setFire` (`setSeams`) and a blaze's oil not yet alight
+  (`setOil`, from `oilTiles` in `main.js`; `raceFlames` spreads a `blaze` event's fire tile by
+  tile); burning tiles get flame cards (`board.setTongues`); blood marks dry and a Fireball's `molten`
+  ring cools through `marks.age()` on the `round` event (lightning leaves `glass`, frost `rime`,
+  cracked by a step through `marks.step` in `board.tread`), updating the fog's `base` colour, not the material's.
   A figure going up or down a step or a ladder in `moveAlong` sets `climbing` (so `animate`
   doesn't ease its lift) and hops or climbs (`climbLadder`), then `settle`s; `impact` also
   knocks the figure back from its attacker. With Glow, `post.js` adds GTAO (`aoPass`, off on a
@@ -420,7 +427,10 @@ server on 5173.
   A new talking monster or class needs its lines in `speech.js`.
 - Photo mode (`src/photo.js`, P or the camera button) hides the HUD and the board's highlights,
   centres the view on the current figure and lets the camera turn; Blur (B) is a depth of field
-  focused on the camera's target (`stage.setEffects({ blur })`); Save image renders a frame
+  focused on the camera's target (`stage.setEffects({ blur })`); Looks (L, a
+  `#photo-look` button made by `photo.js`) are `stage.setEffects`'s `look` (`print` or
+  `miniature`: `LookShader` and a strong tilt-shift in `post.js`) and `torch` (the sky and sun
+  lights down in `stage.js`); Save image renders a frame
   through `stage.render()` and reads the canvas back. Monster turns wait for it (`whileAway`), and leaving restores the camera
   and frustum exactly.
 - `src/ui/` is plain HTML overlays. Styles are in `src/styles/` (one file per part of the screen, imported in cascade order by

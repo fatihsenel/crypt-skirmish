@@ -1,6 +1,7 @@
 // Floors that react, drawn only: damp stone beside shallow water, frost that creeps out over and
 // around Ice Storm's ground (and melts back), and glowing seams in the flagstones under burning
-// coals. Blood drying over the rounds is marks.js (`age`).
+// coals, and a room's spilled oil (`level.blaze`, rules 15) lying dark and glossy until it
+// catches. Blood drying over the rounds is marks.js (`age`).
 
 import * as THREE from 'three';
 import { key } from '../game/grid.js';
@@ -88,6 +89,33 @@ function seamTex() {
   });
 }
 
+/** Spilled oil: a dark slick with a faint rainbow sheen where the light catches it. */
+function oilTex() {
+  return tex.oil ??= canvasTex(128, (g) => {
+    const r = rng(53);
+    for (let i = 0; i < 9; i++) {
+      const x = 24 + r() * 80;
+      const y = 24 + r() * 80;
+      const rad = 22 + r() * 22;
+      const grad = g.createRadialGradient(x, y, 0, x, y, rad);
+      grad.addColorStop(0, 'rgba(14,10,6,0.82)');
+      grad.addColorStop(0.7, 'rgba(18,13,8,0.6)');
+      grad.addColorStop(1, 'rgba(18,13,8,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+    }
+    // The sheen: thin bands of colour, as on a puddle of lamp oil.
+    const bands = ['rgba(120,70,160,0.16)', 'rgba(60,130,150,0.16)', 'rgba(150,120,50,0.14)'];
+    g.lineWidth = 3;
+    for (let i = 0; i < 6; i++) {
+      g.strokeStyle = bands[i % 3];
+      g.beginPath();
+      g.ellipse(40 + r() * 48, 40 + r() * 48, 10 + r() * 22, 6 + r() * 12, r() * Math.PI, 0, Math.PI * 1.4);
+      g.stroke();
+    }
+  });
+}
+
 export class Floors {
   /** `board` gives the grid, the group to draw into and its fog cells; `liftAt` the floor's height. */
   constructor(board, liftAt) {
@@ -95,6 +123,7 @@ export class Floors {
     this.liftAt = liftAt;
     this.frost = new Map(); // tile key -> mesh
     this.seams = new Map(); // tile key -> mesh
+    this.oil = new Map(); // tile key -> mesh
     const g = board.grid;
     // Damp stone: every dry floor tile beside the water, darkened toward it.
     for (const k of g.water) {
@@ -201,6 +230,29 @@ export class Floors {
       const mesh = this.decal(x, z, seamTex(), { blending: THREE.AdditiveBlending, opacity: 0, color: 0xffe2a0 }, 0.0115);
       mesh.userData.strength = strength;
       this.seams.set(k, mesh);
+    }
+    this.board.fogDirty = true;
+  }
+
+  /** Rules 15: the room's oil not yet alight (`keys`), a glossy slick that catches the torchlight. */
+  setOil(keys) {
+    const want = new Set(keys);
+    for (const k of [...this.oil.keys()]) if (!want.has(k)) this.drop(this.oil, k);
+    for (const k of want) {
+      if (this.oil.has(k)) continue;
+      const [x, z] = k.split(',').map(Number);
+      if (!this.floor(x, z)) continue;
+      const mesh = new THREE.Mesh(GEO, new THREE.MeshStandardMaterial({
+        map: oilTex(), transparent: true, depthWrite: false, roughness: 0.08, metalness: 0.35,
+        polygonOffset: true, polygonOffsetFactor: -2,
+      }));
+      mesh.position.set(x, this.liftAt(x, z) + 0.0088, z);
+      mesh.rotation.y = ((x * 5 + z * 3) % 4) * (Math.PI / 2);
+      mesh.renderOrder = -1;
+      mesh.raycast = () => {};
+      this.board.group.add(mesh);
+      this.board.addToCell(x, z, mesh);
+      this.oil.set(k, mesh);
     }
     this.board.fogDirty = true;
   }

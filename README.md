@@ -333,7 +333,9 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   gold; a long rest clears it all.
 - **Rooms that change:** in the Black Armory spilled oil catches fire on rounds 3 and 5 and
   burns on, and in the Spider Nest and the Icefall cracked ceilings creak a round before they
-  come down by themselves.
+  come down by themselves. The oil lies on the floor as a glossy slick until the flames race
+  across it, a creaking ceiling sheds grit until it falls, exhausted heroes droop, and a scout
+  who went unseen points out where the monsters wait as the fight begins.
 - **Relics:** each boss leaves one behind. A relic isn't worn: it works for the whole party for
   the rest of the run, and the camp lists them.
   - Morvath's Phylactery: the first hero who would drop to 0 HP stays on 1 HP. Once used, it
@@ -567,8 +569,9 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
 - **Photo mode** (P, or the camera button): the HUD goes and the monsters wait. Drag to turn
   the view around the hero whose turn it is, right-drag to pan and scroll to zoom (on a phone,
   one finger turns, two pan and pinch). Save image keeps the picture (on a phone, the share
-  sheet); Blur (or B) softens what's far from the middle of the view, like a miniature;
-  Done or Esc puts the camera back.
+  sheet); Blur (or B) softens what's far from the middle of the view; Look (or L) goes through
+  an old print (sepia, grain and scratches), torchlight only and a miniature (a strong
+  tilt-shift and richer colour); Done or Esc puts the camera back.
 - **The look:** a room builds itself as the fight starts, its tiles rising in a wave out from
   the party. Torch flames are licking tongues of fire with a white-hot heart; torches flicker and sway and throw embers and dust into their light, walls
   darken where they meet the floor, flags and walls are worn stone with pits that catch the
@@ -578,8 +581,9 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   they move, a felled figure turns
   to its killer, goes over backwards and slides on with the blow, and
   a slain monster burns away (in embers, an undead pale blue, an ooze green), leaving blood,
-  bone dust or a puddle behind. Fire leaves soot and lightning a charred star on the floor (for
-  the fight only: a restored fight starts clean). Bolts and blasts light the walls and figures
+  bone dust or a puddle behind. Fire leaves soot, a Fireball a molten ring that cools from orange
+  to a black crust over two rounds, lightning glassy streaks and frost rime that cracks underfoot
+  (for the fight only: a restored fight starts clean). Bolts and blasts light the walls and figures
   around them, a cold haze curls where the explored map meets the dark and lies over a lower
   hall, water ripples and throws a wavering web of light over itself and the stones beside it,
   a figure wading through leaves rings and a splash at each step, and chasms drop away into
@@ -618,7 +622,7 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   plain blows trail in their class's colour, and with Glow on a computer the torch nearest the
   hero whose turn it is throws the figures' shadows across the floor. Feet leave prints in
   each act's ground (crushed moss, sand, ash, frost), and sand and snow puff up underfoot. The
-  camp is drawn in sepia ink on old parchment: the map, the room's card and the heroes' cards. The party's token stands on the map at the room you're in, leans toward the room you choose and walks the path to it after the fight. The screen's edges darken red while a hero is near death. A figure that waded
+  camp is drawn in sepia ink on old parchment: the map, the room's card and the heroes' cards. Each act's stretch of the map wears its ground along the edges (moss, roots, cobwebs, sand, embers, frost), and a cleared room gets an inked stamp: a skull, a chest, a flame or a crown. The party's token stands on the map at the room you're in, leans toward the room you choose and walks the path to it after the fight. The screen's edges darken red while a hero is near death. A figure that waded
   through water leaves wet footprints, and one that walked through blood red ones; they dry
   over a few rounds. Pools mirror the figures and flames above them (with Glow on), new ground
   comes into sight in a wave out from the hero who sees it, and pebbles, bones and pot shards
@@ -743,7 +747,7 @@ The music and effects are generated in the browser; only the voices are recordin
 | Esc | Un-pick the tile, cancel the selected attack or spell, then put the cursor away |
 | Z | Undo the last move |
 | T | Show or hide enemy reach |
-| P | Photo mode: drag turns, right-drag pans, B blurs the distance, S saves the image, P or Esc leaves |
+| P | Photo mode: drag turns, right-drag pans, B blurs the distance, L changes the look, S saves the image, P or Esc leaves |
 | M / N | Sound / music on or off |
 | H or ? | Show or hide the controls panel (or click its header) |
 | L | Fold or open the combat log (or click its header); remembered, and a folded log counts new lines |
@@ -1110,7 +1114,7 @@ src/
     gust.js          a blast's shockwave, pushing the mist, haze and dust aside for a while
     portraits.js     the figures' models drawn small for the turn order
     weaponTrail.js   a melee weapon's trail through its swing
-    floors.js        damp stone by water, frost round Ice Storm, glowing seams under coals
+    floors.js        damp stone by water, frost round Ice Storm, glowing seams under coals, spilled oil
     dither.js        walls fading out of the way in a screen-door pattern
     rim.js           each figure's rim of light and the soft shadow at its feet
     grain.js         stone grain on the floors and walls: mottling, pits and bumps, no texture;
@@ -1119,7 +1123,7 @@ src/
     soft.js          smoke, dust and blasts fading out where they meet the floor
     flame.js         the torches' flames, drawn by a shader on a card facing the camera
     ghostly.js       ghosts thin in the middle and glowing at the edge
-    marks.js         soot, scorch and remains left on the floor; blood drying over the rounds
+    marks.js         soot, scorch, molten rings, glassy streaks, rime and remains on the floor; blood drying and molten stone cooling over the rounds
     tracks.js        wet and bloody footprints, and prints in each act's ground
     reflect.js       reflections in the water (with Glow)
     water.js         light off the pools (caustics), rings and splashes as a figure wades
@@ -1141,8 +1145,8 @@ src/
     mood.js          each act's light colours and colour grade
     motes.js         embers rising from fires and dust in their light
     post.js          glow (bloom), ambient occlusion, the act's colour grade, the lens blur at
-                     the edges and spell ripples (with Glow), and photo mode's blur, loaded only
-                     when one is on
+                     the edges and spell ripples (with Glow), and photo mode's blur and looks,
+                     loaded only when one is on
     dissolve.js      a slain monster burning away, with an ember, blue or green rim
     dungeonKit.js    loads the dungeon tiles
     gltfModels.js    loads the character models and plays their animations
@@ -1194,10 +1198,11 @@ src/
   coop.js            Play together: the connection to a room on the relay, its log of commands
   ui/campExtras.js   the camp's bounty, scouting, exhaustion and attunement, added after each redraw
   ui/mapToken.js     the party's token on the camp's map: leans toward the chosen room, walks the path after a fight
+  ui/mapDress.js     the camp's map dressed by act along its edges, and a stamp by each cleared room
   ui/coop.js         Play together's lobby: the room, the players, the fight or run and who plays which hero
   game/coopRun.js    Play together's whole run: camp steps and fights from one log, rebuilt on joining
   threats.js         threat zones: the T toggle and a monster's reach from its portrait
-  photo.js           photo mode: no HUD, a free camera, Save image
+  photo.js           photo mode: no HUD, a free camera, blur and looks, Save image
   input.js           picking a tile, the long press, what a click does, the cursor's step and words
   debug.js           window.__debug and the ?victory sample run
   stats.js           anonymous play stats (Umami): the setting, the events, the script loaded after the title,

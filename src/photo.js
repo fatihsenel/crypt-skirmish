@@ -76,7 +76,7 @@ export function createPhotoMode(stage, deps) {
     marked = [...(deps.views?.().values() ?? [])].filter((v) => v.marker.visible);
     for (const v of marked) v.marker.visible = false;
     document.body.classList.add('photo');
-    stage.setEffects({ blur });
+    stage.setEffects({ blur, ...lookEffects() });
     bar.hidden = false;
     button?.setAttribute('aria-pressed', 'true');
     saveBtn.focus({ preventScroll: true });
@@ -108,7 +108,7 @@ export function createPhotoMode(stage, deps) {
     for (const v of marked) v.marker.visible = v.unit.alive;
     marked = [];
     document.body.classList.remove('photo');
-    stage.setEffects({ blur: false });
+    stage.setEffects({ blur: false, look: null, torch: false });
     bar.hidden = true;
     button?.setAttribute('aria-pressed', 'false');
     if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
@@ -141,9 +141,38 @@ export function createPhotoMode(stage, deps) {
   const setBlur = (on) => {
     blur = on;
     blurBtn?.setAttribute('aria-pressed', String(on));
-    if (saved) stage.setEffects({ blur });
+    if (saved) stage.setEffects({ blur, ...lookEffects() });
   };
   blurBtn?.addEventListener('click', () => setBlur(!blur));
+
+  // Looks (L): an old print's grain and sepia, torchlight only (the sky's light gone) and a
+  // miniature's strong tilt-shift. The button is made here, off the title's markup.
+  const LOOKS = [
+    { name: 'Plain' },
+    { name: 'Old print', look: 'print' },
+    { name: 'Torchlight', torch: true },
+    { name: 'Miniature', look: 'miniature' },
+  ];
+  let look = 0;
+  const lookBtn = document.createElement('button');
+  lookBtn.type = 'button';
+  lookBtn.id = 'photo-look';
+  lookBtn.dataset.hint = 'Old print, torchlight or miniature. Key: L';
+  document.getElementById('photo-done')?.before(lookBtn);
+  const lookEffects = () => ({ look: LOOKS[look].look ?? null, torch: !!LOOKS[look].torch });
+  const setLook = (i) => {
+    look = i % LOOKS.length;
+    lookBtn.textContent = look ? LOOKS[look].name : 'Look';
+    lookBtn.setAttribute('aria-label', `Look: ${LOOKS[look].name}`);
+    lookBtn.setAttribute('aria-pressed', String(look > 0));
+    if (saved) {
+      stage.setEffects({ blur, ...lookEffects() });
+      announce(`Look: ${LOOKS[look].name}`);
+      keepAwake(400);
+    }
+  };
+  setLook(0);
+  lookBtn.addEventListener('click', () => setLook(look + 1));
 
   saveBtn.addEventListener('click', save);
   document.getElementById('photo-done').addEventListener('click', leave);
@@ -165,6 +194,7 @@ export function createPhotoMode(stage, deps) {
     if (ev.code === 'Escape' || ev.code === 'KeyP') leave();
     else if (ev.code === 'KeyS') save();
     else if (ev.code === 'KeyB') setBlur(!blur);
+    else if (ev.code === 'KeyL') setLook(look + (ev.shiftKey ? LOOKS.length - 1 : 1));
   }, { capture: true });
 
   return mode;

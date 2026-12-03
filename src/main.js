@@ -26,7 +26,7 @@ import { UnitView, floatText } from './render/unitView.js';
 import { loadModels, modelsSettled } from './render/gltfModels.js';
 import { filesForRoom, allFiles } from './render/modelSpecs.js';
 import { preloadDungeon } from './render/dungeonKit.js';
-import { spiritWeapon, raiseFx, iceShardsFx } from './render/effects.js';
+import { spiritWeapon, raiseFx, iceShardsFx, dustFx } from './render/effects.js';
 import { enterView } from './render/entrance.js';
 import { createOwl } from './render/owl.js';
 import { wait, playback, calm, setMotion, onSystemMotion, keepAwake } from './render/tween.js';
@@ -71,10 +71,12 @@ import { HERO_SLOTS, LOST_TEXT } from './coop.js';
 import { rebuildRun, isCampStep, enterAct, voteKey, keyAct } from './game/coopRun.js';
 import './styles/campMap.css'; // the camp's map as drawn parchment, off the title's budget
 import { watchMapToken } from './ui/mapToken.js';
+import { watchMapDress } from './ui/mapDress.js';
 import { decorateCamp, watchCampExtras } from './ui/campExtras.js';
 import { scoutFor, scoutRoom } from './game/scouting.js';
 
 tips.pick = pickTip; // the tips' words load with the game, off the title
+watchMapDress(); // each act's ground along the map's edges, and stamps by the cleared rooms
 watchMapToken(); // the party's standard on the camp's map
 // Scouting a room from camp (game/roomGoals.js): not in a run together.
 watchCampExtras((id) => {
@@ -1102,6 +1104,7 @@ function startFight(resume, watch = null) {
   board.frozen = game.frozen; // act six: the room's black ice, always drawn
   board.setIce(game.icyTiles()); // a restored fight may have icy ground
   board.setFire(game.burningTiles()); // and coals from a tipped brazier
+  board.setOil(oilTiles(game)); // rules 15: a room's spilled oil, until it catches
   board.setCaltrops(game.caltropTiles); // and caltrops (rules 6)
   board.setCeilings(game.ceilings); // rules 10: cracked ceilings, rubble, Grease and Fog Cloud
   board.addRubble([...game.rubble].map((k) => { const [x, z] = k.split(',').map(Number); return { x, z }; }));
@@ -1494,16 +1497,17 @@ function startFight(resume, watch = null) {
   game.on('caveIn', (r) => hud.logCaveIn(r));
   // Rules 15: the room changes as the rounds go by (game.roomShifts).
   game.on('blaze', (r) => {
-    board.setFire(game.burningTiles());
     hud.log('Spilled oil catches, and the fire spreads across the floor.', 'sys');
     sfx.fireImpact();
     const mid = r.tiles[Math.floor(r.tiles.length / 2)];
     if (inView(mid)) floatText(stage.scene, { x: mid.x, z: mid.z - 0.5 }, 'Fire spreads!', 'warn');
     board.gust(mid, 3, 0.4);
     keepAwake(800);
+    raceFlames(game, board, r.tiles);
   });
   game.on('creak', (r) => {
     hud.log('Dust sifts from a cracked ceiling: it will come down next round.', 'sys');
+    board.creak(r.ceilings); // grit and pebbles trickle down until it falls
     board.lairShake();
     for (const c of r.ceilings) if (inView(c)) floatText(stage.scene, { x: c.x, z: c.z - 0.5 }, 'Creaking…', 'warn');
     keepAwake(800);
@@ -1527,6 +1531,7 @@ function startFight(resume, watch = null) {
     if (game.captive) hud.log(`A <b>prisoner</b> is chained here. Free them (stand beside them: More → Free prisoner) before round ${game.captive.until + 1}, or they’re dragged off.`, 'sys');
     game.start();
     saveFight();
+    if (game.scout === 'ambush') glimpse(game); // rules 15: the scout marks where they wait
   } else if (game.over) {
     checkGameOver(); // saved on the victory banner
   } else {
@@ -2752,6 +2757,57 @@ if (levelParam >= 1 && levelParam <= LEVELS.length) {
 }
 
 // Handy for debugging in the console (see debug.js).
+/**
+ * Rules 15: a scout who slipped close unseen shows the party where the room's monsters wait:
+ * their eyes glow through the fog for a few seconds as the fight begins. Drawn only.
+ */
+function glimpse(g) {
+  const foes = g.living('monsters').filter((m) => unseen(m)).map((m) => ({ x: m.x, z: m.z, code: m.code, undead: m.undead, huge: m.huge }));
+  if (!foes.length) return;
+  hud.log('The scout points out where they wait.', 'sys');
+  board.eyes.set(foes);
+  keepAwake(3600);
+  setTimeout(() => { if (game === g) board?.eyes.set([...heard.values()]); }, 3500);
+}
+
+/** Rules 15: the tiles of a room's spilled oil that haven't caught yet (drawn only). */
+function oilTiles(g) {
+  const out = new Set();
+  for (const [round, x0, z0, x1, z1] of g.blaze ?? []) {
+    if (round <= g.round) continue;
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (!g.grid.isSolid(x, z)) out.add(`${x},${z}`);
+  }
+  return out;
+}
+
+/**
+ * Rules 15: spilled oil catching: the flames race across it from one end, tile by tile, sparks
+ * flying where they reach. The rules lit it all at once; this only draws it (all at once under
+ * reduced motion or out of sight).
+ */
+async function raceFlames(g, b, tiles) {
+  const lit = new Set(tiles.map((t) => `${t.x},${t.z}`));
+  const before = [...g.burningTiles()].filter((k) => !lit.has(k));
+  const oil = oilTiles(g);
+  if (calm() || !tiles.some((t) => inView(t))) {
+    b.setFire(g.burningTiles());
+    b.setOil(oil);
+    return;
+  }
+  const from = tiles[0];
+  const order = [...tiles].sort((a, c) => Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(c.x - from.x, c.z - from.z));
+  const burning = new Set(before);
+  for (const [i, t] of order.entries()) {
+    if (g !== game) return; // a new fight began
+    burning.add(`${t.x},${t.z}`);
+    b.setFire(burning);
+    b.setOil([...oil, ...order.slice(i + 1).map((o) => `${o.x},${o.z}`)]);
+    if (inView(t)) dustFx(stage.scene, t, { count: 6, size: 0.3, color: i % 2 ? 0xffb04a : 0xff7a1a, y: 0.05, life: 520 });
+    await wait(60);
+  }
+  if (g === game) b.setFire(g.burningTiles());
+}
+
 installDebug({
   game: () => game,
   board: () => board,

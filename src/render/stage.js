@@ -75,10 +75,15 @@ export function createStage(container, { width, height }) {
   // With neither on, frames are drawn as plainly as before.
   let post = null;
   let loading = null;
-  const effects = { glow: false, blur: false };
+  // Photo mode's looks: `look` 'print' or 'miniature' (post.js), and `torch` (torchlight only:
+  // the sky's and the sun's light all but gone, so the torches and spells light the room).
+  const effects = { glow: false, blur: false, look: null, torch: false };
+  const posted = () => effects.glow || effects.blur || !!effects.look;
   const setEffects = async (want) => {
     Object.assign(effects, want);
-    if ((effects.glow || effects.blur) && !post) {
+    hemi.intensity = effects.torch ? 0.03 : 1.1;
+    sun.intensity = effects.torch ? 0 : 2.2;
+    if (posted() && !post) {
       loading ??= import('./post.js').then(({ createPost }) => {
         post = createPost(renderer, scene, camera);
         post.setGrade(grade, { snap: true });
@@ -121,7 +126,7 @@ export function createStage(container, { width, height }) {
   const render = () => {
     camera.updateMatrixWorld();
     bounceView(camera); // bounce.js works in the world, from the view
-    if (post && (effects.glow || effects.blur)) post.render(controls.target, { backdrop: !!backdrop });
+    if (post && posted()) post.render(controls.target, { backdrop: !!backdrop });
     else renderer.render(scene, camera);
   };
 

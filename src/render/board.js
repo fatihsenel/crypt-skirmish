@@ -838,13 +838,22 @@ export class Board {
         flame.scale.set(0.55, 0.8 + Math.sin(t * 13 + seed) * 0.08 * sway, 0.55);
         if (cam) flame.quaternion.copy(cam.quaternion);
       }
+      if (this.tongues) {
+        for (const list of this.tongues.values()) {
+          for (const { flame, seed, size } of list) {
+            const a = Math.sin(t * 11 + seed) * 0.5 + Math.sin(t * 27 + seed * 3) * 0.3;
+            flame.scale.set(size * (1 + a * 0.06 * sway), size * (1.1 + a * 0.25 * sway), size);
+            if (cam) flame.quaternion.copy(cam.quaternion);
+          }
+        }
+      }
       for (const b of this.braziers.values()) {
         if (!b.lit) continue;
         b.light.intensity = (3 + (Math.sin(t * 8 + b.seed) * 0.5 + Math.sin(t * 19 + b.seed) * 0.3) * sway) * b.cell.f * this.torchDim;
         b.coals.material.emissiveIntensity = 1.6 * b.cell.f; // no glow from a room not yet seen
       }
       this.tickBounce(t, sway);
-      if (this.fireLit) this.fire.material.opacity = 0.8 + Math.sin(t * 6) * 0.1 + Math.sin(t * 15) * 0.06;
+      if (this.fireLit) this.fire.material.opacity = 0.42 + Math.sin(t * 6) * 0.08 + Math.sin(t * 15) * 0.05; // under the flames (setTongues)
       if (this.stairs?.lit) this.stairs.light.intensity = 3 + Math.sin(t * 3) * 0.8;
       this.motes.tick(t, dt);
       this.atmosphere.tick(t, dt);
@@ -1029,11 +1038,72 @@ export class Board {
     }));
     this.fireLit = keys.size > 0;
     this.floors?.setSeams(keys);
+    this.setTongues(keys);
+  }
+
+  /** Low flames licking up off each burning tile (shader cards, flame.js), two or three a tile. */
+  setTongues(keys) {
+    this.tongues ??= new Map(); // tile key -> [{ flame, seed, size }]
+    for (const [k, list] of this.tongues) {
+      if (keys.has(k)) continue;
+      this.tongues.delete(k);
+      const cell = this.cells.get(k);
+      for (const { flame } of list) {
+        if (cell) {
+          cell.objects = cell.objects.filter((o) => o !== flame);
+          cell.mats = cell.mats.filter(({ m }) => m !== flame.material);
+        }
+        this.group.remove(flame);
+        flame.material.dispose();
+      }
+    }
+    for (const k of keys) {
+      if (this.tongues.has(k)) continue;
+      const [x, z] = k.split(',').map(Number);
+      const y = ledgeAt(x, z);
+      const list = [];
+      const n = 2 + ((x * 7 + z * 13) % 2);
+      for (let i = 0; i < n; i++) {
+        const flame = new THREE.Mesh(FLAME_GEO, flameMaterial(i ? 0xff6a24 : 0xffa04a));
+        flame.raycast = () => {};
+        flame.position.set(x + (Math.random() - 0.5) * 0.6, y + 0.02, z + (Math.random() - 0.5) * 0.6);
+        this.group.add(flame);
+        this.addToCell(x, z, flame);
+        list.push({ flame, seed: Math.random() * 6.3, size: 2.4 + Math.random() * 1.2 });
+      }
+      this.tongues.set(k, list);
+    }
+    keepAwake(300);
+  }
+
+  /** Rules 15: the room's spilled oil not yet alight (tile keys). */
+  setOil(keys) {
+    this.floors?.setOil(keys);
+  }
+
+  /**
+   * Rules 15: a ceiling about to fall (`tiles`, {x, z}) sheds grit and pebbles until it comes
+   * down, or the fight ends: drawn only, none under reduced motion.
+   */
+  creak(tiles) {
+    for (const t of tiles) (this.creaking ??= new Set()).add(key(t.x, t.z));
+    if (this.creakTimer || calm()) return;
+    const drip = () => {
+      this.creakTimer = null;
+      if (this.disposed || !this.creaking?.size) return;
+      const ks = [...this.creaking];
+      const k = ks[Math.floor(Math.random() * ks.length)];
+      const [x, z] = k.split(',').map(Number);
+      if ((this.cells.get(k)?.f ?? 0) > 0.5) this.sift(x + (Math.random() - 0.5) * 0.6, z + (Math.random() - 0.5) * 0.6, 2.4);
+      this.creakTimer = setTimeout(drip, 260 + Math.random() * 380);
+    };
+    drip();
   }
 
   /** Rules 10: the cracked ceilings still up (the Game's `ceilings`, a Map of {x, z, fallen}). */
   setCeilings(ceilings) {
     const up = [...(ceilings?.values() ?? [])].filter((c) => !c.fallen);
+    if (this.creaking) for (const k of [...this.creaking]) if (!up.some((c) => key(c.x, c.z) === k)) this.creaking.delete(k);
     this.cracksAbove.set(up);
     const want = new Set(up.map((c) => key(c.x, c.z)));
     for (const [k, ray] of [...this.ceilingRays]) {
@@ -2742,6 +2812,10 @@ export class Board {
     }
     this.water.step(unit, a, b);
     if (!unit.flies) this.clutter?.kick(a, b);
+    // Rime left by a frost spell cracks under the step, with a glint of ice chips (marks.js).
+    if (!unit.flies && this.marks?.step(b.x, b.z) && !calm()) {
+      dustFx(this.stage.scene, b, { count: 5, size: 0.18, color: 0xdff2ff, y: liftAt(Math.round(b.x), Math.round(b.z)), life: 420 });
+    }
   }
 
   showOverlays(on) {
@@ -2751,6 +2825,8 @@ export class Board {
   }
 
   dispose() {
+    this.disposed = true;
+    clearTimeout(this.creakTimer);
     this.group.traverse((o) => {
       if (!o.geometry?.userData?.shared) o.geometry?.dispose();
       if (!o.isMesh) return;

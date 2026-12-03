@@ -20,6 +20,24 @@
 #camp-map .node.here circle { stroke: var(--hero); }
 #camp-map .node circle.elite-pip { fill: #ffd36b; stroke: #1c1720; }
 
+/* Each act's ground along the map's edges, and the stamps by cleared rooms (ui/mapDress.js). */
+#camp-map .map-dress { pointer-events: none; }
+#camp-map .act-edge.moss { fill: #6f8a3c66; }
+#camp-map .act-edge.roots { fill: none; stroke: #5d6b3a99; stroke-width: 1.4px; stroke-linecap: round; }
+#camp-map .act-edge.webs { fill: none; stroke: #cfc4e055; stroke-width: 0.7px; }
+#camp-map .act-edge.sand { fill: #c9a25e44; }
+#camp-map .act-edge.sand .grain { fill: #d8b46e88; }
+#camp-map .act-edge.embers .ash { fill: #2a120a99; }
+#camp-map .act-edge.embers .spark { fill: #ff8a3c; animation: ember-glow 2.6s ease-in-out infinite var(--d, 0s); }
+#camp-map .act-edge.frost { fill: none; stroke: #cfe8ffaa; stroke-width: 1px; stroke-linecap: round; }
+@keyframes ember-glow { 50% { opacity: 0.25; } }
+[data-motion=reduce] #camp-map .act-edge.embers .spark { animation: none; }
+#camp-map .node .stamp { fill: #1d150d; stroke: #c9ab72; stroke-width: 1.1px; stroke-linejoin: round; pointer-events: none; }
+#camp-map .node .stamp .hole { fill: #c9ab72; stroke: none; }
+#camp-map .node .stamp .ring { fill: #2a1d12; stroke-dasharray: 2.2 1.1; opacity: 0.9; }
+#camp-map .node .stamp.flame { stroke: #e0773a; }
+#camp-map .node .stamp.crown { stroke: var(--gold); }
+
 /* The rest of the camp in the same hand: the headings ruled in ink, the room's card on the same
    parchment as the map, and each hero's card a sheet with a fine inked frame. */
 .camp-grid h3.sub { display: flex; align-items: center; gap: 10px; color: #c9ae78; }

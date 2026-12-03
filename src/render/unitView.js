@@ -671,17 +671,20 @@ export class UnitView {
 
   /**
    * Wounds: below half HP the figure stoops; below a quarter it also sways and a faint red glow
-   * pulses at its feet. Eased in and out; reduced motion keeps the stoop and a steady glow.
+   * pulses at its feet. Exhaustion (rules 15) bows it a little more each level. Eased in and out; reduced motion keeps the stoop and a steady glow.
    */
   animateHurt(t, dt) {
     const down = this.prone || !this.unit.alive || this.down;
     const level = down ? 0 : this.hurt;
     const still = calm();
     const k = 1 - Math.exp(-dt * 6);
-    const stoop = this.kneeling ? 0.32 : level ? (level === 2 ? 0.3 : 0.18) : 0;
-    const sway = level === 2 && !still && !this.kneeling ? Math.sin((t + this.seed) * 2.1) * 0.07 : 0;
+    // Rules 15: exhaustion bows a hero further, and from level 2 they heave for breath.
+    const tired = down || this.kneeling || this.cheering ? 0 : this.unit.exhaustion ?? 0;
+    const stoop = this.kneeling ? 0.32 : (level ? (level === 2 ? 0.3 : 0.18) : 0) + tired * 0.07;
+    const heave = tired >= 2 && !still ? (0.5 + 0.5 * Math.sin((t + this.seed) * 3.1)) * 0.05 * (tired - 1) : 0;
+    const sway = (level === 2 && !still && !this.kneeling ? Math.sin((t + this.seed) * 2.1) * 0.07 : 0);
     const { yaw, roll } = this.idle(t, dt, down || still || this.kneeling || this.cheering);
-    this.lean.rotation.x += (stoop - this.lean.rotation.x) * k;
+    this.lean.rotation.x += (stoop + heave - this.lean.rotation.x) * k;
     this.lean.rotation.z += (sway + roll - this.lean.rotation.z) * k;
     this.lean.rotation.y += (yaw - this.lean.rotation.y) * (1 - Math.exp(-dt * 5));
     if (level === 2 && !this.hurtGlow) {

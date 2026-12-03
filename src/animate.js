@@ -51,7 +51,7 @@ export function createAnimations(app) {
   /** Leaves soot, charring or remains on the floor (render/marks.js); drawn only. */
   const mark = (kind, tiles, opts) => {
     app.board()?.marks?.add(kind, tiles, opts);
-    if (kind === 'scorch' || kind === 'char') {
+    if (kind === 'scorch' || kind === 'char' || kind === 'molten' || kind === 'glass') {
       app.board()?.clutter?.blast(tiles); // a blast throws the floor's bits about
       app.board()?.scars?.blast(tiles, 'soot', opts?.scale ?? 1); // and blackens the walls beside it
     }
@@ -249,6 +249,7 @@ export function createAnimations(app) {
       stage.warp?.(target, 'ring', { radius: 1.6, ms: 900 });
       await coneFx(stage.scene, attacker, r.tiles, 'frost');
       if (!calm()) frostCrystalsFx(stage.scene, r.tiles); // rime springs up, then shatters (not awaited)
+      mark('rime', r.tiles, { chance: 0.8 }); // every breath here is cold: frost stays on the floor
     }
     await showSaves(r.saves, r.breath.save.toUpperCase(), r.dc);
     await Promise.all(r.saves.map((s) => {
@@ -1192,7 +1193,7 @@ export function createAnimations(app) {
           sfx.thunder();
           stage.shake(0.25, 400);
           await lightningFx(stage.scene, caster, r.tiles);
-          mark('char', r.tiles, { chance: 0.6, scale: 0.75 });
+          mark('glass', r.tiles, { chance: 0.6, scale: 0.75 }); // fused to glassy streaks
         });
         await showSaves(r.saves, 'DEX', r.dc);
         await Promise.all(r.saves.map((s) => {
@@ -1234,6 +1235,8 @@ export function createAnimations(app) {
             stage.warp?.(r.center, 'heat', { radius: 2.2, ms: 1600 });
             app.board()?.gust(r.center, 3.5, 0.8); // the mist and dust blown back (gust.js)
             mark('scorch', r.tiles, { chance: 0.85 });
+            // The heart of the blast melts the stone: it cools over two rounds (marks.js `age`).
+            mark('molten', r.tiles.filter((t) => Math.max(Math.abs(t.x - r.center.x), Math.abs(t.z - r.center.z)) <= 1), { chance: 0.8, scale: 0.9 });
           });
         });
         await showSaves(r.saves, 'DEX', r.dc);
@@ -1251,6 +1254,7 @@ export function createAnimations(app) {
             sfx.freeze();
             stage.shake(0.3, 500);
             app.board().setIce(app.game().icyTiles());
+            mark('rime', r.tiles, { chance: 0.7 }); // the hail leaves frost after its ice melts
           });
         });
         await showSaves(r.saves, 'DEX', r.dc);
@@ -1409,7 +1413,7 @@ export function createAnimations(app) {
           sfx.thunder();
           stage.shake(0.35, 450);
           radiantFx(stage.scene, r.center);
-          mark('char', [r.center]);
+          mark('glass', [r.center]);
           await turnFx(stage.scene, r.center, r.spell.radius + 0.5, STORM_TINT);
         });
         await showSaves(r.saves, 'DEX', r.dc);
