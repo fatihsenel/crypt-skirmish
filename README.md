@@ -608,7 +608,12 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   light drifts into the hero who felled it, and closed chests and coins in sight glint now and then.
   A parchment page turns between camp and fight; the sky over the camp's fire is its act's
   (stars, a green mist, a violet haze, a low moon, red smoke, an aurora over the Frozen Deep), and
-  a newly reached act's stretch of the camp map inks itself in. A sword, axe or knife leaves a pale
+  a newly reached act's stretch of the camp map inks itself in. A caster gathers the spell's light
+  at their hands before it goes off, a spark for a cantrip and a bright ball for a 3rd-level spell.
+  Shield of Faith, Bardic Inspiration, Death Ward and a blessing circle their figure with a ring of
+  runes until they end. By the fire a badly hurt hero sits bandaged and each relic glows in a
+  hero's hand; after a defeat the party sits hunched over a low fire. A won room's finds (gold,
+  potions, items, a relic) drop one by one onto a cloth on the banner. A sword, axe or knife leaves a pale
   trail along the path of its swing (gold on a critical hit). A blow knocks off what the target is made of: bone chips, rot,
   ooze, stone dust, linen, splinters, ichor, or sparks off heavy armour, and a heavy blow
   splashes the wall behind with it. A critical hit or a kill lands with a heartbeat thump and,
@@ -1126,7 +1131,7 @@ src/
     bedrock.js       the rock under the room's edge: cliff, foundations, roots, mist; chasm rubble
     wallDecor.js     cracks, fallen bricks, alcoves, chains and moss on the walls
     hangings.js      chains, a broken chandelier, roots and webs hanging from above, swung by blasts
-    hearth.js        the camp's hearth: the party sitting round a fire, in its own small renderer
+    hearth.js        the camp's hearth: the party sitting round a fire (bandages, relics, a low fire after a defeat), in its own small renderer
     sconces.js       each act's wall lights: lantern, skull lamp, oil lamp, fire basket
     moths.js         moths round the wall lights, steam off the water
     merge.js         joins a piece's small parts into one mesh a material
@@ -1161,6 +1166,7 @@ src/
     critters.js      bats, falling dust and a wall spider as a round begins
     clutter.js       pebbles, bones and shards that roll aside
     glyphs.js        runes round a caster, by school
+    windup.js        a spell's light gathering at the caster's hands before it goes off
     scars.js         soot, cracks and splashes on the walls
     eyes.js          glowing eyes in the fog where a foe was heard
     arrows.js        missed arrows stuck where they struck
@@ -1169,7 +1175,7 @@ src/
     wisps.js         haze at the edge of the explored map and over a lower hall
     outline.js       the outlines on the hovered figure and the foes in reach
     life.js          banners and cobwebs stirring, drips into pools, a rat out of sight, light shafts
-    auras.js         conditions drawn on a figure (bubbles, flames, frost, stars, rings, Shield)
+    auras.js         conditions drawn on a figure (bubbles, flames, frost, stars, rings, Shield, buff runes)
     mood.js          each act's light colours and colour grade
     motes.js         embers rising from fires and dust in their light
     post.js          glow (bloom), ambient occlusion, the act's colour grade, the lens blur at

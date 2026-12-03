@@ -213,7 +213,9 @@ server on 5173.
   (`render/reflect.js`, one three `Reflector` over every pool, its fog a vertex attribute) go with
   the Glow setting (`board.setReflections`); they leave the floor's meshes out of the mirror.
   A caster's runes are `castGlyphs` (`render/glyphs.js`, from `cast` and `shoot` in `unitView.js`;
-  `schoolColor` maps a spell id, so a new spell needs a school in `SPELL_SCHOOL`). A scorch or char
+  `schoolColor` maps a spell id, so a new spell needs a school in `SPELL_SCHOOL`), and the light
+  gathering at their hands is `windUp` (`render/windup.js`, by `spellLevel`; not awaited, so a
+  spell's timing is unchanged). A scorch or char
   mark also scars the walls facing the camera beside it (`board.scars`, `render/scars.js`; Shatter
   and Thunderwave through `crackWalls` in `animate.js`); a missed arrow or javelin aims wide
   (`wideOf`) and `shootProjectile`'s `missed` hands it to `board.arrows.fly` (`render/arrows.js`),
@@ -232,7 +234,7 @@ server on 5173.
   never added later. Banners, cobwebs, drips and the rat out of sight are `render/life.js`,
   drawn only. A smashed prop goes through `board.smashProp` (debris), not `removeProp` alone.
   Conditions drawn on a figure are `render/auras.js`, set from `updateStatus` (a new condition
-  that shows needs a kind there); a paralysed or petrified figure's pose holds (`held`, the rig's
+  that shows needs a kind there; buffs are `runeRing` kinds: `faith`, `inspired`, `ward`, `blessed`); a paralysed or petrified figure's pose holds (`held`, the rig's
   `held`). Idle looks and glances (`idle`, `glance`, called by `lookToward` in `animate.js`) turn
   `lean` about y. An act's light is `render/mood.js` through `stage.setMood` (colours only); a
   new room needs its act in `ACT` there. The camera's moves live in `src/camera.js`
@@ -321,7 +323,11 @@ server on 5173.
   `#stage > canvas.inked` warms the picture). The turn order's portraits are live through
   `--hp` and `hud.flinch` (styles in `flourish.css`). A level-up lights a pillar over the hero
   by the fire (`hearth.celebrate(codes)` from `showCamp`) and gilds their camp card
-  (`leveled` in `decorateCamp`, styles in `campMap.css`).
+  (`leveled` in `decorateCamp`, styles in `campMap.css`). The hearth's `dress` bandages a hero
+  under three quarters of their HP and puts each relic in a hand (`handslotr`: the glTF loader
+  drops dots from names), and `hearth.mood('defeat')` from `showCamp` lowers the fire and slumps
+  the party. A won room's finds are the banner's `spoils` (from `completeFight` in `settleFight`,
+  drawn by `renderSpoils` in `ui/banner.js`, styles in `banner.css`).
   `render/floors.js` (`board.floors`) draws damp stone by water, frost from `setIce`
   (`setFrost`), glowing seams from `setFire` (`setSeams`) and a blaze's oil not yet alight
   (`setOil`, from `oilTiles` in `main.js`; `raceFlames` spreads a `blaze` event's fire tile by

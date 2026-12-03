@@ -569,13 +569,17 @@ function backToTitle() {
 }
 
 function showCamp(report) {
-  if (!$banner.hidden) pageTurn('camp'); // from a fight's end, a page turns in over it
+  const fromFight = !$banner.hidden;
+  const lost = fromFight && game?.over === 'defeat';
+  if (fromFight) pageTurn('camp'); // from a fight's end, a page turns in over it
   $loading.hidden = true;
   stage.setBackdrop('camp');
   $banner.hidden = true;
   stage.dom.classList.remove('inked'); // the fight's map stays on its board, not behind the camp
   camp.arrive(campaign, report);
   showHearth();
+  // After a defeat the party sits slumped over a low fire, until a fight is won or a run is opened.
+  if (fromFight || !report) hearth?.then((h) => h?.mood(lost ? 'defeat' : null));
   // A hero who levelled up stands in a pillar of light by the fire (hearth.js).
   const up = [...new Set((report?.levelUps ?? []).map((l) => l.code))];
   if (up.length) hearth?.then((h) => h?.celebrate(up));

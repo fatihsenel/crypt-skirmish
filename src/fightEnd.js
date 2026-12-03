@@ -90,8 +90,17 @@ export function settleFight({ game, nodeId, campaign, record, daily, challenge, 
   const versus = challenge && challengeText(challenge.theirs, { won, rounds: game.round }, level.name);
   // Lost this room again and again in a real run: offer the rest of it one difficulty down.
   const ease = !won && saving && campaign && !daily && !challenge && !deep && !graveEnd ? easeOffer(campaign, nodeId) : null;
+  // What the party carries out of a won room, laid out on the banner: the same sums completeFight
+  // makes when the party leaves (it changes nothing here, only reads them off a copy).
+  let spoils = null;
+  if (won && !final && campaign && !daily && !challenge && !deep) {
+    try {
+      const r = completeFight(campaign, nodeId, game).report;
+      spoils = { gold: r.gold, loot: r.loot, potions: r.potions, relic: r.relic };
+    } catch { /* nothing to show */ }
+  }
   const banner = {
-    round: game.round, level: level.name, final, xp: game.xpEarned(), outro: final && won ? storyOutro(campaign, level.outro) : level.outro,
+    round: game.round, spoils, level: level.name, final, xp: game.xpEarned(), outro: final && won ? storyOutro(campaign, level.outro) : level.outro,
     longRest: deep ? restFloor(campaign.endless.floor) : !!NODES[nodeId]?.actBreak,
     deep: deep && { floor: campaign.endless.floor, best: loadBestFloor() }, links: !deep,
     summary, awards, relic, jar: !!campaign?.relics?.includes('jar') && !daily && !challenge, daily: dailyResult, challenge: versus, share, replay: !!record, recap: won ? null : fightRecap(game),

@@ -34,7 +34,7 @@ export function schoolColor(id) {
 const VARIANTS = 6;
 let runeMaps = null;
 /** A few runes: angular strokes on a 64 px canvas, white (tinted by the material). */
-function runes() {
+export function runes() {
   if (runeMaps) return runeMaps;
   runeMaps = [];
   for (let v = 0; v < VARIANTS; v++) {

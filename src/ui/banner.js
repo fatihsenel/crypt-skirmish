@@ -6,7 +6,7 @@ import '../styles/banner.css'; // with the game, off the title's budget
 import { saveRunCard } from './runCard.js';
 import { copyText } from './copyBox.js';
 import { track, shareEvent } from '../stats.js';
-import { RELICS } from '../game/items.js';
+import { RELICS, ITEMS } from '../game/items.js';
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -42,8 +42,9 @@ export class EndBanner {
   }
 
   /** End-of-fight banner. `final`: the last room of the campaign. */
-  show(result, { round, level, final, xp, outro = '', longRest = false, summary = null, awards = [], relic = null, jar = false, daily = null, challenge = null, share = null, recap = null, win = null, replay = false, ngplus = false, ease = null, deep = null, links = true, graveEnd = false, fallen = null }) {
+  show(result, { round, level, final, xp, outro = '', longRest = false, summary = null, awards = [], relic = null, jar = false, daily = null, challenge = null, share = null, recap = null, win = null, replay = false, ngplus = false, ease = null, deep = null, links = true, graveEnd = false, fallen = null, spoils = null }) {
     this.renderSummary(summary);
+    this.renderSpoils(spoils);
     this.renderRecap(recap, win);
     this.cardSummary = summary;
     $('#save-card').hidden = !summary;
@@ -257,6 +258,34 @@ export class EndBanner {
       + (recap.tip ? `<p class="recap-tip"><b>Next time:</b> ${esc(recap.tip)}</p>` : '');
   }
 
+  /**
+   * What a won room yields, laid out on a cloth under the text: the gold, potions, gear, scrolls
+   * and a relic, each dropping into place in turn (styles/banner.css).
+   */
+  renderSpoils(spoils) {
+    let el = $('#banner-spoils');
+    if (!el) {
+      el = document.createElement('ul');
+      el.id = 'banner-spoils';
+      el.className = 'banner-spoils';
+      el.setAttribute('aria-label', 'Spoils');
+      $('#banner-relic').before(el);
+    }
+    const items = [];
+    if (spoils?.gold) items.push(['coin', `${spoils.gold} gold`]);
+    if (spoils?.potions) items.push(['potion', spoils.potions === 1 ? 'Potion' : `${spoils.potions} potions`]);
+    const counts = new Map();
+    for (const id of spoils?.loot ?? []) counts.set(id, (counts.get(id) ?? 0) + 1);
+    for (const [id, n] of counts) {
+      const it = ITEMS[id];
+      if (!it) continue;
+      items.push([id === 'potion' ? 'potion' : spoilIcon(it), `${it.name}${n > 1 ? ` ×${n}` : ''}`]);
+    }
+    if (spoils?.relic && RELICS[spoils.relic]) items.push(['gem', RELICS[spoils.relic].name, 'relic']);
+    el.hidden = !items.length;
+    el.innerHTML = items.map(([icon, text, cls = ''], i) => `<li class="spoil ${icon} ${cls}" style="--i:${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SPOIL_ICONS[icon]}"/></svg><span>${esc(text)}</span></li>`).join('');
+  }
+
   /** Achievements this fight unlocked, as gold chips under the banner text. */
   renderAwards(awards) {
     const el = $('#banner-awards');
@@ -312,4 +341,35 @@ export class EndBanner {
       </table>
       <p class="run-honours">${[...honours, closing].join(' · ')}</p>`;
   }
+}
+
+/** Line icons for the spoils (24-unit boxes, stroked in the chip's colour). */
+const SPOIL_ICONS = {
+  coin: 'M5 8a7 3 0 1 0 14 0a7 3 0 1 0 -14 0M5 8v4a7 3 0 0 0 14 0V8M5 12v4a7 3 0 0 0 14 0v-4',
+  potion: 'M9 3h6M10 3v5l-4.5 7.5A3.5 3.5 0 0 0 8.5 21h7a3.5 3.5 0 0 0 3-5.5L14 8V3M7 15h10',
+  sword: 'M14.5 3.5H20.5V9.5L10 20 7 20 4 17 4 14 14.5 3.5M6 13l5 5M3 21l2.5-2.5',
+  ring: 'M12 9a6 6 0 1 0 0.01 0M9.5 5.5L12 3l2.5 2.5L12 8z',
+  cloak: 'M9 3h6l4 18H5zM12 3v6M9 3l3 3 3-3',
+  gauntlet: 'M7 21v-6L5 11l1.5-1L9 13V5.5a1.2 1.2 0 0 1 2.4 0V11V4.5a1.2 1.2 0 0 1 2.4 0V11V6a1.2 1.2 0 0 1 2.4 0v8l1.5-1.5 1.2 1L16 18v3z',
+  amulet: 'M6 3l6 8 6-8M12 12a4.5 4.5 0 1 0 0.01 0',
+  scroll: 'M6 4h11a2 2 0 0 1 0 4H6a2 2 0 0 1 0-4zM6 8v10a2 2 0 0 0 2 2h10a2 2 0 0 1-2-2V8M9 12h5M9 15h5',
+  key: 'M8 11a4 4 0 1 0 0.01 0M11 13l9-9M17 7l2 2M15 9l1.5 1.5',
+  flask: 'M10 3h4M10.5 3v6L6 18a2 2 0 0 0 2 3h8a2 2 0 0 0 2-3l-4.5-9V3',
+  boon: 'M12 3l2 6 6 0-5 4 2 7-5-4-5 4 2-7-5-4 6 0z',
+  gem: 'M6 9l3-5h6l3 5-6 12zM6 9h12M9 4l3 5 3-5M12 9v12',
+};
+
+/** Which icon an item gets, by its kind and name. */
+function spoilIcon(it) {
+  if (it.kind === 'scroll') return 'scroll';
+  if (it.kind === 'key') return 'key';
+  if (it.kind === 'supply') return 'flask';
+  if (it.kind === 'boon') return 'boon';
+  const n = it.name;
+  if (/Weapon|Sword|Blade|Bow|Axe/i.test(n)) return 'sword';
+  if (/Ring/i.test(n)) return 'ring';
+  if (/Cloak|Robe|Mantle/i.test(n)) return 'cloak';
+  if (/Bracers|Gauntlets|Gloves/i.test(n)) return 'gauntlet';
+  if (/Amulet|Periapt|Necklace|Brooch/i.test(n)) return 'amulet';
+  return 'gem';
 }

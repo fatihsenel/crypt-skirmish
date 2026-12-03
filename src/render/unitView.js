@@ -23,6 +23,7 @@ import { Auras } from './auras.js';
 import { squash, cutStreak, stickShaft, unstick } from './blows.js';
 import { bonePile } from './bones.js';
 import { castGlyphs, schoolColor } from './glyphs.js';
+import { windUp } from './windup.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const WHITE = new THREE.Color(0xffffff);
@@ -887,6 +888,7 @@ export class UnitView {
     this.auras.set({
       poisoned: c.poisoned || c.rotting, burning: c.burning, frozen: c.paralyzed || c.petrified,
       stunned: c.stunned, blinded: c.blinded, focus: u.alive && u.concentrating, shield: u.alive && u.shielded,
+      faith: u.alive && u.faithFrom, inspired: u.alive && u.inspired, ward: u.alive && u.deathWard, blessed: c.blessed,
     });
     this.held = !!(c.paralyzed || c.petrified);
     if (this.rig) this.rig.held = this.held;
@@ -928,6 +930,7 @@ export class UnitView {
     this.cry('cast');
     if (target) await this.turnTowards(target.x, target.z);
     this.glyphs(this.school);
+    windUp(this, this.school); // the spell's light gathers at the hands as the arms rise (windup.js)
     if (this.rig) {
       const { hit, done } = this.rig.play(target ? 'spell' : 'cast', { at: 0.4 });
       await hit;
@@ -1186,7 +1189,10 @@ export class UnitView {
   async shoot(target, kind, release, onImpact) {
     this.cry(SPELL_BOLTS.includes(kind) ? 'cast' : 'attack'); // Fire Bolt, Chill Touch: an incantation
     await this.turnTowards(target.x, target.z);
-    if (SPELL_BOLTS.includes(kind)) this.glyphs(kind);
+    if (SPELL_BOLTS.includes(kind)) {
+      this.glyphs(kind);
+      windUp(this, kind);
+    }
     if (this.rig) {
       const spell = SPELL_BOLTS.includes(kind);
       if (kind === 'fire' || kind === 'eldritch') sfx.cast();

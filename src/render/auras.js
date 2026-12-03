@@ -1,10 +1,13 @@
 // Conditions shown on the figure itself, drawn only: green bubbles off a poisoned figure, small
 // flames on a burning one, frost glinting round a paralysed one (its pose held), stars circling a
 // stunned one's head, a slow ring at a concentrating caster's feet and a shimmer when a Shield
-// goes up. The tags over the name still say what each is. Reduced motion keeps them still.
+// goes up. Lasting help is a ring of runes circling the figure: gold for Shield of Faith, rose round
+// the head for Bardic Inspiration, pale violet for Death Ward, white at the feet for a blessing.
+// The tags over the name still say what each is. Reduced motion keeps them still.
 
 import * as THREE from 'three';
 import { calm } from './tween.js';
+import { runes } from './glyphs.js';
 
 let bubbleMap = null;
 /** A bubble: a thin bright rim and a glint. */
@@ -105,8 +108,57 @@ const sprite = (map, color, additive = true) => {
   return s;
 };
 
+/**
+ * A ring of `count` runes circling at `y` (a share of the figure's height), `r` out, turning at
+ * `speed`, bobbing a little out of step; under reduced motion it holds still.
+ */
+const runeRing = ({ color, count, y, r, speed, size, glow = 0.8 }) => ({
+  // Each rune is a glowing glyph over a soft halo of the same colour (both added, so they glow).
+  make: () => Array.from({ length: count }, (_, i) => {
+    const rune = sprite(runes()[i % runes().length], color);
+    const halo = sprite(soft(), color);
+    rune.material.fog = halo.material.fog = false;
+    halo.renderOrder = 1;
+    return [Object.assign(halo, { userData: { a: (i / count) * Math.PI * 2, ph: i * 1.7, halo: true } }),
+      Object.assign(rune, { userData: { a: (i / count) * Math.PI * 2, ph: i * 1.7 } })];
+  }).flat(),
+  move(parts, t, h, k, still) {
+    for (const s of parts) {
+      const a = s.userData.a + (still ? 0 : t * speed);
+      const bob = still ? 0 : Math.sin(t * 1.6 + s.userData.ph) * 0.035;
+      s.position.set(Math.cos(a) * r, h * y + bob, Math.sin(a) * r);
+      s.scale.setScalar(s.userData.halo ? size * 2.4 : size * 1.3);
+      // brighter as it passes in front, a slow breath while it lasts
+      const front = 0.75 + 0.25 * Math.sin(a);
+      const breath = still ? 0.9 : 0.8 + 0.2 * Math.sin(t * 2.2 + s.userData.ph);
+      s.material.opacity = k * glow * front * breath * (s.userData.halo ? 0.6 : 1);
+    }
+  },
+});
+
+let softMap = null;
+/** A soft round glow. */
+function soft() {
+  if (softMap) return softMap;
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,0.3)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 32, 32);
+  softMap = new THREE.CanvasTexture(c);
+  return softMap;
+}
+
 /** Each kind: how to make its parts and how to move them (`k` 0..1 how far it has faded in). */
 const KINDS = {
+  faith: runeRing({ color: 0xffa020, count: 6, y: 0.5, r: 0.46, speed: 0.7, size: 0.26, glow: 1 }), // Shield of Faith
+  inspired: runeRing({ color: 0xff50b0, count: 4, y: 1.0, r: 0.34, speed: -1.3, size: 0.2, glow: 1 }), // Bardic Inspiration
+  ward: runeRing({ color: 0x9a70ff, count: 4, y: 0.7, r: 0.42, speed: -0.45, size: 0.22, glow: 1 }), // Death Ward
+  blessed: runeRing({ color: 0xffe080, count: 5, y: 0.14, r: 0.44, speed: 0.9, size: 0.2, glow: 1 }), // a blessing
   poisoned: {
     make: () => Array.from({ length: 6 }, (_, i) => Object.assign(sprite(bubble(), 0x8ee05a, false), { userData: { ph: i / 6, a: (i / 6) * Math.PI * 2 + Math.random() * 0.5, r: 0.3 + Math.random() * 0.1 } })),
     move(parts, t, h, k, still) {
@@ -209,7 +261,7 @@ export class Auras {
     this.live = new Map(); // kind -> { parts, k, want }
   }
 
-  /** Which kinds are on now: { poisoned, burning, frozen, stunned, focus, shield }. */
+  /** Which kinds are on now: { poisoned, burning, frozen, stunned, focus, shield, faith, inspired, ward, blessed }. */
   set(on) {
     for (const kind of Object.keys(KINDS)) {
       const want = !!on[kind];

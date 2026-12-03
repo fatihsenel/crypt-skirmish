@@ -243,3 +243,40 @@ body:has(#banner:not([hidden])) :is(#threats-toggle, #log-toggle, #photo-toggle,
   background: rgba(255, 255, 255, 0.06);
   cursor: help;
 }
+
+/* A won room's spoils (renderSpoils in ui/banner.js): laid out on a cloth, a stitched felt strip,
+   each find dropping onto it in turn. */
+#banner .banner-spoils {
+  list-style: none; margin: 2px 0 12px; padding: 12px 12px 10px;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(45deg, #ffffff06 0 2px, #00000000 2px 5px),
+    radial-gradient(120% 140% at 50% 0%, #4a1d1a 0%, #2c1110 70%, #1e0b0a 100%);
+  box-shadow: inset 0 0 0 4px #00000033, inset 0 0 0 5px #d9a86a40, inset 0 2px 14px #00000099, 0 6px 14px -8px #000;
+  outline: 1px dashed #d9a86a55; outline-offset: -9px;
+}
+#banner .banner-spoils[hidden] { display: none; }
+#banner .spoil {
+  --c: #e9d7b0;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px 4px 6px; border-radius: 999px;
+  font: 600 12.5px/1.2 var(--body, inherit); color: #f3e6c8;
+  background: linear-gradient(180deg, #ffffff14, #00000022); border: 1px solid #ffffff1c;
+  box-shadow: 0 3px 6px -3px #000c;
+  animation: spoil-drop 0.5s cubic-bezier(0.25, 1.4, 0.5, 1) calc(0.35s + var(--i) * 0.14s) both;
+}
+#banner .spoil svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--c); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c) 45%, transparent)); }
+#banner .spoil.coin { --c: #ffd36a; }
+#banner .spoil.coin span { color: #ffe39a; }
+#banner .spoil.potion { --c: #ff7a6a; }
+#banner .spoil.scroll, #banner .spoil.key { --c: #e8d2a0; }
+#banner .spoil.relic { --c: #c9a8ff; border-color: #c9a8ff55; box-shadow: 0 0 12px -2px #b08cff66, 0 3px 6px -3px #000c; }
+#banner .spoil.sword, #banner .spoil.gauntlet { --c: #cfe0f0; }
+#banner .spoil.ring, #banner .spoil.amulet, #banner .spoil.gem { --c: #8fe0d0; }
+@keyframes spoil-drop {
+  0% { opacity: 0; transform: translateY(-16px) rotate(-4deg) scale(0.9); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+[data-motion=reduce] #banner .spoil { animation: none; }

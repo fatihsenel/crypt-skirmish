@@ -2,7 +2,10 @@
 // dark. Its own renderer and scene (like portraits.js), loaded with the camp, drawn only while
 // the camp is on screen, at most 30 frames a second. The fire's light is a plain PointLight:
 // this scene is apart from the board's, whose light count stays fixed. Under calm() the flames
-// hold still, no embers rise and it draws a frame now and then.
+// hold still, no embers rise and it draws a frame now and then. What the party has been through
+// shows on them (`dress`): a hero under half their hit points wears a bandage round the head, each
+// relic glows in a hero's hand, and after a defeat (`mood('defeat')`) they sit slumped over a
+// fire burned low.
 
 import * as THREE from 'three';
 import { buildGltfModel, gltfSpec, loadModels } from './gltfModels.js';
@@ -12,7 +15,7 @@ import { stoneTop } from './stone.js';
 import { campSky } from './campSky.js';
 import { calm } from './tween.js';
 import { classOf } from '../game/units.js';
-import { heroName } from '../game/campaign.js';
+import { heroName, heroUnit } from '../game/campaign.js';
 import '../styles/hearth.css';
 
 const CODES = ['F', 'W', 'R', 'C', 'P'];
@@ -111,6 +114,68 @@ function seated(who, a) {
     holder.userData.breathe = () => {};
   }
   return holder;
+}
+
+const bandageMat = new THREE.MeshStandardMaterial({ color: 0xe8e0cc, roughness: 0.95 });
+const stainMat = new THREE.MeshStandardMaterial({ color: 0x8a2018, roughness: 0.9 });
+const RELIC_COLOR = { phylactery: 0x30e070, horn: 0xffa020, veil: 0x8a60ff, jar: 0xff6a20, thread: 0xffc830, scale: 0x50b8ff };
+
+/** A bone of a seated figure's rig by name, or null (the fallback models have none). */
+/** The rig's node `name` (the glTF loader drops the dots from names: `handslot.r` is `handslotr`). */
+const boneOf = (fig, name) => fig.getObjectByName(name.replace(/\./g, '')) ?? fig.getObjectByName(name) ?? null;
+
+/** Hangs `obj` on `bone` at a world size of 1 (the bone's own scale undone). */
+function hang(bone, obj) {
+  bone.updateWorldMatrix(true, false);
+  const s = new THREE.Vector3();
+  bone.getWorldScale(s);
+  obj.scale.setScalar(1 / (s.x || 1));
+  bone.add(obj);
+  return obj;
+}
+
+/** A strip of cloth round the head, a stain where the wound is. */
+function bandage() {
+  const g = new THREE.Group();
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.05, 6, 24), bandageMat);
+  band.rotation.x = Math.PI / 2;
+  const stain = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), stainMat);
+  stain.position.set(0.2, 0, 0.26);
+  stain.scale.set(1, 0.7, 0.4);
+  g.add(band, stain);
+  g.rotation.z = 0.28;
+  g.position.y = 0.62; // the head bone is at the neck: round the brow
+  g.userData.kind = 'bandage';
+  return g;
+}
+
+/** A relic held in the hand: a small gem with a soft glow round it. */
+function relicGem(id) {
+  const color = RELIC_COLOR[id] ?? 0xffd27a;
+  const g = new THREE.Group();
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.55, roughness: 0.3 }));
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloMap(), color, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+  halo.scale.setScalar(0.6);
+  g.add(gem, halo);
+  g.position.y = 0.16;
+  g.userData = { kind: 'relic', id, gem, halo };
+  return g;
+}
+
+let halo = null;
+function haloMap() {
+  if (halo) return halo;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  const grad = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+  grad.addColorStop(0.4, 'rgba(255,255,255,0.3)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = grad;
+  x.fillRect(0, 0, 64, 64);
+  halo = new THREE.CanvasTexture(c);
+  return halo;
 }
 
 let beamMap = null;
@@ -276,8 +341,43 @@ export function mountHearth(box, state) {
         party.add(fig);
       });
       building = null;
+      dress(state());
       dirty = true;
     });
+  };
+
+  // What the party has been through, put on (or taken off) the seated figures.
+  let low = false; // after a defeat: slumped, the fire burned low
+  const dress = (st) => {
+    const relics = [...(st?.relics ?? [])];
+    const figs = party.children;
+    figs.forEach((fig, i) => {
+      const rec = st?.party?.[fig.userData.code];
+      let hurt = false;
+      try {
+        const u = rec && heroUnit(fig.userData.code, rec);
+        hurt = !!u && u.hp < u.maxHp * 0.75; // missing over a quarter of their HP after the camp's rest
+      } catch { /* a record the camp can't read: no bandage */ }
+      const head = fig.userData.head ??= boneOf(fig, 'head') ?? false;
+      if (head) {
+        const has = head.children.find((o) => o.userData.kind === 'bandage');
+        if (hurt && !has) hang(head, bandage());
+        if (!hurt && has) has.removeFromParent();
+      }
+      // Relics go round the party from the middle out, one a hero.
+      const order = [...figs.keys()].sort((a, b) => Math.abs(a - (figs.length - 1) / 2) - Math.abs(b - (figs.length - 1) / 2));
+      const mine = relics[order.indexOf(i)] ?? null;
+      const hand = fig.userData.hand ??= boneOf(fig, 'handslot.r') ?? false;
+      if (hand) {
+        const has = hand.children.find((o) => o.userData.kind === 'relic');
+        if (has && has.userData.id !== mine) has.removeFromParent();
+        if (mine && (!has || has.userData.id !== mine)) hang(hand, relicGem(mine));
+      }
+      // Slumped after a defeat: leaning toward the fire, heads down.
+      const root = fig.children[0];
+      if (root) root.rotation.x = low ? 0.3 : 0;
+    });
+    dirty = true;
   };
 
   let w = 0;
@@ -319,19 +419,28 @@ export function mountHearth(box, state) {
       rebuild();
       fit();
       sky.set(state());
+      dress(state());
     }
     const t = now / 1000;
     time.value = still ? 0 : t;
     sky.tick(still ? 0 : t);
     const a = Math.sin(t * 9) * 0.6 + Math.sin(t * 23) * 0.4;
-    light.intensity = 7 + (still ? 0 : a * 1.2);
+    light.intensity = (low ? 3.6 : 7) + (still ? 0 : a * (low ? 0.6 : 1.2));
     light.position.x = still ? 0 : Math.sin(t * 5.3) * 0.04;
     for (const f of hearth.flames) {
       const s = f.userData.size;
-      f.scale.set(s, s * (1.5 + (still ? 0 : a * 0.2)), s);
+      const k = low ? 0.62 : 1;
+      f.scale.set(s * k, s * k * (1.5 + (still ? 0 : a * 0.2)), s * k);
       f.quaternion.copy(camera.quaternion);
     }
-    sparks.pts.visible = !still;
+    sparks.pts.visible = !still && !low;
+    for (const fig of party.children) {
+      const r = fig.userData.hand?.children?.find((o) => o.userData.kind === 'relic');
+      if (r) {
+        r.userData.gem.rotation.y = still ? 0 : t * 1.4;
+        r.userData.halo.material.opacity = 0.3 + (still ? 0 : 0.1 * Math.sin(t * 2.3));
+      }
+    }
     if (!still) sparks.tick(dt);
     for (const fig of party.children) fig.userData.breathe?.(still ? 0 : t);
     // A hero who levelled up: a pillar of light once their figure sits there (`celebrate`).
@@ -358,6 +467,13 @@ export function mountHearth(box, state) {
   start();
   return {
     refresh: () => { checked = 0; start(); },
+    /** 'defeat': the party sits slumped over a low fire until the next mood; anything else lifts it. */
+    mood: (m) => {
+      low = m === 'defeat';
+      dress(state());
+      checked = 0;
+      start();
+    },
     /** The heroes `codes` just levelled up: each gets a pillar of light where they sit. */
     celebrate: (codes) => {
       const now = performance.now();
