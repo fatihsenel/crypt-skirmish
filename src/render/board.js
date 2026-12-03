@@ -416,6 +416,28 @@ const SHAFT_GEO = sharedGeo(new THREE.PlaneGeometry(1, SHAFT_DEPTH));
 let shaftMat = null;
 const shaftMaterial = () => (shaftMat ??= new THREE.MeshStandardMaterial({ color: 0x9a8c80, map: rockTexture(), bumpMap: rockTexture(), bumpScale: 3, roughness: 1, vertexColors: true }));
 const CHASM_GLOWS = [0x4a6aa0, 0x3d8a5e, 0x7a54b8, 0xb87c38, 0xd9562e, 0x4ea6e0]; // per-Act chasm up-glow
+const GOD_RAY_COLORS = [0x9fb4ff, 0x98cca8, 0xb8a2ff, 0xf0c888, 0xff9b7a, 0xa8d6ff]; // per-Act light shafts
+const COIN_GEO = new THREE.CylinderGeometry(0.052, 0.052, 0.015, 10);
+COIN_GEO.userData.shared = true;
+const GOD_RAY_GEO = new THREE.CylinderGeometry(0.24, 0.52, 4.0, 14, 1, true);
+GOD_RAY_GEO.translate(0, 2.0, 0);
+GOD_RAY_GEO.userData.shared = true;
+let godRayMap = null;
+function godRayTex() {
+  if (godRayMap) return godRayMap;
+  const c = document.createElement('canvas');
+  c.width = 16; c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,0)');
+  grad.addColorStop(0.28, 'rgba(255,255,255,0.65)');
+  grad.addColorStop(0.82, 'rgba(255,255,255,0.45)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 16, 64);
+  godRayMap = new THREE.CanvasTexture(c);
+  return godRayMap;
+}
 let chasmGlowMap = null;
 function chasmGlowTex() {
   if (chasmGlowMap) return chasmGlowMap;
@@ -727,6 +749,12 @@ export class Board {
       color: chasmColor, map: chasmGlowTex(), transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     this.chasmGlowMat.userData.shared = true;
+    this.godRayMat = new THREE.MeshBasicMaterial({
+      color: GOD_RAY_COLORS[act] ?? GOD_RAY_COLORS[0], map: godRayTex(), transparent: true, opacity: 0.14,
+      depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    });
+    this.godRayMat.userData.shared = true;
+    this.ceilingRays = new Map();
     for (const k of grid.chasms) {
       const [x, z] = k.split(',').map(Number);
       this.addShaft(x, z);
@@ -821,6 +849,7 @@ export class Board {
       this.motes.tick(t, dt);
       this.atmosphere.tick(t, dt);
       if (this.chasmGlowMat && !calm()) this.chasmGlowMat.opacity = 0.26 + 0.09 * Math.sin(t * 1.4);
+      if (this.godRayMat && !calm()) this.godRayMat.opacity = 0.12 + 0.035 * Math.sin(t * 0.9);
       if (ripples && sway) ripples.offset.set(t * 0.025, t * 0.016); // the water's ripples drift
       if (sway && this.instShores.length) {
         const dirtyShores = new Set();
@@ -1004,7 +1033,37 @@ export class Board {
 
   /** Rules 10: the cracked ceilings still up (the Game's `ceilings`, a Map of {x, z, fallen}). */
   setCeilings(ceilings) {
-    this.cracksAbove.set([...(ceilings?.values() ?? [])].filter((c) => !c.fallen));
+    const up = [...(ceilings?.values() ?? [])].filter((c) => !c.fallen);
+    this.cracksAbove.set(up);
+    const want = new Set(up.map((c) => key(c.x, c.z)));
+    for (const [k, ray] of [...this.ceilingRays]) {
+      if (!want.has(k)) {
+        ray.removeFromParent();
+        this.ceilingRays.delete(k);
+      }
+    }
+    for (const c of up) {
+      const k = key(c.x, c.z);
+      if (this.ceilingRays.has(k)) continue;
+      const ray = this.makeGodRay(c.x, c.z, 0.85);
+      this.ceilingRays.set(k, ray);
+    }
+  }
+
+  /** Angled shaft of Act-tinted light streaming down into a stairwell or under a cracked ceiling. */
+  makeGodRay(x, z, scale = 1) {
+    const ray = new THREE.Mesh(GOD_RAY_GEO, this.godRayMat);
+    ray.position.set(x, liftAt(x, z) + 0.04, z);
+    ray.rotation.set(0.18, 0, -0.22);
+    if (scale !== 1) ray.scale.set(scale, 1, scale);
+    ray.userData.noAO = true;
+    ray.userData.notFloor = true;
+    ray.raycast = () => {};
+    this.group.add(ray);
+    const cell = this.addToCell(x, z, ray);
+    cell.applied = null;
+    this.fogDirty = true;
+    return ray;
   }
 
   /** Rules 10: the tiles Grease covers (tile keys). */
@@ -2327,12 +2386,65 @@ export class Board {
     c.g.rotation.z = tilt;
     if (gold) wait(250).then(() => glintFx(this.stage.scene, { x, z }, { y: liftAt(x, z) + 0.3 }));
     this.chestGlow(x, z, gold);
+    this.chestCoins(x, z, gold);
     await tween(420, (t) => {
       c.lid.rotation.x = -2.1 * t;
       c.shine.intensity = 1.5 + Math.sin(t * Math.PI) * 6;
     }, easeOut);
     await tween(220, (t) => { c.lid.rotation.x = -2.1 + 0.2 * t + 0.06 * Math.sin(t * Math.PI); }, easeOut);
     tween(1500, (t) => { c.shine.intensity = 1.5 * (1 - t); });
+  }
+
+  /** Spinning 3D gold coins bursting out of an opened chest and bouncing on the floor. */
+  chestCoins(x, z, gold) {
+    if (calm()) return;
+    const count = gold ? 10 : 6;
+    const floorY = liftAt(x, z) + 0.015;
+    const matCoin = new THREE.MeshStandardMaterial({
+      color: 0xffd54f, emissive: 0xc98a18, emissiveIntensity: 0.45,
+      metalness: 0.85, roughness: 0.22, transparent: true, opacity: 1,
+    });
+    const coins = [];
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(COIN_GEO, matCoin);
+      m.position.set(x, floorY + 0.3, z);
+      m.userData.noAO = true;
+      m.raycast = () => {};
+      this.stage.scene.add(m);
+      const a = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+      const spd = 0.55 + Math.random() * 0.65;
+      coins.push({
+        m,
+        vx: Math.cos(a) * spd,
+        vy: 1.9 + Math.random() * 1.1,
+        vz: Math.sin(a) * spd,
+        rx: 6 + Math.random() * 8,
+        rz: 5 + Math.random() * 7,
+      });
+    }
+    let prev = 0;
+    tween(1350, (t) => {
+      const dt = Math.min(0.05, (t - prev) * 1.35);
+      prev = t;
+      for (const c of coins) {
+        c.vy -= 6.8 * dt;
+        c.m.position.x += c.vx * dt;
+        c.m.position.y += c.vy * dt;
+        c.m.position.z += c.vz * dt;
+        if (c.m.position.y < floorY) {
+          c.m.position.y = floorY;
+          c.vy = Math.abs(c.vy) * 0.42;
+          c.vx *= 0.72;
+          c.vz *= 0.72;
+        }
+        c.m.rotation.x += c.rx * dt;
+        c.m.rotation.z += c.rz * dt;
+      }
+      if (t > 0.68) matCoin.opacity = Math.max(0, 1 - (t - 0.68) / 0.32);
+    }, linear).then(() => {
+      for (const c of coins) this.stage.scene.remove(c.m);
+      matCoin.dispose();
+    });
   }
 
   /** A column of light rising out of an opened chest, fading as it goes. */
@@ -2427,6 +2539,7 @@ export class Board {
       step.receiveShadow = true;
       g.add(step);
     }
+    if (!down) this.makeGodRay(x, z, 1);
     this.addToCell(x, z, g);
   }
 
@@ -2623,6 +2736,7 @@ export class Board {
     this.atmosphere.dispose();
     this.chasmMistMat?.dispose();
     this.chasmGlowMat?.dispose();
+    this.godRayMat?.dispose();
     this.wisps.dispose();
   }
 }

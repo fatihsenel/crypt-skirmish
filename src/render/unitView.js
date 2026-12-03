@@ -12,6 +12,7 @@ import { voices } from '../audio/voices.js';
 import { liftAt } from './board.js';
 import { dissolvable, edgeColor } from './dissolve.js';
 import { rimLight, contactShadow } from './rim.js';
+import { baseSpec } from './bases.js';
 import { bounceLight } from './bounce.js';
 import { ghostly } from './ghostly.js';
 import { SpellLight } from './lights.js';
@@ -98,23 +99,29 @@ HIT_MAT.userData.shared = true;
 
 function buildBase(unit) {
   const base = new THREE.Group();
+  const spec = baseSpec(unit);
   const rim = new THREE.Mesh(
     BASE_RIM_GEO,
     new THREE.MeshStandardMaterial({
-      color: unit.team === 'heroes' ? 0xc9a24a : 0x8f2b2b,
-      metalness: 0.45,
-      roughness: 0.45,
+      color: spec.rimColor,
+      metalness: spec.metalness,
+      roughness: spec.roughness,
     }),
   );
   rim.position.y = 0.035;
   const top = new THREE.Mesh(
     BASE_TOP_GEO,
-    new THREE.MeshStandardMaterial({ color: 0x2b2420, roughness: 0.95 }),
+    new THREE.MeshStandardMaterial({
+      map: spec.map,
+      roughness: 0.85,
+      ...(spec.emTex && { emissive: spec.emissive, emissiveMap: spec.emTex, emissiveIntensity: spec.emissiveIntensity }),
+    }),
   );
   top.position.y = 0.072;
   rim.receiveShadow = top.receiveShadow = true;
   rim.castShadow = true;
   base.add(rim, top);
+  if (spec.scale !== 1) base.scale.set(spec.scale, 1, spec.scale);
   if (unit.elite) { // New Game+ elite: a gold band around the base
     const band = new THREE.Mesh(
       ELITE_BAND_GEO,
