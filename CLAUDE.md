@@ -270,7 +270,11 @@ server on 5173.
   `weaponTrail` through its melee clip; the rest keep `slashFx`. A hero's plain blow takes its
   class's colour (`CLASS_TRAIL` in `animate.js`). When a fight ends the winners cheer and a hero
   beside a fallen friend kneels (`celebrate` in `animate.js`, `UnitView.cheer` and `kneel`),
-  before the banner. The camp map's parchment is `styles/campMap.css`, loaded by `main.js`.
+  before the banner (a sword class holds its swing's wind-up, `BLADE_CHEER`). The camp's
+  parchment (map, room card, headings, hero cards) is `styles/campMap.css`, loaded by `main.js`.
+  Clean feet print the act's ground (`GROUND` in `tracks.js`: moss, sand, ash, frost), and sand
+  and snow puff up under a step in sight (`PUFF`, `board.tread`). A speech bubble opens with its
+  first word written, so a busy frame never shows it empty.
   `render/floors.js` (`board.floors`) draws damp stone by water, frost from `setIce`
   (`setFrost`) and glowing seams from `setFire` (`setSeams`); blood marks dry through
   `marks.age()` on the `round` event, updating the fog's `base` colour, not the material's.

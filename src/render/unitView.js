@@ -90,6 +90,8 @@ function gearTint(unit) {
   if (it.includes('periaptPoison')) return 0x9ef08a;
   return weaponTint(unit);
 }
+/** How far into the swing clip each sword class's blade is highest (its cheer). */
+const BLADE_CHEER = { F: 0.22, P: 0.22, Z: 0.22 };
 const MARKER_RING_GEO = sharedGeo(new THREE.RingGeometry(0.45, 0.52, 48).rotateX(-Math.PI / 2));
 const MARKER_HALO_GEO = sharedGeo(new THREE.RingGeometry(0.52, 0.62, 48).rotateX(-Math.PI / 2));
 const HURT_GLOW_GEO = sharedGeo(new THREE.RingGeometry(0.4, 0.66, 40).rotateX(-Math.PI / 2));
@@ -1026,9 +1028,12 @@ export class UnitView {
     await this.turnTowards(cam.x, cam.z, 260);
     const fig = this.figure;
     const hop = calm() ? null : tween(420, (t) => { fig.position.y = 0.075 + Math.sin(t * Math.PI) * 0.12; }, linear);
-    if (this.rig?.has('cast')) {
-      // Held where the hands are highest, not at the clip's end (they come down again there).
-      const { hit } = this.rig.play('cast', { at: 0.34, speed: 1.2, hold: true });
+    // A sword-fighter lifts the blade (the swing held at the top of its wind-up); the rest raise
+    // their hands. Either is held where it's highest, not at the clip's end.
+    const blade = BLADE_CHEER[this.unit.code] && this.rig?.has('melee');
+    if (blade || this.rig?.has('cast')) {
+      const { hit } = blade ? this.rig.play('melee', { at: BLADE_CHEER[this.unit.code], speed: 0.8, hold: true })
+        : this.rig.play('cast', { at: 0.34, speed: 1.2, hold: true });
       await hit;
       if (this.rig.oneShot) this.rig.oneShot.paused = true;
     } else if (this.model.armR) {

@@ -10,7 +10,7 @@ import { gust } from './gust.js';
 import { Marks } from './marks.js';
 import { Floors } from './floors.js';
 import { ditherable, ditherableInstanced } from './dither.js';
-import { Tracks } from './tracks.js';
+import { Tracks, PUFF } from './tracks.js';
 import { WaterMirror } from './reflect.js';
 import { Clutter } from './clutter.js';
 import { Scars } from './scars.js';
@@ -2734,6 +2734,12 @@ export class Board {
   /** `unit` steps from tile `a` to `b`: it may leave footprints and kick what lies there. */
   tread(unit, a, b) {
     this.tracks.step(unit, a, b);
+    // Sand or snow puffs up under a step in sight (none in water, from fliers, under reduced motion).
+    const puff = PUFF[this.act];
+    if (puff && Tracks.walks(unit) && !calm() && (this.cells.get(key(Math.round(b.x), Math.round(b.z)))?.target ?? 0) > 0.5
+      && !this.grid.water?.has(key(Math.round(b.x), Math.round(b.z)))) {
+      dustFx(this.stage.scene, b, { count: 4, size: 0.22, color: puff, y: liftAt(Math.round(b.x), Math.round(b.z)), life: 520 });
+    }
     this.water.step(unit, a, b);
     if (!unit.flies) this.clutter?.kick(a, b);
   }

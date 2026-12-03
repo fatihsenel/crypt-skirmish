@@ -1,6 +1,7 @@
 // Footprints, drawn only: a figure that waded through water leaves wet prints for a few steps,
 // one that walked through blood (or an ooze's puddle) leaves red (or green) ones. Wet prints dry
 // over a couple of turns, blood over a few more (`age`, once a turn). Fliers and oozes leave none.
+// Clean feet print the act's own ground: crushed moss, sand, ash or frost (GROUND).
 
 import * as THREE from 'three';
 import { key } from '../game/grid.js';
@@ -16,7 +17,16 @@ const KINDS = {
   wet: { color: 0x020406, alpha: 0.62, steps: 4, turns: 2 },
   blood: { color: 0x5c0609, alpha: 0.85, steps: 5, turns: 5 },
   ooze: { color: 0x3f7a1c, alpha: 0.75, steps: 4, turns: 4 },
+  // The act's own ground (GROUND): every step on it leaves a faint print, gone in a turn or two.
+  moss: { color: 0x14240c, alpha: 0.55, turns: 1 },
+  sand: { color: 0x3a2a14, alpha: 0.6, turns: 2 },
+  ash: { color: 0x0c0a0a, alpha: 0.55, turns: 2 },
+  frost: { color: 0x18222c, alpha: 0.65, turns: 2 },
 };
+/** What each act's floor takes a print of (render/mood.js actFor): its moss, sand, ash or frost. */
+const GROUND = [null, 'moss', null, 'sand', 'ash', 'frost'];
+/** The acts whose ground puffs up under a step (sand, snow), and the puff's colour. */
+export const PUFF = { 3: 0xc8ae84, 5: 0xdce8f2 };
 
 let soleMap = null;
 /** A sole: the ball of the foot and the heel, soft edged. */
@@ -80,9 +90,11 @@ export class Tracks {
     if (grid.water?.has(bk)) feet = null; // the water washes them clean
     if (!feet || feet.steps <= 0) {
       this.feet.delete(unit);
-      return;
-    }
-    this.feet.set(unit, feet);
+      // Clean feet still print the act's ground (not in water, nor on a stair or a ledge's climb).
+      const ground = GROUND[this.board.act];
+      if (!ground || grid.water?.has(bk) || grid.water?.has(ak)) return;
+      feet = { kind: ground, steps: 1, left: this.groundFoot?.get(unit) ?? false, ground: true };
+    } else this.feet.set(unit, feet);
     // Two prints a step, left and right of the line walked.
     const dx = b.x - a.x;
     const dz = b.z - a.z;
@@ -93,9 +105,10 @@ export class Tracks {
       const side = (feet.left ? -1 : 1) * 0.1;
       const x = a.x + dx * t + (dz / len) * side;
       const z = a.z + dz * t - (dx / len) * side;
-      this.add(feet.kind, x, z, heading, feet.steps / KINDS[feet.kind].steps);
+      this.add(feet.kind, x, z, heading, feet.ground ? 1 : feet.steps / KINDS[feet.kind].steps);
     }
-    feet.steps -= 1;
+    if (feet.ground) (this.groundFoot ??= new Map()).set(unit, feet.left);
+    else feet.steps -= 1;
   }
 
   add(kind, x, z, heading, strength) {
@@ -151,5 +164,6 @@ export class Tracks {
   dispose() {
     for (const p of [...this.prints]) this.remove(p);
     this.feet.clear();
+    this.groundFoot?.clear();
   }
 }

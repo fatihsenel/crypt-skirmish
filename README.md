@@ -596,12 +596,13 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   a blow nearby, and each act has its own light (cold blue, grave-green, violet, amber, ember;
   the Endless Crypt takes them in turn). A named foe gets a camera sweep when first seen, a lair
   action makes the torches gutter and dust fall, and the blow that wins a fight plays slowly,
-  close up. Then the winners throw up their arms, and a hero beside a fallen friend kneels by
+  close up. Then the winners throw up their arms (a sword-fighter raises the blade), and a hero beside a fallen friend kneels by
   them. Each act has its own stone too: moss in the catacombs, violet veins in the nest, warm
   sandstone in the sunken halls, soot on the bridge and rime in the Frozen Deep. A hero's
   plain blows trail in their class's colour, and with Glow on a computer the torch nearest the
-  hero whose turn it is throws the figures' shadows across the floor. The camp's map is drawn
-  in sepia ink on an old parchment sheet. The screen's edges darken red while a hero is near death. A figure that waded
+  hero whose turn it is throws the figures' shadows across the floor. Feet leave prints in
+  each act's ground (crushed moss, sand, ash, frost), and sand and snow puff up underfoot. The
+  camp is drawn in sepia ink on old parchment: the map, the room's card and the heroes' cards. The screen's edges darken red while a hero is near death. A figure that waded
   through water leaves wet footprints, and one that walked through blood red ones; they dry
   over a few rounds. Pools mirror the figures and flames above them (with Glow on), new ground
   comes into sight in a wave out from the hero who sees it, and pebbles, bones and pot shards
@@ -1092,7 +1093,7 @@ src/
     flame.js         the torches' flames, drawn by a shader on a card facing the camera
     ghostly.js       ghosts thin in the middle and glowing at the edge
     marks.js         soot, scorch and remains left on the floor; blood drying over the rounds
-    tracks.js        wet and bloody footprints
+    tracks.js        wet and bloody footprints, and prints in each act's ground
     reflect.js       reflections in the water (with Glow)
     water.js         light off the pools (caustics), rings and splashes as a figure wades
     entrance.js      how a monster comes on: up from the floor, on a thread, out of mist or the dark

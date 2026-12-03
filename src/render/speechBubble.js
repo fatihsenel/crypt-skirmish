@@ -26,6 +26,7 @@ export const speaking = () => !!current;
 export function speak(view, text) {
   hush();
   const label = view?.label?.element;
+  text = text?.trim();
   if (!label || !text || !view.label.visible) return 0;
   const el = document.createElement('div');
   el.className = `speech${view.unit.team === 'monsters' ? ' foe' : ''}`;
@@ -49,8 +50,12 @@ export function speak(view, text) {
     shown.textContent = text;
     rest.textContent = '';
   } else {
-    // A letter at a time; spaces go with the letter before them.
-    for (let i = 1, t = 0; i <= text.length; i++) {
+    // It opens with its first word written, so a busy frame never shows an empty bubble; then
+    // a letter at a time, spaces going with the letter before them.
+    const first = Math.max(1, text.indexOf(' ') < 0 ? text.length : text.indexOf(' '));
+    shown.textContent = text.slice(0, first);
+    rest.textContent = text.slice(first);
+    for (let i = first + 1, t = 0; i <= text.length; i++) {
       if (text[i - 1] !== ' ') t += 1000 / LETTERS_PER_SECOND;
       later(t, () => {
         typed = i;

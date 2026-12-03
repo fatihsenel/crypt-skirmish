@@ -19,3 +19,21 @@
 #camp-map .node:focus-visible circle { stroke: #fff; }
 #camp-map .node.here circle { stroke: var(--hero); }
 #camp-map .node circle.elite-pip { fill: #ffd36b; stroke: #1c1720; }
+
+/* The rest of the camp in the same hand: the headings ruled in ink, the room's card on the same
+   parchment as the map, and each hero's card a sheet with a fine inked frame. */
+.camp-grid h3.sub { display: flex; align-items: center; gap: 10px; color: #c9ae78; }
+.camp-grid h3.sub::after { content: ''; flex: 1; height: 1px; background: linear-gradient(to right, #c8a05a66, transparent); }
+#camp-room:not(:has(.room-gate)) {
+  border: 1px solid #c8a05a3a;
+  background: radial-gradient(ellipse at 30% 20%, #33281a, #221a11 70%, #19130c);
+  box-shadow: inset 0 0 28px #0008, inset 0 0 0 3px #19130ccc, inset 0 0 0 4px #c8a05a24;
+}
+#camp-room:not(:has(.room-gate)) h3 { color: #ead7ae; }
+#camp-room .scene { color: #d8c6a2; }
+.hero-card {
+  border: 1px solid #c8a05a26;
+  background: linear-gradient(180deg, #2a2118cc, #1e1812cc);
+  box-shadow: inset 0 1px 0 #f0d9a612;
+}
+.hero-card .hero-build { border-top-color: #c8a05a4d; }
