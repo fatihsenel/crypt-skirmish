@@ -589,7 +589,13 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   a figure wading through leaves rings and a splash at each step, and chasms drop away into
   mist with dust falling in. A Fireball, Shatter, Thunderwave or a quake blows the mist, haze
   and dust aside and they drift back, and a door opening onto a room not yet seen spills a
-  wedge of light and dust through the doorway. The turn order shows each figure's own model. A sword, axe or knife leaves a pale
+  wedge of light and dust through the doorway. A blunt blow squashes its target for a moment, an edge leaves a
+  bright cut across it, and an arrow, bolt or javelin stays stuck in it until its next turn. Damage
+  numbers show their kind: fire flickers, cold cracks like ice, necrotic drips, radiant glows,
+  thunder shakes, lightning jolts, force pulses and psychic wobbles. A named foe's first sight
+  sweeps a brushed ink banner in the act's colour across the screen with its portrait, name and
+  title. Spells meet water: lightning runs crackling across a whole pool, fire boils it off in
+  steam, and cold glazes it with ice until the next round. The turn order shows each figure's own model. A sword, axe or knife leaves a pale
   trail along the path of its swing (gold on a critical hit). A blow knocks off what the target is made of: bone chips, rot,
   ooze, stone dust, linen, splinters, ichor, or sparks off heavy armour, and a heavy blow
   splashes the wall behind with it. A critical hit or a kill lands with a heartbeat thump and,
@@ -1127,6 +1133,8 @@ src/
     tracks.js        wet and bloody footprints, and prints in each act's ground
     reflect.js       reflections in the water (with Glow)
     water.js         light off the pools (caustics), rings and splashes as a figure wades
+    waterSpells.js   spells meeting water: lightning arcs over the pool, steam off fire, a glaze of ice for a round
+    blows.js         how a blow lands by weapon: a squash, a cut-streak, a shaft left stuck in the figure
     entrance.js      how a monster comes on: up from the floor, on a thread, out of mist or the dark
     bones.js         the heap of bones a slain skeleton leaves
     loot.js          coins and finds flying out of an opened chest to the hero
@@ -1199,6 +1207,8 @@ src/
   ui/campExtras.js   the camp's bounty, scouting, exhaustion and attunement, added after each redraw
   ui/mapToken.js     the party's token on the camp's map: leans toward the chosen room, walks the path after a fight
   ui/mapDress.js     the camp's map dressed by act along its edges, and a stamp by each cleared room
+  ui/bossCard.js     a named foe's title card: an ink banner with its portrait, name and title (with styles/flourish.css,
+                     which also styles damage numbers by kind)
   ui/coop.js         Play together's lobby: the room, the players, the fight or run and who plays which hero
   game/coopRun.js    Play together's whole run: camp steps and fights from one log, rebuilt on joining
   threats.js         threat zones: the T toggle and a monster's reach from its portrait

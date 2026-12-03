@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { key } from '../game/grid.js';
 import { calm, tween, wait, linear, easeOut } from './tween.js';
+import { meetWater, thaw } from './waterSpells.js';
 
 const Y = 0.045; // over the water sheet (0.035)
 const REACH = 0.9; // how far onto the floor the light plays, in tiles
@@ -123,6 +124,16 @@ export class Water {
     this.light.raycast = () => {};
     this.light.renderOrder = 1;
     this.group.add(this.light);
+  }
+
+  /** A spell of `kind` ('fire', 'lightning', 'cold') met `tiles`: steam, arcs or a glaze (waterSpells.js). */
+  meet(kind, tiles) {
+    return meetWater(this, kind, tiles);
+  }
+
+  /** A new round: the glaze melts. */
+  thaw() {
+    thaw(this);
   }
 
   /** Is tile (x, z) water? */

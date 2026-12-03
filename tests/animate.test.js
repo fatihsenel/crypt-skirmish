@@ -25,7 +25,7 @@ const MANEUVERS = ['dash', 'dodge', 'disengage', 'cunningDash', 'cunningDisengag
 
 describe('animations', () => {
   it('has one for every spell a caster can cast (reactions show with the attack)', () => {
-    const shown = cases('playSpell');
+    const shown = cases('castSpell'); // playSpell wraps it, setting the numbers' damage kind
     const castable = Object.keys(SPELLS).filter((id) => SPELLS[id].time !== 'reaction');
     expect(castable.filter((id) => !shown.has(id))).toEqual([]);
   });

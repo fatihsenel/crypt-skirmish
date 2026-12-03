@@ -839,7 +839,7 @@ export async function slashFx(scene, from, to, { crit = false, y = 0.55, flip = 
 
 let puffMap = null;
 /** A soft round puff for dust and smoke sprites. */
-function puff() {
+export function puff() {
   if (puffMap) return puffMap;
   const c = document.createElement('canvas');
   c.width = c.height = 64;

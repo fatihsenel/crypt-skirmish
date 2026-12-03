@@ -295,6 +295,14 @@ server on 5173.
   Clean feet print the act's ground (`GROUND` in `tracks.js`: moss, sand, ash, frost), and sand
   and snow puff up under a step in sight (`PUFF`, `board.tread`). A speech bubble opens with its
   first word written, so a busy frame never shows it empty.
+  How a blow lands is `render/blows.js`, from `blowOf` in `animate.js` (the attack's name: blunt
+  squashes, an edge cuts, an arrow, bolt, javelin or dart sticks in `view.stuck` until its turn,
+  `unstick` from `onTurnStart`); the damage float's `k-<kind>` class comes from `blowOf`'s `dmg`
+  or `SPELL_DAMAGE` (through `setFloatKind` round `castSpell`), styled in `styles/flourish.css`
+  on the float's inner span. A named foe's title card is `ui/bossCard.js` (`showBossCard`, its
+  ink from `ACT_INK`), placed under the turn order. Spells meeting water are
+  `render/waterSpells.js` through `board.water.meet(kind, tiles)` (`soak` in `animate.js`); the
+  glaze melts on the `round` event (`water.thaw()`) or under fire.
   `render/floors.js` (`board.floors`) draws damp stone by water, frost from `setIce`
   (`setFrost`), glowing seams from `setFire` (`setSeams`) and a blaze's oil not yet alight
   (`setOil`, from `oilTiles` in `main.js`; `raceFlames` spreads a `blaze` event's fire tile by
@@ -434,7 +442,7 @@ server on 5173.
   through `stage.render()` and reads the canvas back. Monster turns wait for it (`whileAway`), and leaving restores the camera
   and frustum exactly.
 - `src/ui/` is plain HTML overlays. Styles are in `src/styles/` (one file per part of the screen, imported in cascade order by
-  `src/style.css`; the panels loaded later, `banner`, `shop`, `town`, `coop`, `speechBubble`, `campMap` and `losses`, are
+  `src/style.css`; the panels loaded later, `banner`, `shop`, `town`, `coop`, `speechBubble`, `campMap`, `flourish` and `losses`, are
   there too but imported by their own scripts, off the title's budget), markup in `index.html`.
   The camp redraws itself on every change; `show` in `camp.js` puts focus back on the same
   control (`focusKey`), and `arrive` focuses the way on and announces the room's results.
@@ -546,7 +554,7 @@ server on 5173.
   `levels`), a line in `PASSIVES` for each passive it gives (`tests/paths.test.js` checks), its
   rule behind that passive, a sim policy if the AI wouldn't use it, and the README's Paths table
   and House rules.
-- **Spell or action:** it needs a case in `playSpell` or `playAction` in `animate.js`;
+- **Spell or action:** it needs a case in `castSpell` (wrapped by `playSpell`) or `playAction` in `animate.js`, and a spell that deals damage a kind in `SPELL_DAMAGE`;
   `tests/animate.test.js` fails until it has one.
 - Rules that differ from the SRD go in the README's House rules section.
 

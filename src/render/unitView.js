@@ -20,6 +20,7 @@ import { slashFx, dustFx, ghostWisp, soulFx } from './effects.js';
 import { stoneSkin } from './stone.js';
 import { weaponTrail } from './weaponTrail.js';
 import { Auras } from './auras.js';
+import { squash, cutStreak, stickShaft, unstick } from './blows.js';
 import { bonePile } from './bones.js';
 import { castGlyphs, schoolColor } from './glyphs.js';
 
@@ -379,6 +380,17 @@ export class UnitView {
     }, linear);
   }
 
+  /** How the blow lands by its kind ('bludgeon', 'slash', 'pierce'; blows.js); `stick` leaves the missile in it. */
+  struck(kind, attacker, { crit = false, stick = false, heavy = false } = {}) {
+    if (kind === 'bludgeon') squash(this, crit);
+    else if (kind === 'slash') cutStreak(this, attacker);
+    if (stick && this.unit.alive) stickShaft(this, attacker, { heavy });
+  }
+
+  unstick() {
+    unstick(this);
+  }
+
   /** How far the figure has burned away (0 whole, 1 gone) and how bright the burning rim is. */
   setDissolve(amount, glow = 1) {
     const color = edgeColor(this.unit);
@@ -394,6 +406,7 @@ export class UnitView {
 
   /** A slain monster burns partly away, its rim glowing, then cooling. */
   async burnAway() {
+    unstick(this);
     await tween(900, (t) => {
       this.setDissolve(BODY_GONE * t);
       this.fadeMeshes(1 - t * (1 - BODY));
@@ -1215,6 +1228,7 @@ export class UnitView {
 
   /** The fall (kept, so a Grave mode death can turn the body to stone once it's down). */
   die() {
+    unstick(this); // the shafts fall away with it (a heap of bones or a body)
     this.fell = this.playDeath();
     this.fellNow?.();
     this.fellNow = null;
@@ -1490,11 +1504,20 @@ export async function shootProjectile(scene, from, to, kind, { missed } = {}) {
   }
 }
 
-/** Rising text above a unit (damage numbers, "Miss", etc). */
+/**
+ * Rising text above a unit (damage numbers, "Miss", etc). The damage kind a float's numbers are drawn in (fire, cold, lightning, thunder, necrotic,
+ * radiant, force, psychic: styles/flourish.css), set by animate.js round a spell or a blow.
+ */
+let floatKind = null;
+export const setFloatKind = (k) => { floatKind = k ?? null; };
+
 export function floatText(scene, at, text, cls) {
   const el = document.createElement('div');
-  el.className = `float-text ${cls}`;
-  el.textContent = text;
+  const kind = floatKind && !cls.includes('k-') && /−/.test(text) && /\b(dmg|crit)\b/.test(cls) ? ` k-${floatKind}` : '';
+  el.className = `float-text ${cls}${kind}`;
+  const inner = document.createElement('span'); // the kinds animate this; CSS2DObject owns the outer transform
+  inner.textContent = text;
+  el.append(inner);
   const obj = new CSS2DObject(el);
   obj.position.set(at.x, 1.4, at.z);
   scene.add(obj);

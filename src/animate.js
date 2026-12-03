@@ -5,7 +5,7 @@
 import { ACTIONS } from './game/abilities.js';
 import { ITEMS } from './game/items.js';
 import { remainsOf } from './render/marks.js';
-import { shootProjectile, floatText } from './render/unitView.js';
+import { shootProjectile, floatText, setFloatKind } from './render/unitView.js';
 import { rollBadge, attackRoll, saveRoll } from './render/rollBadge.js';
 import { lobFx, missileFx, coneFx, mistFx, shieldFx, healFx, alertFx, radiantFx, turnFx, raiseFx, fireballFx, iceStormFx, hitFx, splashOf, fireBurstFx, frostCrystalsFx, d20Fx, lightningFx, spiritWeapon, burstFx, SHATTER_TINT, ENTANGLE_TINT, STORM_TINT, CAVE_TINT, FOG_TINT, GREASE_TINT } from './render/effects.js';
 import { wait, tween, easeOut, calm } from './render/tween.js';
@@ -16,6 +16,31 @@ import { voices } from './audio/voices.js';
 import { attackMoment, spellMoment, lineFor, downSpeaker, replySpeaker, lastWordsSpeaker, canSay, SPEECH } from './speech.js';
 import { hear } from './game/bestiary.js';
 import { speak, speaking } from './render/speechBubble.js';
+
+// What a blow is, by its name (the rules have no damage types; drawn only): how the figure takes
+// it (`kind`, render/blows.js), whether the missile stays in it (`stick`), and the colour its
+// damage number is drawn in (`dmg`, styles/flourish.css).
+const BLUNT = /Mace|Shillelagh|Slam|Unarmed|Fist|Pseudopod|Sling|Club|Hammer|Flail|Staff/;
+const EDGE = /axe|Longsword|Greatsword|Scimitar|Claw|Glaive|Halberd/i;
+const STICKS = /bow|Javelin|Dart|Crossbow/;
+export function blowOf(attack, r = {}) {
+  const name = attack?.name ?? '';
+  const p = attack?.projectile;
+  const dmg = r.smite ? 'radiant'
+    : p === 'fire' || /Fire|Flame/.test(name) ? 'fire'
+      : /Frost|Cold/.test(name) ? 'cold'
+        : p === 'necro' || /Chill|Drain|Corrupting|Rotting/.test(name) ? 'necrotic'
+          : p === 'eldritch' ? 'force' : null;
+  const kind = p && p !== 'arrow' && p !== 'javelin' ? null : BLUNT.test(name) ? 'bludgeon' : EDGE.test(name) ? 'slash' : 'pierce';
+  return { kind, dmg, stick: STICKS.test(name) && (p === 'arrow' || p === 'javelin'), heavy: name === 'Javelin' };
+}
+/** The damage kind each spell's numbers are drawn in. */
+export const SPELL_DAMAGE = {
+  burningHands: 'fire', scorchingRay: 'fire', fireball: 'fire', hellishRebuke: 'fire',
+  lightningBolt: 'lightning', callLightning: 'lightning', shatter: 'thunder', thunderwave: 'thunder',
+  iceStorm: 'cold', sacredFlame: 'radiant', lanternBurst: 'radiant', turnUndead: 'radiant',
+  magicMissile: 'force', spiritualWeapon: 'force', viciousMockery: 'psychic',
+};
 
 /** A hero's plain blow leaves a trail in its class's colour (an ability's or magic weapon's wins). */
 const CLASS_TRAIL = {
@@ -49,6 +74,8 @@ export function createAnimations(app) {
   const fled = new WeakSet(); // turned monsters that have cried out as they ran
   const seen = (u) => !unseen(u) && !!view(u)?.group.visible;
   /** Leaves soot, charring or remains on the floor (render/marks.js); drawn only. */
+  /** A spell of `kind` met water on `tiles` (render/waterSpells.js): steam, arcs or a glaze. */
+  const soak = (kind, tiles) => app.board()?.water?.meet(kind, tiles) ?? Promise.resolve();
   const mark = (kind, tiles, opts) => {
     app.board()?.marks?.add(kind, tiles, opts);
     if (kind === 'scorch' || kind === 'char' || kind === 'molten' || kind === 'glass') {
@@ -164,6 +191,8 @@ export function createAnimations(app) {
         sfx.hit(target.code, { crit: r.crit, fire: attack.projectile === 'fire' });
         hitFx(stage.scene, { ...pos, undead: target.undead, code: target.code, ac: target.ac }, attacker, { crit: r.crit });
         tv?.impact(r.crit, av);
+        const blow = blowOf(attack, r);
+        if (tv && !unseen(target)) tv.struck(blow.kind, av, { crit: r.crit, stick: blow.stick, heavy: blow.heavy });
         if (r.crit) stage.shake(0.3, 420);
         if (r.crit || !target.alive) { // the crit/kill punch: hit-stop, zoom bump, colour fringes and a heartbeat
           stage.hitStop?.(r.crit ? 75 : 45);
@@ -192,7 +221,7 @@ export function createAnimations(app) {
         }
         const hunter = [r.mark && (r.mark.spell === 'hex' ? 'Hex' : 'Hunter’s Mark'), r.colossus && 'Colossus Slayer'].filter(Boolean).join(' · ');
         if (hunter) floatText(stage.scene, { x: pos.x, z: pos.z - 0.6 }, hunter, 'spell');
-        if (attack.damage) floatText(stage.scene, pos, r.crit ? `CRIT −${r.damage}` : `−${r.damage}`, r.crit ? 'crit' : 'dmg');
+        if (attack.damage) floatText(stage.scene, pos, r.crit ? `CRIT −${r.damage}` : `−${r.damage}`, `${r.crit ? 'crit' : 'dmg'}${blow.dmg ? ` k-${blow.dmg}` : ''}`);
         tv.updateHp();
         if (r.rider && target.alive) {
           const text = r.rider.success ? 'Resists' : CONDITION_FLOAT[r.rider.condition];
@@ -250,11 +279,12 @@ export function createAnimations(app) {
       await coneFx(stage.scene, attacker, r.tiles, 'frost');
       if (!calm()) frostCrystalsFx(stage.scene, r.tiles); // rime springs up, then shatters (not awaited)
       mark('rime', r.tiles, { chance: 0.8 }); // every breath here is cold: frost stays on the floor
+      soak('cold', r.tiles); // and a pool in its way glazes over
     }
     await showSaves(r.saves, r.breath.save.toUpperCase(), r.dc);
     await Promise.all(r.saves.map((s) => {
       if (unseen(s.unit)) { view(s.unit)?.updateHp(); if (!s.unit.alive) view(s.unit)?.die(); return null; }
-      floatText(stage.scene, s.unit, s.success ? `Save −${s.damage}` : `−${s.damage}`, 'crit');
+      floatText(stage.scene, s.unit, s.success ? `Save −${s.damage}` : `−${s.damage}`, 'crit k-cold');
       if (s.damage) hitFx(stage.scene, s.unit, attacker);
       return damageReaction(s.unit);
     }));
@@ -374,7 +404,7 @@ export function createAnimations(app) {
     v.updateStatus();
     if (t.push.burn) {
       sfx.fireImpact();
-      floatText(stage.scene, target, `Burns −${t.push.burn.damage}`, 'crit');
+      floatText(stage.scene, target, `Burns −${t.push.burn.damage}`, 'crit k-fire');
       hitFx(stage.scene, target);
       await damageReaction(target);
     }
@@ -580,7 +610,7 @@ export function createAnimations(app) {
             if (!unit.alive) view(unit).die();
             break;
           }
-          floatText(stage.scene, r.unit, `Burns −${r.damage}`, 'crit');
+          floatText(stage.scene, r.unit, `Burns −${r.damage}`, 'crit k-fire');
           hitFx(stage.scene, r.unit);
           await damageReaction(r.unit);
           hud.renderInitiative(app.game());
@@ -738,7 +768,7 @@ export function createAnimations(app) {
     stage.shake(0.12, 250);
     for (const h of r.hits) {
       if (unseen(h.unit)) continue;
-      floatText(stage.scene, h.unit, h.success ? `Save −${h.damage}` : `Burned −${h.damage}`, 'crit');
+      floatText(stage.scene, h.unit, h.success ? `Save −${h.damage}` : `Burned −${h.damage}`, 'crit k-fire');
       hitFx(stage.scene, h.unit);
     }
     await Promise.all(r.hits.map((h) => damageReaction(h.unit)));
@@ -801,7 +831,7 @@ export function createAnimations(app) {
       }
       if (push.burn) {
         sfx.fireImpact();
-        floatText(stage.scene, target, `Burns −${push.burn.damage}`, 'crit');
+        floatText(stage.scene, target, `Burns −${push.burn.damage}`, 'crit k-fire');
         hitFx(stage.scene, target);
         await damageReaction(target);
       }
@@ -1101,6 +1131,17 @@ export function createAnimations(app) {
   }
 
   async function playSpell(r) {
+    setFloatKind(SPELL_DAMAGE[r.id]);
+    try {
+      await castSpell(r);
+      // A bolt that struck someone standing in water: fire hisses off it (the area spells soak their own tiles).
+      if (!r.tiles && r.target && (r.rays ? r.rays.some((y) => y.hit) : r.hit !== false) && SPELL_DAMAGE[r.id] === 'fire') soak('fire', [r.target]);
+    } finally {
+      setFloatKind(null);
+    }
+  }
+
+  async function castSpell(r) {
     const { caster, id } = r;
     const cv = view(caster);
     cv.school = id; // the runes round the caster take its school's colour (glyphs.js)
@@ -1179,6 +1220,7 @@ export function createAnimations(app) {
           stage.warp?.(aim, 'heat', { radius: 1.8, ms: 1300 });
           await coneFx(stage.scene, caster, r.tiles);
           mark('scorch', r.tiles, { chance: 0.75, scale: 0.85 });
+          soak('fire', r.tiles);
         });
         await showSaves(r.saves, 'DEX', r.dc);
         await Promise.all(r.saves.map((s) => {
@@ -1194,6 +1236,7 @@ export function createAnimations(app) {
           stage.shake(0.25, 400);
           await lightningFx(stage.scene, caster, r.tiles);
           mark('glass', r.tiles, { chance: 0.6, scale: 0.75 }); // fused to glassy streaks
+          await soak('lightning', r.tiles); // and if it touched a pool, it runs right across it
         });
         await showSaves(r.saves, 'DEX', r.dc);
         await Promise.all(r.saves.map((s) => {
@@ -1235,6 +1278,7 @@ export function createAnimations(app) {
             stage.warp?.(r.center, 'heat', { radius: 2.2, ms: 1600 });
             app.board()?.gust(r.center, 3.5, 0.8); // the mist and dust blown back (gust.js)
             mark('scorch', r.tiles, { chance: 0.85 });
+            soak('fire', r.tiles);
             // The heart of the blast melts the stone: it cools over two rounds (marks.js `age`).
             mark('molten', r.tiles.filter((t) => Math.max(Math.abs(t.x - r.center.x), Math.abs(t.z - r.center.z)) <= 1), { chance: 0.8, scale: 0.9 });
           });
@@ -1255,6 +1299,7 @@ export function createAnimations(app) {
             stage.shake(0.3, 500);
             app.board().setIce(app.game().icyTiles());
             mark('rime', r.tiles, { chance: 0.7 }); // the hail leaves frost after its ice melts
+            soak('cold', r.tiles);
           });
         });
         await showSaves(r.saves, 'DEX', r.dc);
@@ -1414,6 +1459,7 @@ export function createAnimations(app) {
           stage.shake(0.35, 450);
           radiantFx(stage.scene, r.center);
           mark('glass', [r.center]);
+          soak('lightning', r.tiles ?? [r.center]);
           await turnFx(stage.scene, r.center, r.spell.radius + 0.5, STORM_TINT);
         });
         await showSaves(r.saves, 'DEX', r.dc);

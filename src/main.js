@@ -70,7 +70,9 @@ import { CoopLobby, fightFrom } from './ui/coop.js';
 import { HERO_SLOTS, LOST_TEXT } from './coop.js';
 import { rebuildRun, isCampStep, enterAct, voteKey, keyAct } from './game/coopRun.js';
 import './styles/campMap.css'; // the camp's map as drawn parchment, off the title's budget
+import './styles/flourish.css'; // damage numbers by kind and the boss title cards
 import { watchMapToken } from './ui/mapToken.js';
+import { showBossCard } from './ui/bossCard.js';
 import { watchMapDress } from './ui/mapDress.js';
 import { decorateCamp, watchCampExtras } from './ui/campExtras.js';
 import { scoutFor, scoutRoom } from './game/scouting.js';
@@ -919,7 +921,12 @@ stage.tickers.add(() => {
         enterView(stage.scene, v, delay, awayFromHeroes(u));
       }
       anim.intro(u); // a named foe says who it is
-      if (SPEECH.NAMED.has(u.code) && u.alive) bossSweep(u); // and the camera turns to it
+      if (SPEECH.NAMED.has(u.code) && u.alive) {
+        bossSweep(u); // and the camera turns to it
+        if (u.name === TEMPLATES[u.code]?.name && !photo.active) { // its title card (not a numbered one)
+          showBossCard(u, { act: actFor(nodeId ?? game.levelId ?? ''), portrait: () => portraits.get(u), calm: calm() });
+        }
+      }
     }
   }
   if (spotted) hud.renderInitiative(game);
@@ -1182,7 +1189,7 @@ function startFight(resume, watch = null) {
     const elite = game.units.find((u) => u.elite && u.alive);
     if (elite && unseen(elite)) hud.log('Something strong lurks here: an <b>elite</b>.', 'sys');
   });
-  game.on('round', ({ round }) => { board?.tracks?.age(); board?.marks?.age(); board?.critters?.round(round); }); // footprints and blood dry; the room stirs
+  game.on('round', ({ round }) => { board?.tracks?.age(); board?.marks?.age(); board?.critters?.round(round); board?.water?.thaw(); }); // footprints and blood dry, ice on the pools melts; the room stirs
   game.on('round', ({ round }) => hud.log(game.hold ? `Round ${round} of ${game.hold.rounds}` : `Round ${round}`, 'round'));
   game.on('turnStart', ({ unit }) => onTurnStart(unit));
   game.on('turnEnd', () => hud.endTurn()); // before the next round's heading
@@ -1668,6 +1675,7 @@ async function onTurnStart(unit) {
   flushReveals();
   setPeek(null); // a new turn's view starts from here
   for (const v of views.values()) v.setActive(v.unit === unit);
+  views.get(unit.id)?.unstick?.(); // its shafts are pulled as its turn begins
   if (unit.team === 'heroes') board?.setTorchShadow(torchShadows(), unit); // the torch by the hero casts
   if (!unseen(unit)) keepInView(unit);
   selected = null;
