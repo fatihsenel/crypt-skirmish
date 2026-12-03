@@ -373,7 +373,9 @@ server on 5173.
   column, browser, never the message; 3 a visit). Fight events carry the input used most
   (`watchInput`, `takeInput` at a fight's start and end), and `perf` goes once a visit from
   `stage.perf` (frames drawn back to back while moving). On the dev server they're logged
-  as `[stats]` in the console instead. A new event goes there, with no names or free text.
+  as `[stats]` in the console instead. A new event goes there, with no names or free text; its
+  builder goes in `src/statsEvents.js` (stats.js is on the title's budget) and a row in
+  `docs/stats.md`.
   Each event is also counted by day in the Worker (`sendTally` → `/event`, the `tallies` table,
   read by `/tallies` with the read key); a new event or property needs a line in `TALLY_EVENTS`
   in `worker/src/index.js`, or the Worker refuses or drops it.

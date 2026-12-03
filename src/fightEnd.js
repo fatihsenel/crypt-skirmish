@@ -18,6 +18,7 @@ import { challengeText, encodeFight, MAX_LINK_CODE } from './game/fightLink.js';
 import { recordDaily, streak, shareText, recordBestFight } from './game/daily.js';
 import { recordWeekly, weekStreak, weeklyShareText } from './game/weekly.js';
 import { trackAll, fightEvents, sendLoss, withoutNames, takeInput } from './stats.js';
+import { achievementEvents, diveEndEvent } from './statsEvents.js';
 import { loadCallsign, sendScore, sendEcho } from './leaderboard.js';
 
 /**
@@ -59,6 +60,7 @@ export function settleFight({ game, nodeId, campaign, record, daily, challenge, 
     }
   } else if (campaign && deep) {
     store.clearEndless(); // the dive ends where the party falls
+    if (saving) trackAll([diveEndEvent(campaign.endless?.floor ?? 0, 'fallen')]);
   } else if (campaign) {
     campaign = recordDefeat(campaign, game, nodeId);
     if (campaign.grave && !livingCodes(campaign).length) {
@@ -82,6 +84,7 @@ export function settleFight({ game, nodeId, campaign, record, daily, challenge, 
     }
   }
   const dailyResult = daily ? settleDaily(game, nodeId, daily, level, record, awards) : null;
+  trackAll(achievementEvents(awards));
   const versus = challenge && challengeText(challenge.theirs, { won, rounds: game.round }, level.name);
   // Lost this room again and again in a real run: offer the rest of it one difficulty down.
   const ease = !won && saving && campaign && !daily && !challenge && !deep && !graveEnd ? easeOffer(campaign, nodeId) : null;

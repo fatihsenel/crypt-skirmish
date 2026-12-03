@@ -63,6 +63,7 @@ import { announce } from './ui/announce.js';
 import { installDebug, sampleVictory } from './debug.js';
 import { saveLoaded } from './offline.js';
 import { track, setStats, runEvent, abandonEvent, continueEvent, leftEvent, takeInput, perfEvent } from './stats.js';
+import { buildEvent, tradeEvent, townEvent, scoutEvent, bountyEvent, floorEvent, diveEndEvent, coopEvent, settingsEvent } from './statsEvents.js';
 import { replayRate as barRate, replayGate as barGate, replayLabel as barLabel, replayPlay as barPlay, replaySpeed, replayProgress as barProgress } from './ui/replayBar.js';
 import { dayKey, dailyPlan, dailyCampaign, partyAt, loadDaily } from './game/daily.js';
 import { weekKey, weeklyPlan, weeklyCampaign } from './game/weekly.js';
@@ -91,6 +92,7 @@ watchCampExtras((id) => {
   else sfx.whoosh(true);
   camp.show(campaign);
   if (s) announce(s.result === 'ambush' ? 'Unseen: the party will strike first.' : 'Spotted: the room will be awake.');
+  if (s) track(...scoutEvent(id, s.result));
 });
 
 // All levels share one size, so the stage is set up once.
@@ -104,6 +106,8 @@ const perfCheck = setInterval(() => {
   clearInterval(perfCheck);
   track(...perfEvent({ ...stage.perf, dpr: stage.renderer.getPixelRatio() }));
 }, 5000);
+// Once a visit, a minute in, the settings as they stand (play stats): which way players turn them.
+setTimeout(() => track(...settingsEvent(settings)), 60_000);
 
 // --- campaign & saves ---------------------------------------------------------
 // Storage can be blocked (private windows, sandboxed previews); the game still runs.
@@ -232,6 +236,7 @@ portraits.onReady = () => game && hud.renderInitiative(game); // a figure's port
 const shop = new Shop(() => campaign, (state, act) => {
   if (coop?.run) return coopOwn(act); // shared gold: the trade lands when the relay hands it back
   sfx.chest();
+  track(...tradeEvent(act[0], act[0] === 'buy' ? act[1] : campaign.pack[act[1]]));
   campaign = state;
   writeSave(campaign);
   camp.show(campaign);
@@ -247,6 +252,7 @@ const town = new Town(() => campaign, (id) => {
   sfx.chest();
   campaign = build(campaign, id);
   writeSave(campaign);
+  track(...townEvent(id, campaign.town[id]));
   camp.show(campaign);
   return true;
 });
@@ -284,6 +290,7 @@ Object.assign(later, {
     sfx.levelUp();
     campaign = choosePick(campaign, code, level, stat);
     writeSave(campaign);
+    track(...buildEvent('pick', classOf(code, campaign.party[code]), stat));
     camp.show(campaign);
   },
   onStyle: (code, style) => {
@@ -291,6 +298,7 @@ Object.assign(later, {
     sfx.ui();
     campaign = chooseStyle(campaign, code, style);
     writeSave(campaign);
+    track(...buildEvent('style', classOf(code, campaign.party[code]), style));
     camp.show(campaign);
   },
   // Grave mode (game/grave.js): the temple raises a fallen hero (a vote in a run together: it
@@ -320,6 +328,7 @@ Object.assign(later, {
     campaign = choosePath(campaign, code, path);
     writeSave(campaign);
     camp.show(campaign);
+    track(...buildEvent('path', classOf(code, campaign.party[code]), path));
   },
   onTrade: (opener) => {
     sfx.ui();
@@ -472,6 +481,7 @@ function startEndless() {
 /** Give up the dive in progress (from camp), back to the title. */
 function endDive() {
   if (!campaign?.endless) return;
+  track(...diveEndEvent(campaign.endless.floor, 'ended'));
   clearEndless();
   backToTitle();
 }
@@ -646,6 +656,10 @@ function leaveRoom() {
     state = f.state;
     Object.assign(report, { gold: f.gold, longRest: f.longRest, floor: f.floor });
     saveBestFloor(f.floor);
+    track(...floorEvent(f.floor, state.endless.gen));
+  } else {
+    const b = bountyEvent(nodeId, report.bounty);
+    if (b) track(...b);
   }
   campaign = state;
   writeSave(campaign);
@@ -2170,6 +2184,7 @@ function startCoop(link, room) {
   saving = false;
   daily = null;
   challenge = null;
+  track(...coopEvent(!!f.run, room.players?.length ?? 0));
   if (f.run) lobby.remember(link.code); // a run's room, to come back to
   else if (lobby.savedRun() === link.code) lobby.remember(null); // this room holds no run now
   if (f.run) { // a whole run: built from the relay's log, camp steps and fights alike

@@ -65,6 +65,17 @@ const TALLY_EVENTS = {
   shared: ['what', 'how'],
   error: ['type', 'file', 'browser'],
   perf: ['fps', 'dpr'],
+  // src/statsEvents.js
+  'hero-build': ['what', 'cls', 'choice'], // an ability pick, fighting style or second path
+  trade: ['act', 'item'], // the pedlar
+  'town-built': ['building', 'stage'],
+  scouted: ['room', 'result'],
+  bounty: ['room', 'met'],
+  achievement: ['id'],
+  'endless-floor': ['floor', 'gen'],
+  'dive-end': ['floor', 'how'],
+  'coop-start': ['kind', 'players'],
+  settings: ['speed', 'motion', 'glow', 'text', 'sound', 'music', 'rolls', 'throwDice', 'colorblind', 'bubbles'],
 };
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
 /** A property's value as stored: a short plain word or a small number, else nothing. */

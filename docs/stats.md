@@ -26,6 +26,16 @@ player.
 | `shared` | A share that went through | `what` (replay, challenge, result, run-card, photo), `how` (share, copy, save) |
 | `fight-left` | The page closed or reloaded mid-fight (not `?level=` or replays) | `room`, `mode`, `difficulty`, `tier`, `party`, `round`, `standing`, `downed`, `input`, `heroesFell`, `foesFell`, `heroesTumbled`, `foesTumbled` |
 | `perf` | Once a visit, after about 300 frames of movement on the board | `fps` (50+, 30-50, under 30), `dpr` (the pixel ratio drawn at, to a half) |
+| `hero-build` | A hero's build chosen in camp (alone, not in a run together) | `what` (pick, style, path), `cls`, `choice` (the ability, style or path id; none) |
+| `trade` | A buy or sale at the pedlar | `act` (buy, sell), `item` |
+| `town-built` | A village building raised | `building` (smith, temple, library), `stage` |
+| `scouted` | A room scouted from camp | `room`, `result` (ambush, alert) |
+| `bounty` | A won room that has a bounty | `room`, `met` |
+| `achievement` | An achievement unlocked | `id` |
+| `endless-floor` | An Endless Crypt floor cleared | `floor` (the next one), `gen` |
+| `dive-end` | An Endless dive over | `floor`, `how` (fallen, ended) |
+| `coop-start` | Play together begins a fight or a run | `kind` (fight, run), `players` |
+| `settings` | Once a visit, a minute in | `speed`, `motion`, `glow`, `text`, `sound` (off, low, full), `music`, `rolls`, `throwDice`, `colorblind`, `bubbles` |
 | `error` | A crash in the game's own code, up to 3 a visit, each place once | `type` (TypeError, …), `file`, `line`, `col`, `browser` (chrome, safari, firefox, edge, samsung, other) |
 
 `party` is the class letters in hero order: F W R C, with P (Paladin), K (Warlock),
