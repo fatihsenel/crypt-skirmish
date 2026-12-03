@@ -826,6 +826,23 @@ export class UnitView {
   }
 
   /** Small status tags above the name (Dodging, Ready, Shield, Disengaged). */
+  /**
+   * A comic-book mark over the head as a monster notices the party: '!' (it saw them or was
+   * called) or '?' (it heard something). It pops, holds and floats off (styles/flourish.css).
+   */
+  alertMark(mark = '!') {
+    this.alertObj?.removeFromParent();
+    const el = document.createElement('div');
+    el.className = `alert-mark${mark === '?' ? ' heard' : ''}`;
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = `<span>${mark === '?' ? '?' : '!'}</span>`;
+    const obj = new CSS2DObject(el);
+    obj.position.set(0, this.model.height + 0.62, 0);
+    this.group.add(obj);
+    this.alertObj = obj;
+    setTimeout(() => { if (this.alertObj === obj) this.alertObj = null; obj.removeFromParent(); }, 1700);
+  }
+
   updateStatus() {
     const u = this.unit;
     const tags = [

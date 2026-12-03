@@ -303,6 +303,16 @@ server on 5173.
   ink from `ACT_INK`), placed under the turn order. Spells meeting water are
   `render/waterSpells.js` through `board.water.meet(kind, tiles)` (`soak` in `animate.js`); the
   glaze melts on the `round` event (`water.thaw()`) or under fire.
+  A monster's alert shows `alertMark` (`UnitView`, a `!` or a `?` for noise, from the `alert`
+  event's flush in `main.js`, styled in `flourish.css`); a miss is drawn by `evade` with
+  `evasionOf` (`render/evade.js`: `block` at `BLOCK_AC` and up, `parry` for a melee blow on a
+  figure with a blade, else `dodge`; `EVADE_WORD` is the float's word). A felled foe's `xpWisps`
+  (`render/sparkle.js`) fly to its killer (`app.killer`, kept from the `death` event's `source`),
+  and `board.sparkle` (`Sparkle`) glints closed chests (a chest's `opened`) and coins in sight.
+  The hearth's sky is `render/campSky.js` (`campSky`, its act from `skyAct`, `SKIES`), the map's
+  new act inks in through `inkAct` in `ui/mapDress.js` (the furthest act seen under
+  `crypt-skirmish:map-act`), and `ui/pageTurn.js` (`pageTurn('fight' | 'camp')`, styled in
+  `flourish.css`) turns a page from `enterRoom` and from `showCamp` when the banner was up.
   A slain monster in sight spills coins (`render/coins.js`, `board.coins.spill` from
   `damageReaction`, `coinsFor`: by XP, none in `NO_GOLD`); a won fight's `battleMapEnd` in
   `main.js` gathers them (`coins.gather`), raises the camera over the room (`overview` in
@@ -465,7 +475,7 @@ server on 5173.
   board's labels scale their type by `--t` instead, since zoom would move them. Copying text
   goes through `copyText` (`ui/copyBox.js`), which falls back to a panel with it selected.
 - Settings and progress live in localStorage under `crypt-skirmish:*` keys (`settings`,
-  `threats`, `tips`, `history`, `achievements`, `daily`, `weekly`, `best-fights`, `bestiary`, `bestiary-read`, `slain`, `elites-slain`, `hurt`, `heard`, `last-fight`, `won-run`, `deepest`, `skull-poked`, `install-tip`, `loss-key`, `endless`, `endless-best`, …).
+  `threats`, `tips`, `history`, `achievements`, `daily`, `weekly`, `best-fights`, `bestiary`, `bestiary-read`, `slain`, `elites-slain`, `hurt`, `heard`, `last-fight`, `won-run`, `deepest`, `skull-poked`, `map-act`, `install-tip`, `loss-key`, `endless`, `endless-best`, …).
 
 ## Adding content
 

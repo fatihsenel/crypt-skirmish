@@ -887,7 +887,7 @@ export async function dustFx(scene, at, { count = 10, size = 0.5, color = 0xe2d6
 
 let starMap = null;
 /** A four-pointed glint. */
-function star() {
+export function star() {
   if (starMap) return starMap;
   const c = document.createElement('canvas');
   c.width = c.height = 64;

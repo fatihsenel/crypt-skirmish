@@ -14,6 +14,7 @@ import { Tracks, PUFF } from './tracks.js';
 import { WaterMirror } from './reflect.js';
 import { Clutter } from './clutter.js';
 import { Coins } from './coins.js';
+import { Sparkle } from './sparkle.js';
 import { Scars } from './scars.js';
 import { Eyes } from './eyes.js';
 import { Arrows } from './arrows.js';
@@ -807,7 +808,8 @@ export class Board {
     this.water = new Water(this, liftAt); // light off the pools, rings and splashes where figures wade (water.js)
     this.pools = poolsOf(grid); // each pool's middle, for its cool bounce light
     this.clutter = new Clutter(this, liftAt); // pebbles, bones and shards, kicked and blown aside (clutter.js)
-    this.coins = new Coins(this, liftAt); // gold a slain monster spills, gathered when the fight is won (coins.js)
+    this.coins = new Coins(this, liftAt);
+    this.sparkle = new Sparkle(this, liftAt); // treasure in sight glints now and then // gold a slain monster spills, gathered when the fight is won (coins.js)
     this.traps = new Map();
     for (const s of grid.stairs) this.stairs = this.addStairs(s);
 
@@ -878,6 +880,7 @@ export class Board {
       }
       this.mirror?.tick(t, (x, z) => this.cells.get(key(x, z))?.f ?? 0, this.fogDirty);
       this.clutter?.tick(dt);
+      this.sparkle?.tick(performance.now());
       this.wisps.tick(t);
       this.life?.tick(t, dt);
       this.moths?.tick(t);
@@ -2345,7 +2348,7 @@ export class Board {
       g.add(shine);
       if (opened) lid.rotation.x = -1.9;
       this.addToCell(x, z, g);
-      return { g, lid, shine };
+      return { g, lid, shine, opened: !!opened };
     }
     const wood = mat(0x7a4a24);
     const iron = mat(0x3d3a38, { metalness: 0.6, roughness: 0.5 });
@@ -2374,7 +2377,7 @@ export class Board {
     g.add(shine);
     if (opened) lid.rotation.x = -1.9;
     this.addToCell(x, z, g);
-    return { g, lid, shine };
+    return { g, lid, shine, opened: !!opened };
   }
 
   /** The chest was a mimic: its prop goes, the monster's figure takes its place. */
@@ -2438,6 +2441,7 @@ export class Board {
   async openChest(x, z, { gold = false } = {}) {
     const c = this.chests.get(key(x, z));
     if (!c) return;
+    c.opened = true; // no more glints (sparkle.js)
     if (calm()) {
       await tween(500, (t) => {
         c.lid.rotation.x = -1.9 * t;

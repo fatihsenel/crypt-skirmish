@@ -6,10 +6,14 @@
  * else a skull (a crowned one for a boss). Drawn only, from fixed seeds, so a redraw looks the
  * same. Like the party's token (mapToken.js) it watches #camp-map and puts itself back after
  * each redraw. Loaded with the game (main.js), off the title's budget.
+ * When the way into a new act opens, that act's stretch draws itself in, left to right: its
+ * edges, then its paths and rooms in ink (`inkAct`, styles in campMap.css). The furthest act
+ * reached is kept under `crypt-skirmish:map-act`, so it plays once; a new run starts it over.
  */
 import { NODES } from '../game/campaign.js';
 import { levelById } from '../game/maps.js';
 import { actFor } from '../render/mood.js';
+import { sfx } from '../audio/sfx.js';
 
 const H = 248; // the map's height (camp.js `mapSvg`)
 const KINDS = ['moss', 'roots', 'webs', 'sand', 'embers', 'frost'];
@@ -121,6 +125,7 @@ function dress(map) {
     return `<g class="act-edge ${kind}">${edge(kind, x0, x1, true, r)}${edge(kind, x0, x1, false, r)}</g>`;
   }).join('');
   svg.insertBefore(g, svg.firstChild); // under the paths and the rooms
+  inkAct(map, svg);
   for (const node of svg.querySelectorAll('.node.cleared')) {
     const kind = stampOf(node.dataset.node);
     if (!kind || node.querySelector('.stamp')) continue;
@@ -129,6 +134,51 @@ function dress(map) {
     s.setAttribute('transform', `translate(${node.classList.contains('boss') ? 27 : 24} 12) rotate(${((node.dataset.node.length * 37) % 24) - 12}) scale(1.2)`);
     s.innerHTML = `<circle class="ring" r="9" />${STAMPS[kind]}`;
     node.appendChild(s);
+  }
+}
+
+const ACT_KEY = 'crypt-skirmish:map-act';
+const xOf = (el) => +(/translate\(([-\d.]+)/.exec(el.getAttribute('transform') ?? '')?.[1] ?? NaN);
+
+/** The furthest act with a room open or cleared on the map. */
+function reached(svg) {
+  let act = -1;
+  for (const n of svg.querySelectorAll('.node.available, .node.cleared')) {
+    if (NODES[n.dataset.node]?.kind === 'fight') act = Math.max(act, actFor(n.dataset.node));
+  }
+  return act;
+}
+
+/** A newly opened act's stretch inks itself in, once. */
+function inkAct(map, svg) {
+  const act = reached(svg);
+  if (act < 0) return;
+  let before = null;
+  try { before = localStorage.getItem(ACT_KEY); } catch { /* storage blocked */ }
+  try { localStorage.setItem(ACT_KEY, String(act)); } catch { /* storage blocked */ }
+  if (before === null || act <= +before || act === 0) return; // first sight, the same act, or a new run
+  const span = spans(svg).find((s) => s.act === act);
+  if (!span) return;
+  const at = (x) => Math.max(0, Math.min(1, (x - span.x0) / Math.max(1, span.x1 - span.x0)));
+  svg.querySelector(`.act-edge:nth-child(${spans(svg).indexOf(span) + 1})`)?.classList.add('ink-new');
+  for (const line of svg.querySelectorAll('line.edge')) {
+    const x = Math.min(+line.getAttribute('x1'), +line.getAttribute('x2'));
+    if (x < span.x0 - 1 || x > span.x1) continue;
+    line.classList.add('ink-new');
+    line.style.setProperty('--d', `${(0.3 + at(x) * 1.4).toFixed(2)}s`);
+  }
+  for (const node of svg.querySelectorAll('.node')) {
+    const x = xOf(node);
+    if (!(x >= span.x0 && x <= span.x1)) continue;
+    node.classList.add('ink-new');
+    node.style.setProperty('--d', `${(0.6 + at(x) * 1.4).toFixed(2)}s`);
+  }
+  // Bring the stretch into view, and the pen's scratch.
+  const still = document.documentElement.dataset.motion === 'reduce';
+  const scale = svg.getBoundingClientRect().width / (+(svg.getAttribute('viewBox')?.split(' ')[2]) || 1);
+  if (scale > 0) map.scrollTo({ left: Math.max(0, span.x0 * scale - 24), behavior: still ? 'auto' : 'smooth' });
+  if (!still) {
+    sfx.play((t) => sfx.noise(t, { dur: 2.1, filter: 'bandpass', freq: 2400, q: 0.6, gain: 0.04 }), 0.25);
   }
 }
 

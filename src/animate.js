@@ -3,6 +3,9 @@
 // these run; they only show it. `play(unit, kind, result)` is the way in.
 
 import { coinsFor } from './render/coins.js';
+import { xpWisps } from './render/sparkle.js';
+import { evade, evasionOf, EVADE_WORD } from './render/evade.js';
+import { liftAt } from './render/board.js';
 import { ACTIONS } from './game/abilities.js';
 import { ITEMS } from './game/items.js';
 import { remainsOf } from './render/marks.js';
@@ -233,7 +236,11 @@ export function createAnimations(app) {
         if (moment === 'kill' || moment === 'crit') quip(attacker, moment);
       } else {
         sfx.miss();
-        floatText(stage.scene, pos, 'Miss', 'miss');
+        // Blocked on plate, parried by a blade, or dodged (render/evade.js)
+        const how = evasionOf(target, { melee: !attack.projectile, blade: !!tv?.rig?.blade });
+        const seen = tv && !unseen(target);
+        if (seen) evade(tv, av?.group.position ?? attacker, how, stage.scene);
+        floatText(stage.scene, pos, seen ? EVADE_WORD[how] : 'Miss', 'miss');
       }
     };
     // The blow that wins the fight: slow, and close up (main.js, lastBlow).
@@ -519,6 +526,10 @@ export function createAnimations(app) {
     if (unit.team === 'monsters' && !unseen(unit) && !unit.fell) {
       const at = { x: unit.x, z: unit.z };
       wait(180).then(() => app.board()?.coins?.spill(at.x, at.z, coinsFor(unit)));
+      // and its last light drifts into the hero who felled it (sparkle.js)
+      const by = app.killer?.(unit);
+      const to = by?.team === 'heroes' && by.alive && !unseen(by) && view(by)?.group;
+      if (to && !unit.summoned) wait(520).then(() => xpWisps(stage.scene, { x: at.x, y: liftAt(at.x, at.z) + 0.7, z: at.z }, to));
     }
     return v.die();
   }

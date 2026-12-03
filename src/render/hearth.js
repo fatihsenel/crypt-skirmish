@@ -9,6 +9,7 @@ import { buildGltfModel, gltfSpec, loadModels } from './gltfModels.js';
 import { buildModel } from './models.js';
 import { FLAME_GEO, flameMaterial, flameShader } from './flame.js';
 import { stoneTop } from './stone.js';
+import { campSky } from './campSky.js';
 import { calm } from './tween.js';
 import { classOf } from '../game/units.js';
 import { heroName } from '../game/campaign.js';
@@ -243,6 +244,7 @@ export function mountHearth(box, state) {
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
+  const sky = campSky(scene); // the act's sky behind the fire (campSky.js)
   const time = { value: 0 };
   const hearth = fire(time);
   scene.add(hearth.g);
@@ -316,9 +318,11 @@ export function mountHearth(box, state) {
       checked = now;
       rebuild();
       fit();
+      sky.set(state());
     }
     const t = now / 1000;
     time.value = still ? 0 : t;
+    sky.tick(still ? 0 : t);
     const a = Math.sin(t * 9) * 0.6 + Math.sin(t * 23) * 0.4;
     light.intensity = 7 + (still ? 0 : a * 1.2);
     light.position.x = still ? 0 : Math.sin(t * 5.3) * 0.04;

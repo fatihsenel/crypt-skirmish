@@ -75,6 +75,7 @@ import { CoopLobby, fightFrom } from './ui/coop.js';
 import { HERO_SLOTS, LOST_TEXT } from './coop.js';
 import { rebuildRun, isCampStep, enterAct, voteKey, keyAct } from './game/coopRun.js';
 import './styles/campMap.css'; // the camp's map as drawn parchment, off the title's budget
+import { pageTurn } from './ui/pageTurn.js';
 import './styles/flourish.css'; // damage numbers by kind and the boss title cards
 import { watchMapToken } from './ui/mapToken.js';
 import { showBossCard } from './ui/bossCard.js';
@@ -568,6 +569,7 @@ function backToTitle() {
 }
 
 function showCamp(report) {
+  if (!$banner.hidden) pageTurn('camp'); // from a fight's end, a page turns in over it
   $loading.hidden = true;
   stage.setBackdrop('camp');
   $banner.hidden = true;
@@ -595,6 +597,7 @@ function enterRoom(id) {
     if (!campaign?.endless) return;
     campaign = settlePicks(campaign); // an ability increase left open keeps the usual one
     writeSave(campaign);
+    pageTurn('fight');
     camp.hide();
     tips.hide();
     nodeId = nextFloor(campaign);
@@ -642,6 +645,7 @@ function enterRoom(id) {
   }
   campaign = settlePicks(campaign);
   writeSave(campaign);
+  pageTurn('fight'); // the camp's page turns away over the room
   camp.hide();
   tips.hide(); // the camp's tip is about the camp
   nodeId = id;
@@ -1017,10 +1021,11 @@ function clearOwls() {
   for (const o of owls.values()) o.remove();
   owls.clear();
 }
+const killers = new WeakMap(); // a felled unit -> who felled it (the death event's source)
 const anim = createAnimations({
   stage, hud, settings, spiritWeapons, owls, view, addView, unseen, inView, flushReveals, syncStatus, keepInView,
   game: () => game, board: () => board, selected: () => selected, busy: () => busy, touching: () => controls.touching,
-  lastBlow: (at) => lastBlow(at), stairCamera: (step, unit, ms) => stairCamera(step, unit, ms), views: () => views,
+  killer: (u) => killers.get(u), lastBlow: (at) => lastBlow(at), stairCamera: (step, unit, ms) => stairCamera(step, unit, ms), views: () => views,
   // A friend's hero in co-op is played like a replay: no throwing their dice for them.
   autoplaying: () => debugAutoplay, replaying: () => !!replay || (!!coop && !!game?.current && !coopMine(game.current)),
 });
@@ -1099,8 +1104,9 @@ function startFight(resume, watch = null) {
     if (!trails.has(unit)) trails.set(unit, []);
     trails.get(unit).push(path.map((p) => ({ x: p.x, z: p.z })));
   });
-  game.on('death', ({ unit, dying }) => {
+  game.on('death', ({ unit, dying, source }) => {
     if (unit.team === 'monsters' && !unit.servant && !unit.summoned && !unit.fell && !dying) kills.push({ x: unit.x, z: unit.z });
+    if (source) killers.set(unit, source); // for the XP wisps (animate.js)
   });
   if (!watch) takeInput(); // the fight's presses count from here (play stats)
   game.on('attack', (r) => {
@@ -1696,7 +1702,7 @@ function flushAlerts() {
       hidden++;
       continue;
     }
-    if (cause !== 'hurt') floatText(stage.scene, unit, '!', 'warn');
+    if (cause !== 'hurt') view(unit)?.alertMark(cause === 'noise' ? '?' : '!');
     const text = wasAsleep && cause !== 'hurt' ? 'wakes with a start!' : ALERT_TEXT[cause];
     hud.log(`<span class="monsters" data-unit="${unit.id}">${unit.name}</span> ${text}`, 'sys');
   }

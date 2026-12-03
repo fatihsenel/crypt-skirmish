@@ -601,7 +601,14 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   that bounce and ring on the floor (none from beasts, oozes or spirits); when the fight is won
   they leap to the nearest hero, the camera rises to look down on the room, and each hero's path
   is inked across it in their colour, every foe felled struck out with a red X. A hero who
-  levelled up stands in a pillar of light by the camp's fire, and their camp card is gilded. A sword, axe or knife leaves a pale
+  levelled up stands in a pillar of light by the camp's fire, and their camp card is gilded.
+  A monster that spots the party gets a comic "!" over its head, one that only hears something a
+  "?". A miss shows how it missed: heavy armour (AC 17 and up) takes the blow in a spray of
+  sparks, a blade parries it with a ring of steel, and anyone else sidesteps. A felled foe's last
+  light drifts into the hero who felled it, and closed chests and coins in sight glint now and then.
+  A parchment page turns between camp and fight; the sky over the camp's fire is its act's
+  (stars, a green mist, a violet haze, a low moon, red smoke, an aurora over the Frozen Deep), and
+  a newly reached act's stretch of the camp map inks itself in. A sword, axe or knife leaves a pale
   trail along the path of its swing (gold on a critical hit). A blow knocks off what the target is made of: bone chips, rot,
   ooze, stone dust, linen, splinters, ichor, or sparks off heavy armour, and a heavy blow
   splashes the wall behind with it. A critical hit or a kill lands with a heartbeat thump and,
@@ -1144,6 +1151,9 @@ src/
     waterSpells.js   spells meeting water: lightning arcs over the pool, steam off fire, a glaze of ice for a round
     coins.js         gold a slain monster spills, gathered to the heroes when the fight is won
     battleMap.js     a won fight's map: each hero's path inked in their colour, a red X where each foe fell
+    evade.js         how a miss looks: a block with sparks, a parry, a sidestep
+    sparkle.js       treasure glinting in sight, and a felled foe's light drifting into the hero who felled it
+    campSky.js       the sky over the camp's fire, by act
     blows.js         how a blow lands by weapon: a squash, a cut-streak, a shaft left stuck in the figure
     entrance.js      how a monster comes on: up from the floor, on a thread, out of mist or the dark
     bones.js         the heap of bones a slain skeleton leaves
@@ -1216,7 +1226,8 @@ src/
   coop.js            Play together: the connection to a room on the relay, its log of commands
   ui/campExtras.js   the camp's bounty, scouting, exhaustion and attunement, added after each redraw
   ui/mapToken.js     the party's token on the camp's map: leans toward the chosen room, walks the path after a fight
-  ui/mapDress.js     the camp's map dressed by act along its edges, and a stamp by each cleared room
+  ui/mapDress.js     the camp's map dressed by act along its edges, a stamp by each cleared room, a new act inked in
+  ui/pageTurn.js     a parchment page turning between camp and fight
   ui/bossCard.js     a named foe's title card: an ink banner with its portrait, name and title (with styles/flourish.css,
                      which also styles damage numbers by kind)
   ui/coop.js         Play together's lobby: the room, the players, the fight or run and who plays which hero

@@ -249,3 +249,95 @@ body.boss-carded #toast { top: var(--boss-card-under, 220px); }
 #stage > canvas.inked { filter: sepia(0.3) saturate(0.9) contrast(1.06) brightness(1.14); }
 #stage > canvas { transition: filter 1.2s ease; }
 [data-motion="reduce"] #stage > canvas { transition: none; }
+
+/* Alert marks (UnitView.alertMark): a comic burst over a monster that notices the party. */
+.alert-mark {
+  pointer-events: none;
+  width: 0;
+  height: 0;
+}
+.alert-mark span {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  translate: -50% 0;
+  font: 900 calc(20px * var(--t, 1)) / 1 var(--display);
+  color: #2a1606;
+  background: radial-gradient(circle at 40% 35%, #fff4c2, #ffc94a 55%, #e8901c);
+  clip-path: polygon(50% 0, 61% 18%, 82% 8%, 80% 30%, 100% 36%, 84% 52%, 98% 70%, 76% 72%, 74% 94%, 56% 82%, 42% 100%, 34% 80%, 12% 90%, 16% 68%, 0 58%, 16% 44%, 4% 22%, 26% 24%, 30% 4%);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+  transform-origin: 50% 100%;
+  animation: alert-pop 1.6s cubic-bezier(.2, .9, .3, 1.3) both;
+}
+.alert-mark.heard span {
+  color: #10202e;
+  background: radial-gradient(circle at 40% 35%, #f2fbff, #a9d6f2 55%, #5d9ccc);
+  clip-path: ellipse(48% 46% at 50% 50%);
+  animation-name: alert-wonder;
+}
+@keyframes alert-pop {
+  0% { scale: 0.2; rotate: -18deg; opacity: 0; }
+  14% { scale: 1.3; rotate: 8deg; opacity: 1; }
+  26% { scale: 0.92; rotate: -4deg; }
+  36%, 72% { scale: 1; rotate: 0deg; opacity: 1; translate: -50% 0; }
+  100% { scale: 0.9; opacity: 0; translate: -50% -18px; }
+}
+@keyframes alert-wonder {
+  0% { scale: 0.3; opacity: 0; }
+  18% { scale: 1.08; opacity: 1; }
+  30%, 45%, 60% { rotate: -10deg; scale: 1; }
+  38%, 52% { rotate: 10deg; }
+  72% { rotate: 0deg; opacity: 1; translate: -50% 0; }
+  100% { opacity: 0; translate: -50% -14px; }
+}
+[data-motion=reduce] .alert-mark span { animation: alert-still 1.6s linear both; }
+@keyframes alert-still { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+
+/* A page turning between camp and fight (ui/pageTurn.js): the camp's dark parchment, inked
+   round its edge, turning about its left edge, with the shadow it throws on what's under it. */
+.page-turn {
+  position: fixed; inset: 0; z-index: 60; pointer-events: none;
+  perspective: 1800px; perspective-origin: 0 50%;
+  animation: page-done 0.9s linear both;
+}
+.page-turn .sheet {
+  position: absolute; inset: 0; transform-origin: 0 50%;
+  background:
+    repeating-linear-gradient(180deg, #00000000 0 33px, #e6c99012 33px 34px),
+    linear-gradient(90deg, #00000000 9%, #c0503a26 9% calc(9% + 1px), #00000000 calc(9% + 1px)),
+    radial-gradient(120% 90% at 60% 40%, #3a2b1a 0%, #241a10 62%, #150f09 100%),
+    #241a10;
+  box-shadow: inset 0 0 0 1px #e6c99033, inset 0 0 0 10px #00000055, inset 0 0 0 11px #e6c99022, inset 0 0 120px #000000aa;
+  backface-visibility: hidden;
+}
+/* The fold's light: bright where the page lifts, falling off toward the spine. */
+.page-turn .sheet i {
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, #00000000 40%, #f0d49a1a 85%, #00000066 100%);
+}
+.page-turn .shade { position: absolute; inset: 0; background: linear-gradient(90deg, #000000aa, #00000000 70%); opacity: 0; }
+.page-turn.to-fight .sheet { animation: page-away 0.8s cubic-bezier(0.55, 0.05, 0.35, 1) both; }
+.page-turn.to-fight .shade { animation: page-shade-out 0.8s ease-out both; }
+.page-turn.to-camp .sheet { animation: page-in 0.72s cubic-bezier(0.3, 0.1, 0.25, 1) both; }
+.page-turn.to-camp .shade { animation: page-shade-in 0.72s ease-in both; }
+@keyframes page-away {
+  0% { transform: rotateY(0deg); filter: brightness(1); }
+  100% { transform: rotateY(-100deg); filter: brightness(0.45); }
+}
+@keyframes page-in {
+  0% { transform: rotateY(-100deg); filter: brightness(0.45); }
+  82% { transform: rotateY(0deg); filter: brightness(1); opacity: 1; }
+  100% { transform: rotateY(0deg); opacity: 0; }
+}
+@keyframes page-shade-out { 0% { opacity: 0.9; } 100% { opacity: 0; } }
+@keyframes page-shade-in { 0% { opacity: 0; } 70% { opacity: 0.8; } 100% { opacity: 0; } }
+@keyframes page-done { to { opacity: 1; } }
+/* Reduced motion: the sheet only fades. */
+.page-turn.still, .page-turn.still .sheet, .page-turn.still .shade { animation: none; }
+.page-turn.still .sheet { animation: page-fade 0.3s ease-out both; }
+@keyframes page-fade { from { opacity: 1; } to { opacity: 0; } }
