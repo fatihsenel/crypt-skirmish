@@ -69,8 +69,10 @@ import { CoopLobby, fightFrom } from './ui/coop.js';
 import { HERO_SLOTS, LOST_TEXT } from './coop.js';
 import { rebuildRun, isCampStep, enterAct, voteKey, keyAct } from './game/coopRun.js';
 import './styles/campMap.css'; // the camp's map as drawn parchment, off the title's budget
+import { watchMapToken } from './ui/mapToken.js';
 
 tips.pick = pickTip; // the tips' words load with the game, off the title
+watchMapToken(); // the party's standard on the camp's map
 
 // All levels share one size, so the stage is set up once.
 const stage = createStage(document.getElementById('stage'), {

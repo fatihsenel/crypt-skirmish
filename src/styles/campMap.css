@@ -37,3 +37,19 @@
   box-shadow: inset 0 1px 0 #f0d9a612;
 }
 .hero-card .hero-build { border-top-color: #c8a05a4d; }
+
+/* The party's token on the map (ui/mapToken.js): it leans toward the chosen room and walks
+   the line to the next one. */
+#camp-map .party-token { pointer-events: none; transition: transform var(--walk, 600ms) cubic-bezier(.45, .05, .35, 1); }
+#camp-map .party-token .shade { fill: #000; opacity: 0.45; }
+#camp-map .party-token .pole { stroke: #1d150d; stroke-width: 2.2px; stroke-linecap: round; }
+#camp-map .party-token .pennant { fill: #c8452e; stroke: #1d150d; stroke-width: 1.2px; stroke-linejoin: round; }
+#camp-map .party-token .disc { fill: var(--hero); stroke: #1d150d; stroke-width: 1.6px; }
+#camp-map .party-token .mark { fill: #f3e2b8; stroke: #1d150d; stroke-width: 0.6px; }
+#camp-map .party-token .finial { fill: var(--gold); stroke: #1d150d; stroke-width: 0.8px; }
+#camp-map .party-token .bob { animation: token-sway 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+#camp-map .party-token.walking .bob { animation: token-step 0.36s ease-in-out infinite alternate; }
+@keyframes token-sway { 50% { transform: rotate(-3deg); } }
+@keyframes token-step { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-2.5px) rotate(5deg); } }
+[data-motion=reduce] #camp-map .party-token { transition: none; }
+[data-motion=reduce] #camp-map .party-token .bob { animation: none; }

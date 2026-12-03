@@ -602,7 +602,7 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   plain blows trail in their class's colour, and with Glow on a computer the torch nearest the
   hero whose turn it is throws the figures' shadows across the floor. Feet leave prints in
   each act's ground (crushed moss, sand, ash, frost), and sand and snow puff up underfoot. The
-  camp is drawn in sepia ink on old parchment: the map, the room's card and the heroes' cards. The screen's edges darken red while a hero is near death. A figure that waded
+  camp is drawn in sepia ink on old parchment: the map, the room's card and the heroes' cards. The party's token stands on the map at the room you're in, leans toward the room you choose and walks the path to it after the fight. The screen's edges darken red while a hero is near death. A figure that waded
   through water leaves wet footprints, and one that walked through blood red ones; they dry
   over a few rounds. Pools mirror the figures and flames above them (with Glow on), new ground
   comes into sight in a wave out from the hero who sees it, and pebbles, bones and pot shards
@@ -1165,6 +1165,7 @@ src/
   speech.js          the speech bubbles' lines and when each figure speaks
   links.js           copying and opening #watch= and #play= links
   coop.js            Play together: the connection to a room on the relay, its log of commands
+  ui/mapToken.js     the party's token on the camp's map: leans toward the chosen room, walks the path after a fight
   ui/coop.js         Play together's lobby: the room, the players, the fight or run and who plays which hero
   game/coopRun.js    Play together's whole run: camp steps and fights from one log, rebuilt on joining
   threats.js         threat zones: the T toggle and a monster's reach from its portrait
