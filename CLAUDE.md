@@ -303,6 +303,15 @@ server on 5173.
   ink from `ACT_INK`), placed under the turn order. Spells meeting water are
   `render/waterSpells.js` through `board.water.meet(kind, tiles)` (`soak` in `animate.js`); the
   glaze melts on the `round` event (`water.thaw()`) or under fire.
+  A slain monster in sight spills coins (`render/coins.js`, `board.coins.spill` from
+  `damageReaction`, `coinsFor`: by XP, none in `NO_GOLD`); a won fight's `battleMapEnd` in
+  `main.js` gathers them (`coins.gather`), raises the camera over the room (`overview` in
+  `camera.js`, its `back` undone by the next `startFight`) and inks the fight's map
+  (`inkBattleMap`, `render/battleMap.js`: the heroes' `move` paths kept in `trails`, `kills`;
+  `#stage > canvas.inked` warms the picture). The turn order's portraits are live through
+  `--hp` and `hud.flinch` (styles in `flourish.css`). A level-up lights a pillar over the hero
+  by the fire (`hearth.celebrate(codes)` from `showCamp`) and gilds their camp card
+  (`leveled` in `decorateCamp`, styles in `campMap.css`).
   `render/floors.js` (`board.floors`) draws damp stone by water, frost from `setIce`
   (`setFrost`), glowing seams from `setFire` (`setSeams`) and a blaze's oil not yet alight
   (`setOil`, from `oilTiles` in `main.js`; `raceFlames` spreads a `blaze` event's fire tile by

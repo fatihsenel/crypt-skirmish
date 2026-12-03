@@ -13,6 +13,7 @@ import { ditherable, ditherableInstanced } from './dither.js';
 import { Tracks, PUFF } from './tracks.js';
 import { WaterMirror } from './reflect.js';
 import { Clutter } from './clutter.js';
+import { Coins } from './coins.js';
 import { Scars } from './scars.js';
 import { Eyes } from './eyes.js';
 import { Arrows } from './arrows.js';
@@ -806,6 +807,7 @@ export class Board {
     this.water = new Water(this, liftAt); // light off the pools, rings and splashes where figures wade (water.js)
     this.pools = poolsOf(grid); // each pool's middle, for its cool bounce light
     this.clutter = new Clutter(this, liftAt); // pebbles, bones and shards, kicked and blown aside (clutter.js)
+    this.coins = new Coins(this, liftAt); // gold a slain monster spills, gathered when the fight is won (coins.js)
     this.traps = new Map();
     for (const s of grid.stairs) this.stairs = this.addStairs(s);
 

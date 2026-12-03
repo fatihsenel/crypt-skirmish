@@ -18,6 +18,7 @@ import { isWeapon, isMelee, longReach, LIGHT_CLASSES, PROP_HP, TRAP_DC, OWL_RANG
 const $ = (sel) => document.querySelector(sel);
 /** Standard actions few turns need: they sit behind More with Grapple, Help and Give potion. */
 const RARE_ACTIONS = new Set(['disengage', 'search']);
+const FLINCH_MS = 420; // a portrait's flinch (styles/flourish.css)
 /** A monk's features that spend ki (the button shows what's left). */
 const KI_COST = new Set(['flurry', 'patientDefense', 'stepOfTheWind', 'stunningStrike']);
 const LOG_KEY = 'crypt-skirmish:log'; // '0' when the log beside the board is folded
@@ -107,6 +108,7 @@ export class Hud {
    */
   constructor({ onEndTurn, onUndo, onChoose, onRestart, onEase, onNext, onMap, onToggleSound, onToggleMusic }) {
     this.handlers = { onChoose };
+    this.flinched = new Map(); // unit id -> when its portrait last flinched
     this.canUndo = false; // the controller sets it: the last move can be taken back
     $('#end-turn').addEventListener('click', onEndTurn);
     $('#undo').addEventListener('click', onUndo);
@@ -1278,6 +1280,17 @@ export class Hud {
     flash.style.top = `${bar.bottom - app.top + (matchMedia('(min-width: 761px)').matches ? 24 : 30)}px`;
   }
 
+  /** A figure was hit: its portrait in the turn order flinches (and keeps doing so if redrawn). */
+  flinch(u) {
+    this.flinched.set(u.id, performance.now());
+    const chip = document.querySelector(`#initiative .chip[data-unit="${u.id}"]`);
+    if (!chip) return;
+    chip.classList.remove('flinch');
+    chip.style.setProperty('--flinch-at', '0ms');
+    void chip.offsetWidth; // so the animation starts over
+    chip.classList.add('flinch');
+  }
+
   renderInitiative(game) {
     this.game = game;
     this.unitTip.refresh();
@@ -1286,10 +1299,16 @@ export class Hud {
     const round = game.round >= 1 ? `<span class="sr-only">Round ${game.round}</span>` : '';
     this.markRound(game.round, game.round === (this.shownRound ?? -1) + 1);
     this.shownRound = game.round;
+    const now = performance.now();
     $('#initiative').innerHTML = round + game.order
       .map((u) => {
         const cls = ['chip', u.team, u === game.current ? 'current' : '', u.alive ? '' : 'dead', u.dying ? 'dying' : ''].join(' ');
         const pct = Math.max(0, (u.hp / u.maxHp) * 100);
+        // A live portrait (styles/flourish.css): it darkens as the HP go, cracks when it falls,
+        // and a blow that just landed keeps its flinch through the redraw (`flinch`).
+        const since = now - (this.flinched.get(u.id) ?? -1e4);
+        const live = ` style="--hp:${(pct / 100).toFixed(2)}${since < FLINCH_MS ? `;--flinch-at:-${Math.round(since)}ms` : ''}"`;
+        const flinch = since < FLINCH_MS ? ' flinch' : '';
         if (this.unknown?.(u)) {
           return `<div class="${cls} unknown" aria-label="Something you haven't seen yet">
             <span class="pic">${unknownIcon()}<b class="init">?</b></span><span class="nm">???</span><span class="mini"><i style="width:100%"></i></span>
@@ -1298,7 +1317,7 @@ export class Hud {
         const color = `#${(u.color ?? 0x777777).toString(16).padStart(6, '0')}`;
         const pic = this.portrait?.(u); // the figure itself (render/portraits.js), else its icon
         // New Game+ 2 and deeper: the elite's portrait wears the same gold as its band.
-        return `<div class="${cls}${u.elite ? ' elite' : ''}" data-unit="${u.id}" aria-label="${esc(u.name)} (${esc(u.cls)})${u.elite ? ' · elite' : ''} · initiative ${u.initiative}${u.dying ? ` · ${dyingText(u.dying)}` : ''}">
+        return `<div class="${cls}${u.elite ? ' elite' : ''}${flinch}" data-unit="${u.id}"${live} aria-label="${esc(u.name)} (${esc(u.cls)})${u.elite ? ' · elite' : ''} · initiative ${u.initiative}${u.dying ? ` · ${dyingText(u.dying)}` : ''}">
           <span class="pic${pic ? ' shot' : ''}" style="--c:${color}">${pic ? `<img src="${pic}" alt="" draggable="false">` : unitIcon(u)}<b class="init">${u.initiative}</b></span>
           <span class="nm">${chipName(u.name)}</span>
           ${u.dying ? savePips(u.dying) : `<span class="mini"><i style="width:${pct}%"></i></span>`}

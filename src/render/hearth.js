@@ -112,6 +112,96 @@ function seated(who, a) {
   return holder;
 }
 
+let beamMap = null;
+/** A beam's light: bright at the foot, gone at the top, soft at its edges as it wraps the figure. */
+function beamTexture() {
+  if (beamMap) return beamMap;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 128;
+  const g = c.getContext('2d');
+  const up = g.createLinearGradient(0, 128, 0, 0);
+  up.addColorStop(0, 'rgba(255,240,190,1)');
+  up.addColorStop(0.35, 'rgba(255,214,120,0.7)');
+  up.addColorStop(1, 'rgba(255,200,90,0)');
+  g.fillStyle = up;
+  g.fillRect(0, 0, 64, 128);
+  // streaks of light running up it
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 9; i++) {
+    g.fillStyle = `rgba(0,0,0,${0.25 + (i % 3) * 0.15})`;
+    g.fillRect((i * 7.3) % 64, 0, 2 + (i % 2) * 2, 128);
+  }
+  beamMap = new THREE.CanvasTexture(c);
+  beamMap.colorSpace = THREE.SRGBColorSpace;
+  beamMap.wrapS = THREE.RepeatWrapping;
+  return beamMap;
+}
+
+/**
+ * A pillar of light over a seated figure (`fig`): it rises from the ground, holds, and fades,
+ * with motes climbing it and a ring on the floor. Returns its tick(t: seconds since it began),
+ * false once it's over.
+ */
+function pillar(scene, fig, still) {
+  const g = new THREE.Group();
+  g.position.copy(fig.position);
+  scene.add(g);
+  const add = (geo, opacity) => {
+    const mat = new THREE.MeshBasicMaterial({
+      map: beamTexture(), color: 0xffd98a, transparent: true, opacity, depthWrite: false,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    });
+    const m = new THREE.Mesh(geo, mat);
+    g.add(m);
+    return m;
+  };
+  const H = 2.4;
+  const inner = add(new THREE.CylinderGeometry(0.17, 0.2, H, 24, 1, true).translate(0, H / 2, 0), 0.9);
+  const outer = add(new THREE.CylinderGeometry(0.3, 0.36, H, 24, 1, true).translate(0, H / 2, 0), 0.4);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.42, 40).rotateX(-Math.PI / 2), ringMat);
+  ring.position.y = 0.01;
+  g.add(ring);
+  const N = 22;
+  const pos = new Float32Array(N * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const motes = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xfff0c0, size: 0.04, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  motes.visible = !still;
+  g.add(motes);
+  const LIFE = still ? 3.2 : 4.2;
+  return (t) => {
+    if (t >= LIFE) {
+      scene.remove(g);
+      g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+      return false;
+    }
+    const rise = still ? 1 : Math.min(1, t / 0.6) ** 0.6;
+    const fade = still ? Math.min(1, t / 0.4, (LIFE - t) / 0.8) : Math.min(1, (LIFE - t) / 1.1);
+    inner.scale.set(1, rise, 1);
+    outer.scale.set(1 + (1 - rise) * 0.8, rise, 1 + (1 - rise) * 0.8);
+    inner.material.opacity = 0.9 * fade;
+    outer.material.opacity = 0.4 * fade * (0.85 + Math.sin(t * 7) * 0.15 * (still ? 0 : 1));
+    inner.material.map.offset.x = still ? 0 : t * 0.15;
+    ringMat.opacity = 0.45 * fade * (still ? 1 : Math.min(1, t * 3));
+    ring.scale.setScalar(still ? 1 : 1 + Math.min(1, t * 1.5) * 0.25);
+    if (!still) {
+      motes.material.opacity = fade;
+      for (let i = 0; i < N; i++) {
+        const k = (t * 0.45 + i / N) % 1;
+        const a = i * 2.4 + t * 1.6;
+        const r = 0.12 + (i % 4) * 0.05;
+        pos[i * 3] = Math.cos(a) * r;
+        pos[i * 3 + 1] = k * H * 0.9 * rise;
+        pos[i * 3 + 2] = Math.sin(a) * r;
+      }
+      geo.attributes.position.needsUpdate = true;
+    }
+    return true;
+  };
+}
+
 /**
  * Puts the hearth at the end of `box` (the camp's left column, never redrawn) and keeps its
  * party in step with `state()`. Returns null without WebGL.
@@ -179,6 +269,7 @@ export function mountHearth(box, state) {
       who.forEach((w, i) => {
         const a = n === 1 ? 0 : -1.3 + (2.6 * i) / (n - 1); // across the far side of the fire
         const fig = seated(w, a);
+        fig.userData.code = w.code;
         fig.traverse((o) => { if (o.isMesh) o.castShadow = true; });
         party.add(fig);
       });
@@ -203,6 +294,8 @@ export function mountHearth(box, state) {
   };
 
   let running = false;
+  const waiting = new Map(); // hero code -> when its pillar was asked for
+  const beams = [];
   let last = 0;
   let checked = 0;
   let dirty = true;
@@ -237,6 +330,16 @@ export function mountHearth(box, state) {
     sparks.pts.visible = !still;
     if (!still) sparks.tick(dt);
     for (const fig of party.children) fig.userData.breathe?.(still ? 0 : t);
+    // A hero who levelled up: a pillar of light once their figure sits there (`celebrate`).
+    for (const [code, at] of [...waiting]) {
+      const fig = party.children.find((f) => f.userData.code === code);
+      if (fig) {
+        waiting.delete(code);
+        beams.push({ tick: pillar(scene, fig, still), from: now });
+      } else if (now - at > 8000) waiting.delete(code);
+    }
+    for (const b of [...beams]) if (!b.tick((now - b.from) / 1000)) beams.splice(beams.indexOf(b), 1);
+    if (beams.length || waiting.size) dirty = true;
     R.render(scene, camera);
   };
   const start = () => {
@@ -249,5 +352,15 @@ export function mountHearth(box, state) {
   document.addEventListener('visibilitychange', start);
   addEventListener('resize', () => { checked = 0; start(); });
   start();
-  return { refresh: () => { checked = 0; start(); } };
+  return {
+    refresh: () => { checked = 0; start(); },
+    /** The heroes `codes` just levelled up: each gets a pillar of light where they sit. */
+    celebrate: (codes) => {
+      const now = performance.now();
+      for (const c of codes) waiting.set(c, now);
+      dirty = true;
+      checked = 0;
+      start();
+    },
+  };
 }

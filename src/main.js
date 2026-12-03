@@ -20,7 +20,8 @@ import { key } from './game/grid.js';
 import { signed, seeded } from './game/dice.js';
 import { SPELLS, ACTIONS } from './game/abilities.js';
 import { createStage } from './render/stage.js';
-import { Board } from './render/board.js';
+import { Board, liftAt } from './render/board.js';
+import { inkBattleMap } from './render/battleMap.js';
 import { moodFor, actFor } from './render/mood.js';
 import { UnitView, floatText } from './render/unitView.js';
 import { loadModels, modelsSettled } from './render/gltfModels.js';
@@ -50,7 +51,7 @@ import { pickTip } from './ui/tipList.js';
 import { recordRun, loadHistory, clearLastFight } from './game/history.js';
 import { createLinks } from './links.js';
 import { createThreats } from './threats.js';
-import { createAnimations } from './animate.js';
+import { createAnimations, CLASS_TRAIL } from './animate.js';
 import { createControls } from './controls.js';
 import { createGamepad } from './gamepad.js';
 import { createPhotoMode } from './photo.js';
@@ -167,6 +168,11 @@ let feats = { maxHit: 0, sneaks: 0, stayDown: false, held: false, coals: false, 
 // Once the dungeon tiles are in (they gate the title), the next room's models come first,
 // then the rest in the background (see the boot code at the bottom).
 const $loading = document.getElementById('loading');
+// The fight's map (render/battleMap.js): each hero's walks and where each foe fell, inked as
+// a won fight ends; `overviewBack` puts the camera back from looking down on it.
+let trails = new Map(); // hero unit -> [path, …]
+let kills = [];
+let overviewBack = null;
 let undoState = null; // { undo, unit }: the last move, while it can still be taken back (see undoMove)
 let fightTicket = 0; // the latest fight asked for while its figures were loading
 const roomFiles = (id, party) => filesForRoom(levelOf(id).rows, party, levelOf(id));
@@ -544,8 +550,12 @@ function showCamp(report) {
   $loading.hidden = true;
   stage.setBackdrop('camp');
   $banner.hidden = true;
+  stage.dom.classList.remove('inked'); // the fight's map stays on its board, not behind the camp
   camp.arrive(campaign, report);
   showHearth();
+  // A hero who levelled up stands in a pillar of light by the fire (hearth.js).
+  const up = [...new Set((report?.levelUps ?? []).map((l) => l.code))];
+  if (up.length) hearth?.then((h) => h?.celebrate(up));
   tips.notice('camp', { report });
 }
 
@@ -1051,6 +1061,19 @@ function startFight(resume, watch = null) {
   fight = daily || challenge || watch || coop ? null : { node: nodeId, seed, ...ru, log: [], check: null, explored: [], seen: [], ...sc, ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }) };
   if (!watch) record = { node: nodeId, seed, ...ru, ...sc, party: structuredClone(party), difficulty, ...(tier && { tier }), ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }), log: resume ? [...resume.log] : [] };
   feats = { maxHit: 0, sneaks: 0, stayDown: false, held: false, coals: false, pinned: false, teamwork: false, edge: false };
+  overviewBack?.();
+  overviewBack = null;
+  stage.dom.classList.remove('inked');
+  trails = new Map();
+  kills = [];
+  game.on('move', ({ unit, path }) => {
+    if (unit.team !== 'heroes' || unit.servant) return;
+    if (!trails.has(unit)) trails.set(unit, []);
+    trails.get(unit).push(path.map((p) => ({ x: p.x, z: p.z })));
+  });
+  game.on('death', ({ unit, dying }) => {
+    if (unit.team === 'monsters' && !unit.servant && !unit.summoned && !unit.fell && !dying) kills.push({ x: unit.x, z: unit.z });
+  });
   if (!watch) takeInput(); // the fight's presses count from here (play stats)
   game.on('attack', (r) => {
     if (r.attacker.team !== 'heroes' || !r.hit) return;
@@ -1766,6 +1789,27 @@ function visibleUnitAt(x, z) { return preview.visibleUnitAt(x, z); }
 function spellTargetAt(t, s) { return preview.spellTargetAt(t, s); }
 
 // --- a fight decided (results are animated in animate.js) -------------------------
+/**
+ * A won fight: the coins on the floor leap to the heroes while the camera rises over the room,
+ * and the fight's map is inked on it (render/battleMap.js), before the banner.
+ */
+async function battleMapEnd(g) {
+  const heroes = g.units.filter((u) => u.team === 'heroes' && u.alive);
+  board.coins?.gather(heroes.map((u) => ({ x: u.x, z: u.z })));
+  const walked = [...trails].filter(([, ws]) => ws.length);
+  const points = [...walked.flatMap(([, ws]) => ws.flat()), ...kills, ...heroes];
+  if (!walked.length && !kills.length) return;
+  const view = camera.overview(points);
+  overviewBack = view.back;
+  stage.dom.classList.add('inked');
+  await view.done;
+  if (game !== g) return;
+  await inkBattleMap(board, liftAt, {
+    trails: walked.map(([u, walks]) => ({ color: u.color ?? CLASS_TRAIL[u.code] ?? 0xd9b45a, walks })),
+    kills,
+  });
+  if (game === g) await wait(calm() ? 900 : 1700); // a moment to read it before the banner
+}
 /** Shows the end banner once the game is decided. Returns true if over. */
 async function checkGameOver() {
   if (!game.over) return false;
@@ -1791,6 +1835,8 @@ async function checkGameOver() {
   if (anim.lastWords(game.over)) await wait(1400); // the last word, before the banner
   if (game !== g) return true;
   await anim.celebrate(game.over); // the winners cheer
+  if (game !== g) return true;
+  if (game.over === 'victory') await battleMapEnd(g);
   if (game !== g) return true;
   // A co-op fight leaves nothing behind on this device but the bestiary's blows.
   const none = () => {};
@@ -2581,6 +2627,7 @@ async function undoMove() {
   }
   sfx.ui();
   record?.log.pop();
+  trails.get(unit)?.pop(); // the walk taken back leaves the fight's map too
   if (fight) {
     fight.log.pop();
     fight.check = fightCheck(game);

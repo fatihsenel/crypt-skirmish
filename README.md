@@ -595,7 +595,13 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   thunder shakes, lightning jolts, force pulses and psychic wobbles. A named foe's first sight
   sweeps a brushed ink banner in the act's colour across the screen with its portrait, name and
   title. Spells meet water: lightning runs crackling across a whole pool, fire boils it off in
-  steam, and cold glazes it with ice until the next round. The turn order shows each figure's own model. A sword, axe or knife leaves a pale
+  steam, and cold glazes it with ice until the next round. The turn order shows each figure's own model,
+  alive: a portrait flinches red when hit, darkens and bleeds at the rim as its hit points go,
+  cracks when it falls and breathes a gold glow on its turn. A slain monster spills a few coins
+  that bounce and ring on the floor (none from beasts, oozes or spirits); when the fight is won
+  they leap to the nearest hero, the camera rises to look down on the room, and each hero's path
+  is inked across it in their colour, every foe felled struck out with a red X. A hero who
+  levelled up stands in a pillar of light by the camp's fire, and their camp card is gilded. A sword, axe or knife leaves a pale
   trail along the path of its swing (gold on a critical hit). A blow knocks off what the target is made of: bone chips, rot,
   ooze, stone dust, linen, splinters, ichor, or sparks off heavy armour, and a heavy blow
   splashes the wall behind with it. A critical hit or a kill lands with a heartbeat thump and,
@@ -1134,6 +1140,8 @@ src/
     reflect.js       reflections in the water (with Glow)
     water.js         light off the pools (caustics), rings and splashes as a figure wades
     waterSpells.js   spells meeting water: lightning arcs over the pool, steam off fire, a glaze of ice for a round
+    coins.js         gold a slain monster spills, gathered to the heroes when the fight is won
+    battleMap.js     a won fight's map: each hero's path inked in their colour, a red X where each foe fell
     blows.js         how a blow lands by weapon: a squash, a cut-streak, a shaft left stuck in the figure
     entrance.js      how a monster comes on: up from the floor, on a thread, out of mist or the dark
     bones.js         the heap of bones a slain skeleton leaves

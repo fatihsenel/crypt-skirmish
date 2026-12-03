@@ -55,6 +55,39 @@
   box-shadow: inset 0 1px 0 #f0d9a612;
 }
 .hero-card .hero-build { border-top-color: #c8a05a4d; }
+/* A hero who just levelled up (ui/campExtras.js): the sheet is gilded, a light runs round its
+   frame once, and a ribbon at its corner says the level. */
+.hero-card.leveled {
+  position: relative;
+  border-color: #e6c06a;
+  background:
+    linear-gradient(180deg, #3a2c16cc, #241b10cc) padding-box,
+    linear-gradient(135deg, #fff1bf, #c48a2c 30%, #ffe08a 55%, #8a5a18 80%, #f3d27a) border-box;
+  border: 1.5px solid transparent;
+  box-shadow: inset 0 0 0 1px #00000066, inset 0 0 22px #e8b04a22, 0 0 14px #e8b04a33;
+  animation: card-gild 1.2s ease-out both;
+}
+.hero-card.leveled::after {
+  content: ''; position: absolute; inset: -1.5px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, #fff6d6cc 48%, transparent 60%) 0 0 / 300% 100% no-repeat;
+  mix-blend-mode: screen;
+  animation: card-shine 1.6s 0.3s ease-in-out both;
+}
+.hero-card.leveled .level-ribbon {
+  position: absolute; top: -7px; right: 10px; z-index: 1;
+  padding: 2px 9px 2px 8px;
+  font: 700 10px/14px var(--display); letter-spacing: 0.08em; text-transform: uppercase;
+  color: #2a1a06;
+  background: linear-gradient(180deg, #ffe7a0, #d9a440);
+  border-radius: 2px;
+  box-shadow: 0 2px 6px #0008, inset 0 1px 0 #fff8;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+  padding-bottom: 5px;
+}
+@keyframes card-gild { from { box-shadow: inset 0 0 0 1px #00000066, 0 0 0 #e8b04a00; filter: brightness(1.5); } }
+@keyframes card-shine { from { background-position: 100% 0; opacity: 1; } to { background-position: 0 0; opacity: 0; } }
+[data-motion="reduce"] .hero-card.leveled, [data-motion="reduce"] .hero-card.leveled::after { animation: none; }
+[data-motion="reduce"] .hero-card.leveled::after { opacity: 0; }
 
 /* The party's token on the map (ui/mapToken.js): it leans toward the chosen room and walks
    the line to the next one. */

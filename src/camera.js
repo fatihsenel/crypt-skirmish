@@ -301,6 +301,68 @@ export function createCamera({ stage, hud, game, board, photo, floorButton }) {
   }
 
   /**
+   * The fight is won: the camera rises over the room to look down on it like a map, framing
+   * `points` ({ x, z }: the paths walked and the foes felled) in the area the HUD leaves free.
+   * Resolves when it's there. Returns `back`, which puts the camera where it was at once (a new
+   * fight calls it, as a turn keeps the camera's tilt). Under reduced motion only `back` (a no-op).
+   */
+  function overview(points, ms = 1100) {
+    if (calm() || photo().active || document.hidden || !points.length) return { done: Promise.resolve(), back: () => {} };
+    stage.finishTurn();
+    const cam = stage.camera;
+    const shot = cameraShot();
+    const ticket = ++panTween;
+    const xs = points.map((p) => p.x);
+    const zs = points.map((p) => p.z);
+    const box = { x0: Math.min(...xs) - 1, x1: Math.max(...xs) + 1, z0: Math.min(...zs) - 1, z1: Math.max(...zs) + 1 };
+    const mid = new THREE.Vector3((box.x0 + box.x1) / 2, 0, (box.z0 + box.z1) / 2);
+    const orbit = new THREE.Spherical().setFromVector3(cam.position.clone().sub(shot.target));
+    const phi0 = orbit.phi;
+    const PHI = 0.32; // nearly straight down, the room's walls still telling which way is up
+    const place = (target, phi, zoom) => {
+      orbit.phi = phi;
+      stage.controls.target.copy(target);
+      cam.position.copy(target).add(new THREE.Vector3().setFromSpherical(orbit));
+      cam.lookAt(target);
+      cam.zoom = zoom;
+      cam.updateProjectionMatrix();
+      cam.updateMatrixWorld();
+    };
+    // Where it ends: measured by standing there for a moment (nothing is drawn in between).
+    place(mid, PHI, 1);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const { top, bottom, right } = hudInsets(w, h);
+    const corners = [[box.x0, box.z0], [box.x1, box.z0], [box.x0, box.z1], [box.x1, box.z1]]
+      .map(([x, z]) => new THREE.Vector3(x, 0, z).project(cam));
+    const spanX = ((Math.max(...corners.map((c) => c.x)) - Math.min(...corners.map((c) => c.x))) / 2) * w;
+    const spanY = ((Math.max(...corners.map((c) => c.y)) - Math.min(...corners.map((c) => c.y))) / 2) * h;
+    const zoom = Math.min(stage.controls.maxZoom, Math.max(stage.controls.minZoom,
+      Math.min((w - right) / spanX, (h - top - bottom) / spanY) * 0.88));
+    place(mid, PHI, zoom);
+    const goal = mid.clone().add(shiftTo(mid.x, mid.z) ?? new THREE.Vector3());
+    place(shot.target, phi0, shot.zoom);
+    cam.position.copy(shot.pos);
+    const from = shot.target.clone();
+    const at = new THREE.Vector3();
+    const done = tween(ms, (t) => {
+      if (ticket !== panTween) return;
+      const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+      place(at.lerpVectors(from, goal, e), phi0 + (PHI - phi0) * e, shot.zoom + (zoom - shot.zoom) * e);
+      keepAwake(100);
+    }, (t) => t);
+    return {
+      done,
+      back: () => {
+        ++panTween;
+        place(shot.target, phi0, shot.zoom);
+        cam.position.copy(shot.pos);
+        keepAwake(100);
+      },
+    };
+  }
+
+  /**
    * V (or a press of the right stick), in a room on two floors: the camera glides to the far end
    * of the stair nearest the hero whose turn it is, to look down (or up) it; V again glides back
    * to where it was. The fog stays as it is: only what the party has seen shows there.
@@ -368,6 +430,6 @@ export function createCamera({ stage, hud, game, board, photo, floorButton }) {
     hudInsets, frameParty,
     /** The action bar's height changed (the Text size): measure it afresh, smaller too. */
     remeasure: () => { framedFor = ''; },
-    lookAt, keepInView, bossSweep, stairCamera, lastBlow, peekFloor, setPeek,
+    lookAt, keepInView, bossSweep, stairCamera, lastBlow, overview, peekFloor, setPeek,
   };
 }

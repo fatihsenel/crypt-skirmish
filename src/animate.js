@@ -2,6 +2,7 @@
 // spells as animations, effects, floating text and sound. The engine has moved on by the time
 // these run; they only show it. `play(unit, kind, result)` is the way in.
 
+import { coinsFor } from './render/coins.js';
 import { ACTIONS } from './game/abilities.js';
 import { ITEMS } from './game/items.js';
 import { remainsOf } from './render/marks.js';
@@ -43,7 +44,7 @@ export const SPELL_DAMAGE = {
 };
 
 /** A hero's plain blow leaves a trail in its class's colour (an ability's or magic weapon's wins). */
-const CLASS_TRAIL = {
+export const CLASS_TRAIL = {
   F: 0xb8d0f0, P: 0xf2d27a, Z: 0xff7a58, W: 0x92a8ff, K: 0xc488ff, S: 0xff8ac8,
   R: 0x9ee0b8, A: 0xb0e07a, M: 0xffbc6a, C: 0xfff0b8, B: 0xff9ad6, D: 0x8ee090,
 };
@@ -499,6 +500,7 @@ export function createAnimations(app) {
   function damageReaction(unit) {
     const v = view(unit);
     v.updateHp();
+    if (!unseen(unit)) hud.flinch(unit); // its portrait in the turn order too
     // A hero falls: the nearest friend in sight calls out.
     if (unit.team === 'heroes' && !unit.servant && !unit.alive && !v.down && !unseen(unit)) {
       quip(downSpeaker(unit, app.game().units, seen), 'down', unit.name);
@@ -513,6 +515,11 @@ export function createAnimations(app) {
     if (unit.alive) return v.flinch();
     sfx.death(unit.code);
     if (unit.team === 'monsters' && !unseen(unit)) wait(250).then(() => mark(remainsOf(unit), [unit]));
+    // and the gold it carried spills out (coins.js), unless it went over an edge
+    if (unit.team === 'monsters' && !unseen(unit) && !unit.fell) {
+      const at = { x: unit.x, z: unit.z };
+      wait(180).then(() => app.board()?.coins?.spill(at.x, at.z, coinsFor(unit)));
+    }
     return v.die();
   }
 

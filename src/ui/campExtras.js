@@ -68,9 +68,15 @@ export function decorateCamp(camp, { together = false } = {}) {
     const html = roomExtras(state, id, together);
     if (html) gate.querySelector('.enter-room')?.insertAdjacentHTML('beforebegin', `<div class="room-extra">${html}</div>`);
   }
+  const ups = new Map((camp.report?.levelUps ?? []).map((l) => [l.code, l.level]));
   for (const card of document.querySelectorAll('#camp-party .hero-card:not(.fallen)')) {
     const code = [...card.classList].find((c) => state.party[c]);
     const rec = code && state.party[code];
+    // Just levelled up: the card is edged in gold, with a ribbon saying to what (styles/campMap.css).
+    if (ups.has(code) && !card.classList.contains('leveled')) {
+      card.classList.add('leveled');
+      card.insertAdjacentHTML('afterbegin', `<span class="level-ribbon" aria-hidden="true">Level ${ups.get(code)}</span>`);
+    }
     const meta = card.querySelector('.hero-meta');
     if (!rec || !meta || meta.querySelector('.attuned')) continue;
     const n = attuned(rec.items);
