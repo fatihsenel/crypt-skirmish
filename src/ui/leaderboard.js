@@ -82,7 +82,7 @@ function ensurePanel() {
   return panel;
 }
 
-function renderScores(body, scores, ok, mode) {
+export function renderScores(body, scores, ok, mode) {
   if (!ok) {
     body.innerHTML = '<p class="lb-msg">Could not reach the leaderboard right now.</p>';
     return;
@@ -97,7 +97,7 @@ function renderScores(body, scores, ok, mode) {
     const cls = rank <= 3 ? ` top-${rank}` : '';
     const rounds = `${s.rounds}r`;
     const downed = s.downed === 0 ? 'No falls' : `${s.downed} fall${s.downed === 1 ? '' : 's'}`;
-    const dmg = `${s.dmg_taken} dmg`;
+    const dmg = `${s.dmgTaken} dmg`;
     return `<li class="lb-row${cls}">
       <span class="lb-rank" aria-label="Rank ${rank}">${rank}</span>
       <span class="lb-name">${esc(s.name)}</span>
