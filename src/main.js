@@ -38,8 +38,9 @@ import { Shop } from './ui/shop.js';
 import { Town } from './ui/town.js';
 import { build, TOWN } from './game/town.js';
 import { TRAINING_ID } from './game/training.js';
-import { LESSON, LESSON_TIPS, lessonStep } from './game/lesson.js';
-import { Coach } from './ui/coach.js';
+import { LESSON, LESSON_TIPS, DRILLS, DRILL_SLOT, drillId, lessonStep, lessonPoint } from './game/lesson.js';
+import { Vector3 } from 'three';
+import { Coach, drillsDone, markDrill } from './ui/coach.js';
 import { levelOf, newEndless, nextFloor, afterFloor, loadEndless, saveBestFloor, clearEndless, ENDLESS_KEY } from './game/endless.js';
 import { meet, metBefore, slay, slayElite } from './game/bestiary.js';
 import { TEMPLATES, PATH_CLASSES, classOf } from './game/units.js';
@@ -116,8 +117,23 @@ watchCampExtras((id) => {
     });
     guildPanel.open(button);
   });
+}, (button) => { // the training yard's button: the basics again or a class's drill, back to camp after
+  if (coop?.run || !campaign || campaign.endless || training) return;
+  sfx.ui();
+  coach.choose({
+    classes: partyClasses(campaign),
+    done: drillsDone(),
+    opener: button,
+    onPick: (code) => {
+      track(...lessonEvent(code ? `drill-${code}` : 'offer', code ? 'train' : 'camp'));
+      startTraining('camp', code);
+    },
+  });
 });
 let guildPanel = null;
+
+/** The class codes of a party, in slot order (a class drill each, game/lesson.js). */
+const partyClasses = (state) => ['F', 'W', 'R', 'C'].filter((s) => state.party[s] && !state.party[s].dead).map((s) => state.party[s].cls ?? s);
 
 // All levels share one size, so the stage is set up once.
 const stage = createStage(document.getElementById('stage'), {
@@ -697,44 +713,82 @@ function offersTraining(id) {
   return true;
 }
 
-function startTraining() {
-  training ??= { back: campaign, saving, help: helpBox.open };
+/**
+ * Into the yard: `from` is 'crypt' (offered before the first room) or 'camp' (its button there).
+ * `drill`, a class code, plays that class's drill (game/lesson.js) with the party's names.
+ */
+function startTraining(from = 'crypt', drill = null) {
+  training ??= { back: campaign, saving, help: helpBox.open, from, drill };
+  drill = training.drill;
   helpBox.dataset.coached = '1';
   helpBox.open = false; // the coach's card takes its place
   saving = false;
-  campaign = newCampaign('normal');
-  campaign.party.C.potions = 1;
-  for (const id of Object.values(LESSON_TIPS)) tips.seen.add(id); // the lesson says these itself
-  tips.save();
+  const back = training.back;
+  if (drill) {
+    const slot = DRILL_SLOT[drill];
+    const names = Object.fromEntries(Object.entries(back?.party ?? {}).map(([c, r]) => [c, r.name]));
+    campaign = newCampaign('normal', names, { [slot]: drill }); // a friend, where a drill has one, is a fighter
+    for (const [s, hp] of Object.entries(DRILLS[drill].hurt ?? {})) campaign.party[s].hp = hp;
+  } else {
+    campaign = newCampaign('normal');
+    campaign.party.C.potions = 1;
+    for (const id of Object.values(LESSON_TIPS)) tips.seen.add(id); // the lesson says these itself
+    tips.save();
+  }
   pageTurn('fight');
   camp.hide();
   tips.hide();
-  nodeId = TRAINING_ID;
+  nodeId = drill ? drillId(drill) : TRAINING_ID;
   coach.start({ fighter: heroName('F', campaign.party.F), cleric: heroName('C', campaign.party.C) }, {
     touch: controls.touching,
+    back: training.from,
+    drill,
     onSkip: () => {
       track(...lessonEvent(lessonAt(), 'skip'));
-      for (const s of LESSON) if (!coach.done.has(s.id) && LESSON_TIPS[s.id]) tips.seen.delete(LESSON_TIPS[s.id]); // not learnt: the tips still say it
-      tips.save();
+      if (!drill) {
+        for (const s of LESSON) if (!coach.done.has(s.id) && LESSON_TIPS[s.id]) tips.seen.delete(LESSON_TIPS[s.id]); // not learnt: the tips still say it
+        tips.save();
+      }
       leaveTraining();
     },
   });
   newGame();
 }
 
-/** The lesson's step now, for the stats. */
-const lessonAt = () => lessonStep(coach.done)?.id ?? 'win';
+/** Every frame in the yard, on the player's turn: point where the lesson's step happens (over a foe's head). */
+const pointed = new Vector3();
+stage.tickers.add(() => {
+  const at = training && game && board && !busy && !camp.open && isHeroTurn() && lessonPoint(game, coach.done, (m) => !unseen(m), coach.drill);
+  if (!at) return coach.point(null);
+  pointed.set(at.x, liftAt(at.x, at.z) + (at.unit ? 1.25 : 0.02), at.z).project(stage.camera);
+  const r = stage.dom.getBoundingClientRect();
+  coach.point({ x: r.left + ((pointed.x + 1) / 2) * r.width, y: r.top + ((1 - pointed.y) / 2) * r.height, label: at.label, foe: !!at.unit });
+});
+
+/** The lesson's step now, for the stats (a drill's as `<class>-<step>`). */
+const lessonAt = () => {
+  const id = lessonStep(coach.done, coach.steps)?.id ?? 'win';
+  return training?.drill ? `${training.drill}-${id}` : id;
+};
 
 /** Out of the yard: the real campaign back, and on into the first room. */
 function leaveTraining() {
   coach.close();
   if (!training) return;
+  const { from } = training;
+  fight = null; // nothing of the yard is ever saved with the run
+  record = null;
+  leftFor = game;
   campaign = training.back;
   saving = training.saving;
   helpBox.open = training.help;
   setTimeout(() => delete helpBox.dataset.coached, 0); // after the toggle event
   training = null;
-  enterRoom(START_NODE);
+  if (from === 'crypt') return enterRoom(START_NODE);
+  game = null; // a monster turn still under way sees it's gone and stops
+  pageTurn('camp');
+  stage.setBackdrop('camp');
+  showCamp();
 }
 
 // A fight still going when the page closes or reloads is counted (play stats), once a fight:
@@ -1989,9 +2043,11 @@ async function checkGameOver() {
   if (training) { // the yard settles nothing: the coach says the last word
     const won = game.over === 'victory';
     if (won) sfx.victory(); else sfx.defeat();
-    track(...lessonEvent('win', won ? 'won' : 'lost'));
+    const drill = training.drill;
+    track(...lessonEvent(drill ? `drill-${drill}` : 'win', won ? 'won' : 'lost'));
+    if (won && drill) markDrill(drill);
     hud.renderActionBar(game, { selected: null, busy: false });
-    coach.finish(won, { onGo: leaveTraining, onAgain: () => { track(...lessonEvent('again', 'done')); startTraining(); } });
+    coach.finish(won, { onGo: leaveTraining, onAgain: () => { track(...lessonEvent(drill ? `drill-${drill}` : 'again', drill ? 'again' : 'done')); startTraining(); } });
     return true;
   }
   // A co-op fight leaves nothing behind on this device but the bestiary's blows.
@@ -2792,7 +2848,7 @@ async function heroCommand(cmd) {
     hud.toast(r.reason);
     return r;
   }
-  if (training) for (const id of coach.acted(cmd)) track(...lessonEvent(id, 'done'));
+  if (training) for (const id of coach.acted(cmd)) track(...lessonEvent(training.drill ? `${training.drill}-${id}` : id, 'done'));
   hud.turnNote(stepNote(cmd));
   const g = game;
   busy = true;

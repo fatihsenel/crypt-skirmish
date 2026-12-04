@@ -764,8 +764,9 @@ export class Hud {
   }
 
   /** Dark One's Blessing: temporary HP from a kill. */
-  logWard({ unit, relentless, relic, keepWatch }) {
-    if (keepWatch) this.log(`${who(keepWatch)} <b class="heal">keeps watch</b>: ${who(unit)} stays on their feet with 1 HP.`);
+  logWard({ unit, relentless, relic, keepWatch, gentle }) {
+    if (gentle) this.log(`<b class="heal">Only training</b>: ${who(unit)} stays on their feet with 1 HP. In the crypt they’d be dying.`);
+    else if (keepWatch) this.log(`${who(keepWatch)} <b class="heal">keeps watch</b>: ${who(unit)} stays on their feet with 1 HP.`);
     else if (relic) this.log(`<b class="heal">Morvath’s Phylactery</b> holds: ${who(unit)} stays on their feet with 1 HP.`);
     else if (relentless) this.log(`${who(unit)} is <b>Relentless</b>: it stays on its feet with 1 HP.`);
     else this.log(`<b class="heal">Death Ward</b> holds: ${who(unit)} stays on their feet with 1 HP.`);

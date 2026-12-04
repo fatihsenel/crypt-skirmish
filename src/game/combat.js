@@ -309,6 +309,7 @@ export class Game extends Spellcasting {
       return u;
     };
     this.difficulty = difficulty; // { hp, bonus } from DIFFICULTIES, or null for as written
+    this.gentle = !!level.gentle; // the training yard: heroes stay on 1 HP (applyDamage)
     this.units = this.grid.spawns.map(make);
     for (const u of this.units) this.toughen(u);
     // New Game+ 2 and deeper: the room's strongest monster (most XP, the first on a tie) is an elite.
@@ -1251,6 +1252,11 @@ export class Game extends Spellcasting {
         watcher.watchKept = true;
         this.emit('ward', { unit: target, source, keepWatch: watcher });
       }
+    }
+    // The training yard (a room's `gentle`, game/training.js): no hero drops there.
+    if (target.hp <= 0 && target.alive && target.team === 'heroes' && this.gentle) {
+      target.hp = 1;
+      this.emit('ward', { unit: target, source, gentle: true });
     }
     const t = target.team === 'monsters' ? this.tally(source) : null;
     if (t) t.damage += before - target.hp; // only what landed, not overkill

@@ -8,6 +8,7 @@ import { roomGoal, partyExhaustion, PRESS_AFTER, PRESS_GOLD } from '../game/room
 import { scoutOf, scoutProblem, roomMonsters, SCOUT_DC } from '../game/scouting.js';
 import { ITEMS, attuned, ATTUNE_MAX } from '../game/items.js';
 import { guildProblem, MISSIONS, abilityName } from '../game/guild.js';
+import { drillsDone } from './coach.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -81,6 +82,18 @@ export function decorateCamp(camp, { together = false } = {}) {
     guild = document.querySelector('#camp-guild');
   }
   if (guild) guild.hidden = together || !!guildProblem(state);
+  // The training yard, to play the first lesson again (game/training.js, ui/coach.js).
+  let yard = document.querySelector('#camp-yard');
+  if (!yard) {
+    document.querySelector('#camp-guild, #camp-trade')?.insertAdjacentHTML('beforebegin', '<button id="camp-yard" type="button" data-yard data-hint="Short practice fights: the basics, or a drill for each class’s own moves. Nothing in them counts.">Training<span class="wide"> yard</span></button>');
+    yard = document.querySelector('#camp-yard');
+  }
+  if (yard) {
+    yard.hidden = together || !!state.endless;
+    // A dot while a class in the party has a drill not yet won (ui/coach.js).
+    const done = drillsDone();
+    yard.classList.toggle('has-new', ['F', 'W', 'R', 'C'].some((s) => state.party[s] && !state.party[s].dead && !done.has(state.party[s].cls ?? s)));
+  }
   const report = document.querySelector('#camp-report');
   if (report && !report.querySelector('.report-extra')) report.insertAdjacentHTML('beforeend', reportExtras(camp.report));
   const gate = document.querySelector('#camp-room .room-gate:not(.rest)');
@@ -107,12 +120,14 @@ export function decorateCamp(camp, { together = false } = {}) {
   }
 }
 
-/** Presses on the camp's extras: the scout's button and the guild hall's. */
-export function watchCampExtras(onScout, onGuild) {
+/** Presses on the camp's extras: the scout's button, the guild hall's and the training yard's. */
+export function watchCampExtras(onScout, onGuild, onTrain) {
   document.querySelector('#camp')?.addEventListener('click', (ev) => {
     const b = ev.target.closest?.('[data-scout]');
     if (b) onScout(b.dataset.scout);
     const g = ev.target.closest?.('[data-guild]');
     if (g) onGuild?.(g);
+    const yard = ev.target.closest?.('[data-yard]');
+    if (yard) onTrain?.(yard);
   });
 }

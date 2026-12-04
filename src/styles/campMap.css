@@ -191,6 +191,7 @@
   filter: drop-shadow(0 0 3px rgba(217, 180, 90, 0.35));
 }
 #camp-town { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5 22 11h-2.5v10h-5v-6h-5v6h-5V11H2z'/%3E%3C/svg%3E"); }
+#camp-yard { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='5' r='3.2'/%3E%3Cpath d='M10.8 8.8h2.4V22h-2.4zM4 11h16v2.4H4zM8 20.6h8V23H8z'/%3E%3C/svg%3E"); }
 #camp-guild { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 20 4.5V11c0 5.5-3.5 9-8 11-4.5-2-8-5.5-8-11V4.5z'/%3E%3C/svg%3E"); }
 #camp-trade { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.5 2.5h7L14 6.5h-4zM9 7.5h6c3.2 2.6 5.5 6 5.5 9 0 3.2-3.4 5-8.5 5s-8.5-1.8-8.5-5c0-3 2.3-6.4 5.5-9z'/%3E%3C/svg%3E"); }
 #camp-bestiary { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2.5 4.5C5 3.5 8.5 3.5 11 5v15.5c-2.5-1.4-6-1.4-8.5-.4zM21.5 4.5C19 3.5 15.5 3.5 13 5v15.5c2.5-1.4 6-1.4 8.5-.4z'/%3E%3C/svg%3E"); }
@@ -204,6 +205,12 @@
 #camp .camp-head > #camp-bestiary { border-color: rgba(255, 255, 255, 0.13); background: rgba(255, 255, 255, 0.025); box-shadow: none; color: #cfc4b0; font-variant-numeric: tabular-nums; }
 #camp .camp-head > #camp-bestiary::before { background: #b8ab92; filter: none; }
 #camp .camp-head > #camp-bestiary.has-new::after { position: absolute; top: -3px; right: -3px; margin: 0; width: 9px; height: 9px; border: 2px solid #17121b; }
+/* A class drill the party hasn't tried yet (ui/coach.js). */
+#camp .camp-head > #camp-yard.has-new { position: relative; }
+#camp .camp-head > #camp-yard.has-new::after {
+  content: ''; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%;
+  border: 2px solid #17121b; background: var(--gold); box-shadow: 0 0 6px var(--gold);
+}
 [data-motion=reduce] #camp .camp-head > button { transition: none; transform: none; }
 @media (max-width: 600px) {
   /* The title takes a row of its own and the plaques share the next, each its sign over its name. */

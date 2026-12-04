@@ -34,6 +34,28 @@
 }
 .coach-offer-buttons button:hover, .coach-buttons button:hover { filter: brightness(1.1); }
 
+/* --- the camp's chooser: the basics, or a drill for a class in the party --------------- */
+.coach-choose-card { width: min(520px, 100%); }
+.coach-drills { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin: 0 0 18px; text-align: left; }
+.coach-drill {
+  position: relative; display: grid; gap: 2px; padding: 10px 34px 10px 12px; border-radius: 10px; color: var(--ink);
+  border: 1px solid rgba(217, 180, 90, 0.26); background: linear-gradient(180deg, rgba(42, 34, 48, 0.9), rgba(23, 18, 27, 0.9));
+  transition: transform 0.15s, border-color 0.15s, box-shadow 0.2s;
+}
+.coach-drill:hover, .coach-drill:focus-visible { transform: translateY(-1px); border-color: var(--gold); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 0 14px rgba(217, 180, 90, 0.16); }
+.coach-drill:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.coach-drill-cls { font: 700 14px var(--display); letter-spacing: 0.04em; color: var(--gold); }
+.coach-drill-name { font-size: 12.5px; line-height: 1.35; color: #cfc4b0; }
+.coach-drill.basics { grid-column: 1 / -1; border-style: dashed; }
+.coach-drill-mark {
+  position: absolute; top: 50%; right: 10px; transform: translateY(-50%); display: grid; place-items: center;
+  width: 18px; height: 18px; border-radius: 50%; font: 700 11px var(--display);
+}
+.coach-drill.done .coach-drill-mark { color: #1b140a; background: var(--gold); }
+.coach-drill.new .coach-drill-mark { width: 8px; height: 8px; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+.coach-drill.done .coach-drill-cls { color: #d8c49a; }
+[data-motion=reduce] .coach-drill { transition: none; transform: none; }
+
 /* --- the lesson's card, under the turn order ---------------------------------------- */
 #coach {
   position: fixed; z-index: 15; top: var(--top, 76px); left: 50%; transform: translateX(-50%);
@@ -97,6 +119,30 @@ body[data-lesson='attack'] #actionbar .ability:not([data-kind='attack']),
 body[data-lesson='spell'] #actionbar .ability:not([data-kind='spell']),
 body[data-lesson='potion'] #actionbar .ability:not([data-id='potion']) { opacity: 0.45; }
 @keyframes coach-glow { to { box-shadow: 0 0 0 2px rgba(217, 180, 90, 0.85), 0 0 26px rgba(217, 180, 90, 0.6); } }
+
+/* Where the step points on the board: a ring on the tile, a chevron bobbing above, a word. */
+#coach-point { position: fixed; left: 0; top: 0; z-index: 6; width: 0; height: 0; pointer-events: none; }
+#coach-point[hidden] { display: none; }
+#coach-point > span { position: absolute; left: 0; transform: translateX(-50%); }
+.coach-point-ring {
+  top: -14px; width: 56px; height: 28px; border-radius: 50%; border: 2px solid var(--gold);
+  box-shadow: 0 0 14px rgba(217, 180, 90, 0.6), inset 0 0 10px rgba(217, 180, 90, 0.35);
+  animation: coach-ring 1.4s ease-out infinite;
+}
+.coach-point-arrow {
+  top: -58px; width: 0; height: 0; border: 11px solid transparent; border-top: 14px solid var(--gold); border-bottom: 0;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6)); animation: coach-bob 0.9s ease-in-out infinite alternate;
+}
+.coach-point-label {
+  top: -88px; padding: 3px 9px; border-radius: 999px; white-space: nowrap; font: 700 11px var(--display);
+  letter-spacing: 0.1em; text-transform: uppercase; color: #1b140a; background: var(--gold); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+}
+#coach-point.foe .coach-point-ring { display: none; } /* the foe's own red outline marks it */
+#coach-point.foe .coach-point-arrow { top: -22px; border-top-color: #ff8a6a; }
+#coach-point.foe .coach-point-label { top: -52px; background: #ff8a6a; }
+@keyframes coach-bob { to { margin-top: 8px; } }
+@keyframes coach-ring { from { transform: translateX(-50%) scale(0.7); opacity: 1; } to { transform: translateX(-50%) scale(1.25); opacity: 0.2; } }
+[data-motion=reduce] #coach-point > span { animation: none; }
 
 [data-motion=reduce] #coach, [data-motion=reduce] #coach .coach-num,
 [data-motion=reduce] .coach-pips li.now, [data-motion=reduce] body[data-lesson] #actionbar .ability,

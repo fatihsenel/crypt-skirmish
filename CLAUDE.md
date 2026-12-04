@@ -502,7 +502,7 @@ server on 5173.
   board's labels scale their type by `--t` instead, since zoom would move them. Copying text
   goes through `copyText` (`ui/copyBox.js`), which falls back to a panel with it selected.
 - Settings and progress live in localStorage under `crypt-skirmish:*` keys (`settings`,
-  `threats`, `tips`, `history`, `achievements`, `daily`, `weekly`, `best-fights`, `bestiary`, `bestiary-read`, `slain`, `elites-slain`, `hurt`, `heard`, `last-fight`, `won-run`, `deepest`, `skull-poked`, `map-act`, `install-tip`, `loss-key`, `endless`, `endless-best`, …).
+  `threats`, `tips`, `history`, `achievements`, `daily`, `weekly`, `best-fights`, `bestiary`, `bestiary-read`, `slain`, `elites-slain`, `hurt`, `heard`, `last-fight`, `won-run`, `deepest`, `skull-poked`, `map-act`, `install-tip`, `loss-key`, `endless`, `endless-best`, `drills`, …).
 
 ## Adding content
 
@@ -584,15 +584,25 @@ server on 5173.
   `decorateCamp` adds beside the village; the report's lines are `missionLine` there. Not in the
   Endless Crypt or a run together; no `RULES` bump (fights only see the four in the party).
 - **Training yard:** `game/training.js` (the room, `TRAINING_ID`, found by `levelOf`, so on the
-  title's budget: keep it small) and `game/lesson.js` (`LESSON`: steps done by a command,
-  `lessonDone`, `lessonStep`; `LESSON_TIPS`, the tip each step stands for). `offersTraining` in
+  title's budget: keep it small; its `gentle` keeps heroes on 1 HP in `applyDamage`, a `ward`
+  with `gentle`) and `game/lesson.js` (`LESSON`: steps done by a command, `lessonDone`,
+  `lessonStep`; `LESSON_TIPS`, the tip each step stands for; `lessonPoint`, the tile or foe a
+  step points at, drawn by `coach.point` from a ticker in `main.js`). `offersTraining` in
   `enterRoom` asks once before `START_NODE` on a new run while tips are on (`tips.seen`'s
   `training`); `startTraining` keeps the real campaign aside (`training.back`, `saving` off, the
   Controls panel folded without remembering it, other tips silent through `tips.pick`) and
-  `leaveTraining` brings it back and enters the first room. `ui/coach.js` (`Coach`, styles in
+  `leaveTraining` brings it back and enters the first room, or goes back to camp when it was
+  opened from camp's `#camp-yard` (`decorateCamp`, `watchCampExtras`' third handler; `from`). `ui/coach.js` (`Coach`, styles in
   `styles/coach.css`) is the offer and the card (left column under the controls on a wide
   screen, else above the action bar; `body[data-lesson]` lights the button), fed by `heroCommand`
   and `checkGameOver`. Its play stats are `lessonEvent`. No `RULES` bump: nothing is recorded.
+  Class drills are `DRILLS` in `game/lesson.js` (a class code to its room `rows`, `hurt` HP and
+  `steps`, each with the action bar's `button` to light and a `point` of `'foe'` or `'ally'`),
+  registered as `drill:<code>` rooms in `ROOMS` (`game/training.js`, read by `levelOf`); the
+  hero stands in its slot (`DRILL_SLOT`), a friend is a fighter. Camp's button opens
+  `coach.choose` (the basics or the party's classes), `startTraining('camp', code)` plays one,
+  and a win is kept by `markDrill` (`crypt-skirmish:drills`; `drillsDone` puts the dot on
+  `#camp-yard`). A new class needs a drill (`tests/training.test.js` checks each step can be done).
 - **Stop with no fight:** a node of `kind: 'event'` in `NODES`, its words and options in
   `EVENTS`, and its rule in `takeEvent` and `eventProblem` (`game/campaign.js`); the camp
   draws its options as buttons (`data-enter="altar:offer"`) and `EVENT_NEWS` in `camp.js` says

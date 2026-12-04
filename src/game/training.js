@@ -8,6 +8,7 @@ export const TRAINING_ID = 'training';
 export const TRAINING = {
   id: TRAINING_ID,
   name: 'The Training Yard',
+  gentle: true, // no hero drops here (Game#applyDamage)
   intro: 'Behind the inn, two rats and a goblin in a cage. A good place to learn the steps.',
   rows: [
     '#############',
@@ -19,3 +20,6 @@ export const TRAINING = {
     '#############',
   ],
 };
+
+/** Rooms outside the campaign, by id: the yard, and the class drills game/lesson.js adds. */
+export const ROOMS = new Map([[TRAINING_ID, TRAINING]]);
