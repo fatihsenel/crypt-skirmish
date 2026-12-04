@@ -332,7 +332,9 @@ server on 5173.
   `attune` item's glint on the chest, from level 5 the `_Cape` dyed by `unit.color` and a clasp),
   as `UnitView.regalia` (its relic set by `main.js` from `game.relics`, ticked in `animate`) and in
   the hearth's `dress` (`fig.userData.regalia`); portraits are drawn once a kind, so they don't
-  show it. Glowing mushrooms and crystals are `render/glowcaps.js` (`board.glowcaps`, by act,
+  show it. Snow, spores and seeping drips are `render/weather.js` (`board.weather`, by act: one
+  point cloud, its size in world units through the camera's zoom, each point fogged by its tile,
+  blown by `push`; a drip on water rings it, `water.ring`). Glowing mushrooms and crystals are `render/glowcaps.js` (`board.glowcaps`, by act,
   along walls, through `addToCell`; `step` from `board.tread` brightens them). A crit in sight
   is `critPanel` (`ui/critPanel.js`, from the hit in `animate.js`, at most one every `GAP`, none
   under `calm()`), and `dmg`/`crit` floats are brushed ink in `flourish.css` (`--dry` flakes them
@@ -474,7 +476,8 @@ server on 5173.
   centres the view on the current figure and lets the camera turn; Blur (B) is a depth of field
   focused on the camera's target (`stage.setEffects({ blur })`); Looks (L, a
   `#photo-look` button made by `photo.js`) are `stage.setEffects`'s `look` (`print` or
-  `miniature`: `LookShader` and a strong tilt-shift in `post.js`) and `torch` (the sky and sun
+  `miniature`: `LookShader` and a strong tilt-shift in `post.js`; `ink`: its `ink()`, Sobel lines
+  and hatching by tone in CSS pixels through `texel` and `px`) and `torch` (the sky and sun
   lights down in `stage.js`); Save image renders a frame
   through `stage.render()` and reads the canvas back. Monster turns wait for it (`whileAway`), and leaving restores the camera
   and frustum exactly.

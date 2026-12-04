@@ -570,8 +570,9 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   the view around the hero whose turn it is, right-drag to pan and scroll to zoom (on a phone,
   one finger turns, two pan and pinch). Save image keeps the picture (on a phone, the share
   sheet); Blur (or B) softens what's far from the middle of the view; Look (or L) goes through
-  an old print (sepia, grain and scratches), torchlight only and a miniature (a strong
-  tilt-shift and richer colour); Done or Esc puts the camera back.
+  an old print (sepia, grain and scratches), torchlight only, a miniature (a strong
+  tilt-shift and richer colour) and Ink (pen-and-ink outlines and hatching on paper with a thin
+  wash of colour); Done or Esc puts the camera back.
 - **The look:** a room builds itself as the fight starts, its tiles rising in a wave out from
   the party. Torch flames are licking tongues of fire with a white-hot heart; torches flicker and sway and throw embers and dust into their light, walls
   darken where they meet the floor, flags and walls are worn stone with pits that catch the
@@ -622,7 +623,9 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   shows on their figure, on the board and by the fire: the run's relic hangs glowing at the belt,
   an attuned item glints on the chest, and from level 5 the cape takes the hero's colour with a
   gold clasp. Pale mushrooms glow along the Barrow's walls and ice crystals along the Frozen
-  Deep's, brightening as someone walks past. A critical hit cuts for a moment to an inked comic
+  Deep's, brightening as someone walks past. Snow sifts down through the Frozen Deep, glowing
+  spores drift up through the Nest, and water seeps from the Sunken Halls' ceiling along the walls
+  in thin curtains of drops; a blast blows them aside. A critical hit cuts for a moment to an inked comic
   panel of the attacker and the target with a brushed CRIT!, and damage is painted in ink (blood
   red, or the damage's colour) that dries and flakes away, with a splatter round a big blow. A sword, axe or knife leaves a pale
   trail along the path of its swing (gold on a critical hit). A blow knocks off what the target is made of: bone chips, rot,
@@ -1176,6 +1179,7 @@ src/
     loot.js          coins and finds flying out of an opened chest to the hero, and its rarity beam
     regalia.js       a hero's gear on the figure: the relic at the belt, an attuned glint, the level-5 cape and clasp
     glowcaps.js      glowing mushrooms (the Barrow) and ice crystals (the Frozen Deep) along the walls
+    weather.js       snow (the Frozen Deep), spores (the Nest) and seeping drips (the Sunken Halls)
     critters.js      bats, falling dust and a wall spider as a round begins
     clutter.js       pebbles, bones and shards that roll aside
     glyphs.js        runes round a caster, by school

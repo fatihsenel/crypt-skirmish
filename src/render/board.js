@@ -31,6 +31,7 @@ import { Hangings } from './hangings.js';
 import { sconce } from './sconces.js';
 import { Moths } from './moths.js';
 import { Glowcaps } from './glowcaps.js';
+import { Weather } from './weather.js';
 import { Water } from './water.js';
 import { stoneGrain } from './grain.js';
 import { FLAME_GEO, flameMaterial, flameShader, flameTime } from './flame.js';
@@ -808,6 +809,7 @@ export class Board {
     this.moths = new Moths(this, this.torches, liftAt); // moths round the wall lights, steam off the water (moths.js)
     this.glowcaps = new Glowcaps(this, liftAt, this.act); // glowing mushrooms or ice crystals by the walls (glowcaps.js)
     this.water = new Water(this, liftAt); // light off the pools, rings and splashes where figures wade (water.js)
+    this.weather = new Weather(this, liftAt, this.act); // snow, spores or seeping drips by act (weather.js)
     this.pools = poolsOf(grid); // each pool's middle, for its cool bounce light
     this.clutter = new Clutter(this, liftAt); // pebbles, bones and shards, kicked and blown aside (clutter.js)
     this.coins = new Coins(this, liftAt);
@@ -887,6 +889,7 @@ export class Board {
       this.life?.tick(t, dt);
       this.moths?.tick(t);
       this.glowcaps?.tick(t);
+      this.weather?.tick(t, dt);
       this.eyes?.tick(t);
       this.water?.tick(t);
       this.haze?.tick(t);

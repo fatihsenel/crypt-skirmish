@@ -145,19 +145,20 @@ export function createPhotoMode(stage, deps) {
   };
   blurBtn?.addEventListener('click', () => setBlur(!blur));
 
-  // Looks (L): an old print's grain and sepia, torchlight only (the sky's light gone) and a
-  // miniature's strong tilt-shift. The button is made here, off the title's markup.
+  // Looks (L): an old print's grain and sepia, torchlight only (the sky's light gone), a
+  // miniature's strong tilt-shift and pen and ink on paper. The button is made here, off the title's markup.
   const LOOKS = [
     { name: 'Plain' },
     { name: 'Old print', look: 'print' },
     { name: 'Torchlight', torch: true },
     { name: 'Miniature', look: 'miniature' },
+    { name: 'Ink', look: 'ink' },
   ];
   let look = 0;
   const lookBtn = document.createElement('button');
   lookBtn.type = 'button';
   lookBtn.id = 'photo-look';
-  lookBtn.dataset.hint = 'Old print, torchlight or miniature. Key: L';
+  lookBtn.dataset.hint = 'Old print, torchlight, miniature or pen and ink. Key: L';
   document.getElementById('photo-done')?.before(lookBtn);
   const lookEffects = () => ({ look: LOOKS[look].look ?? null, torch: !!LOOKS[look].torch });
   const setLook = (i) => {

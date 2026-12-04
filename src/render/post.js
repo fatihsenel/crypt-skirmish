@@ -91,13 +91,59 @@ const TiltShader = {
 
 // Photo mode's looks, on the finished picture: 1 an old print (sepia, grain that moves, a burnt
 // vignette and the odd scratch), 2 a miniature (with the tilt-shift strong: richer colour and a
-// little more contrast, like a painted model under a lamp).
+// little more contrast, like a painted model under a lamp), 3 pen and ink (`ink`: outlines where
+// the picture's tone or colour jumps, wobbled a hair like a drawn line, hatching by how dark it is,
+// crossed in the shadows, on warm paper with a thin wash of the scene's colour).
 const LookShader = {
-  uniforms: { tDiffuse: { value: null }, look: { value: 0 }, time: { value: 0 }, aspect: { value: 1 } },
+  uniforms: { tDiffuse: { value: null }, look: { value: 0 }, time: { value: 0 }, aspect: { value: 1 }, texel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, px: { value: 1 } },
   vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float look; uniform float time; uniform float aspect; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float look; uniform float time; uniform float aspect; uniform vec2 texel; uniform float px; varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    float lum(vec2 uv) { return dot(texture2D(tDiffuse, uv).rgb, vec3(0.2126, 0.7152, 0.0722)); }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+    }
+    vec3 ink(vec3 c, float l) {
+      vec2 fc = gl_FragCoord.xy / px; // in CSS pixels, so the lines are the same on any screen
+      // A drawn line wanders a little.
+      vec2 wob = (vec2(noise(fc * 0.06), noise(fc * 0.06 + 17.0)) - 0.5) * texel * px * 1.4;
+      vec2 uv = vUv + wob, o = texel * max(1.3, px * 0.85); // a line about as thick on any screen
+      float tl = lum(uv + vec2(-o.x, o.y)), tc = lum(uv + vec2(0.0, o.y)), tr = lum(uv + o);
+      float ml = lum(uv - vec2(o.x, 0.0)), mr = lum(uv + vec2(o.x, 0.0));
+      float bl = lum(uv - o), bc = lum(uv - vec2(0.0, o.y)), br = lum(uv + vec2(o.x, -o.y));
+      float gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
+      float gy = (tl + 2.0 * tc + tr) - (bl + 2.0 * bc + br);
+      vec3 cx = texture2D(tDiffuse, uv + vec2(o.x, 0.0)).rgb - texture2D(tDiffuse, uv - vec2(o.x, 0.0)).rgb;
+      vec3 cy = texture2D(tDiffuse, uv + vec2(0.0, o.y)).rgb - texture2D(tDiffuse, uv - vec2(0.0, o.y)).rgb;
+      float edge = max(length(vec2(gx, gy)) * 1.1, (length(cx) + length(cy)) * 0.45);
+      float line = smoothstep(0.16, 0.42, edge) * (0.75 + 0.25 * noise(fc * 0.3));
+      // Hatching: one way in the half-tones, crossed in the shadows, dense in the darkest.
+      float t = clamp(pow(max(l, 0.0), 0.75) * 1.25, 0.0, 1.0);
+      float jit = noise(fc * 0.02) * 2.0;
+      float h1 = smoothstep(0.62, 0.38, abs(fract((fc.x + fc.y + jit) / 6.0) - 0.5) * 2.0);
+      float h2 = smoothstep(0.62, 0.38, abs(fract((fc.x - fc.y - jit) / 6.0) - 0.5) * 2.0);
+      float h3 = smoothstep(0.7, 0.4, abs(fract((fc.y + jit) / 3.5) - 0.5) * 2.0);
+      float hatch = h1 * (1.0 - smoothstep(0.42, 0.62, t)) + h2 * (1.0 - smoothstep(0.22, 0.38, t)) + h3 * (1.0 - smoothstep(0.06, 0.16, t)) * 0.7;
+      hatch = clamp(hatch, 0.0, 1.0) * 0.8;
+      // The empty dark round the room stays paper, a little aged, with a few strokes.
+      float empty = (1.0 - smoothstep(0.05, 0.14, l)) * (1.0 - smoothstep(0.08, 0.24, edge));
+      hatch *= 1.0 - empty;
+      // Warm paper with fibres, and a thin wash of the scene's own colour.
+      float fib = noise(fc * vec2(0.9, 0.12)) * 0.05 + noise(fc * 0.04) * 0.06;
+      vec3 paper = vec3(0.95, 0.9, 0.79) - fib;
+      vec3 hue = c / max(max(c.r, max(c.g, c.b)), 0.04);
+      vec3 wash = mix(vec3(1.0), hue, 0.38 * smoothstep(0.03, 0.25, l));
+      vec3 inkCol = vec3(0.16, 0.1, 0.07);
+      vec3 col = paper * wash * (1.0 - empty * 0.12);
+      col = mix(col, inkCol, hatch * 0.75);
+      col = mix(col, inkCol, clamp(line, 0.0, 1.0) * 0.92);
+      vec2 d = (vUv - 0.5) * vec2(aspect, 1.0);
+      col *= mix(0.82, 1.0, smoothstep(0.9, 0.4, length(d) / max(aspect, 1.0) * 1.3));
+      return col;
+    }
     void main() {
       vec4 t = texture2D(tDiffuse, vUv);
       vec3 c = t.rgb;
@@ -117,14 +163,16 @@ const LookShader = {
         float v = smoothstep(0.95, 0.35, length(d) / max(aspect, 1.0) * 1.35);
         sep *= mix(vec3(0.42, 0.3, 0.2), vec3(1.0), v);
         c = sep;
-      } else {
+      } else if (look < 2.5) {
         c = mix(vec3(l), c, 1.35);
         c = (c - 0.5) * 1.08 + 0.5;
+      } else {
+        c = ink(c, l);
       }
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), t.a);
     }`,
 };
-const LOOKS = { print: 1, miniature: 2 };
+const LOOKS = { print: 1, miniature: 2, ink: 3 };
 const MINI = { band: 0.1, px: 5 };
 
 // Spells that shake the air: a shockwave ring bending the picture as it spreads (Thunderwave,
@@ -242,6 +290,7 @@ export function createPost(renderer, scene, camera) {
   let wantAo = false;
   const toTarget = new THREE.Vector3();
   const look = new THREE.Vector3();
+  const lastBuffer = new THREE.Vector2();
   return {
     /** Which effects to draw. */
     set({ glow, blur, look }) {
@@ -339,6 +388,9 @@ export function createPost(renderer, scene, camera) {
       if (lookPass.enabled) {
         lookPass.uniforms.time.value = now / 1000;
         lookPass.uniforms.aspect.value = (camera.right - camera.left) / (camera.top - camera.bottom);
+        renderer.getDrawingBufferSize(lastBuffer);
+        lookPass.uniforms.texel.value.set(1 / lastBuffer.x, 1 / lastBuffer.y);
+        lookPass.uniforms.px.value = renderer.getPixelRatio();
       }
       scene.background = toned;
       composer.render();
