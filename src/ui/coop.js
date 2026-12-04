@@ -31,7 +31,9 @@ export function fightFrom(draft, seed = newSeed()) {
   const difficulty = DIFFICULTIES[draft?.difficulty] ? draft.difficulty : 'normal';
   if (draft?.mode === 'run') return { run: true, difficulty, classes, seed, rules: RULES, ...(draft.grave === true && { grave: true }) };
   const [node, level] = COOP_ROOMS.find(([n]) => n === draft?.node) ?? COOP_ROOMS.find(([n]) => n === DEFAULT_DRAFT.node);
-  return { node, level, difficulty, classes, seed, rules: RULES };
+  // Versus: one player commands the monsters (main.js, replay.js aiTurn); the relay never knows.
+  const versus = draft?.mode === 'versus' && typeof draft.monsters === 'string' ? { versus: draft.monsters } : {};
+  return { node, level, difficulty, classes, seed, rules: RULES, ...versus };
 }
 
 /** The room's code as carved tiles, read out as one word. */
@@ -216,10 +218,17 @@ export class CoopLobby {
       ? `<select id="${id}" aria-label="${esc(label)}">${opts.map(([v, t]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`
       : `<span class="coop-value">${esc(opts.find(([v]) => v === value)?.[1] ?? '')}</span>`);
     const rooms = COOP_ROOMS.map(([n, l]) => [n, `${nodeName(n)} · level ${l}`]);
-    const modes = [['fight', 'One fight'], ['run', 'A whole run']];
+    const modes = [['fight', 'One fight'], ['versus', 'Versus'], ['run', 'A whole run']];
     const run = draft.mode === 'run';
+    const versus = draft.mode === 'versus';
     const diffs = Object.entries(DIFFICULTIES).map(([k, d]) => [k, d.name]);
     const people = room.players.map((p) => [p.id, p.name]);
+    // Versus: who plays the dungeon (by default a guest, so the host leads the party).
+    const dungeon = room.players.some((p) => p.id === draft.monsters) ? draft.monsters
+      : (room.players.find((p) => p.id !== room.host) ?? room.players[0])?.id;
+    const dungeonRow = versus ? `<li class="dungeon${dungeon === link.you ? ' mine' : ''}" style="--c:#8a2a2a"><span class="pic" aria-hidden="true">${unitIcon({ code: 's' })}</span>
+        <span class="coop-who"><b>The dungeon</b><span class="coop-value">Every monster that knows you’re there</span></span>
+        ${choice('coop-monsters', people, dungeon, 'Who plays the monsters')}</li>` : '';
     const heroes = HERO_SLOTS.map((s) => {
       const cls = CLASS_CHOICES[s].includes(draft.classes?.[s]) ? draft.classes[s] : s;
       const t = TEMPLATES[cls];
@@ -240,17 +249,18 @@ export class CoopLobby {
       <ul class="coop-players">${players}</ul>
       <h3 class="sub">What to play</h3>
       <div class="coop-fight">
-        <label class="coop-field coop-mode">Play ${choice('coop-mode', modes, run ? 'run' : 'fight', 'Play')}</label>
+        <label class="coop-field coop-mode">Play ${choice('coop-mode', modes, run ? 'run' : versus ? 'versus' : 'fight', 'Play')}</label>
         <label class="coop-field">Difficulty ${choice('coop-diff', diffs, draft.difficulty, 'Difficulty')}</label>
         ${run ? `<label class="coop-field" data-hint="Heroes who die stay dead. The temple can raise them at a long rest, for gold; recruits fill empty places.">Deaths ${choice('coop-grave', [['up', 'Heroes get up'], ['grave', 'Grave mode']], draft.grave ? 'grave' : 'up', 'Deaths')}</label>` : ''}
+        ${versus ? '<p class="muted coop-run-note">One player is the dungeon: they command every monster that knows the party is there and see the whole room. The rest lead the heroes. The sleeping, the routed and the called act on their own.</p>' : ''}
         ${run ? '<p class="muted coop-run-note">From the crypt’s gate to the end, camp between fights. Where to go and story choices are put to a vote; each player sees to their own heroes’ gear. The room is kept a month.</p>'
     : `<label class="coop-field coop-room">Room ${choice('coop-room', rooms, draft.node, 'Room')}</label>`}
       </div>
       <h3 class="sub coop-heroes-head"><span>Heroes</span><span>Played by</span></h3>
-      <ul class="coop-heroes">${heroes}</ul>
+      <ul class="coop-heroes">${heroes}${dungeonRow}</ul>
       <div class="coop-foot">
         <button type="button" class="coop-leave" data-coop="leave">Leave room</button>
-        ${host ? `<button id="coop-start" type="button" class="primary">${run ? (this.fighting ? 'Start a new run' : 'Start the run') : this.fighting ? 'Start a new fight' : 'Start the fight'}</button>` : `<p class="coop-wait">Waiting for ${esc(link.playerName(room.host))} to start${run ? ' the run' : ' the fight'}…</p>`}
+        ${host ? `<button id="coop-start" type="button" class="primary">${run ? (this.fighting ? 'Start a new run' : 'Start the run') : versus ? 'Start the match' : this.fighting ? 'Start a new fight' : 'Start the fight'}</button>` : `<p class="coop-wait">Waiting for ${esc(link.playerName(room.host))} to start${run ? ' the run' : ' the fight'}…</p>`}
       </div>`;
   }
 
@@ -267,7 +277,8 @@ export class CoopLobby {
     const v = (id) => this.el.querySelector(`#${id}`)?.value;
     const classes = Object.fromEntries(HERO_SLOTS.map((s) => [s, v(`coop-class-${s}`)]).filter(([s, c]) => c && c !== s));
     const draft = { ...DEFAULT_DRAFT, ...(this.link?.room?.draft ?? {}) }; // a run keeps the room picked before
-    return { mode: v('coop-mode') ?? draft.mode, node: v('coop-room') ?? draft.node, difficulty: v('coop-diff'), classes, grave: (v('coop-grave') ?? (draft.grave ? 'grave' : 'up')) === 'grave' };
+    const monsters = v('coop-monsters') ?? draft.monsters;
+    return { mode: v('coop-mode') ?? draft.mode, node: v('coop-room') ?? draft.node, difficulty: v('coop-diff'), classes, grave: (v('coop-grave') ?? (draft.grave ? 'grave' : 'up')) === 'grave', ...(monsters && { monsters }) };
   }
 
   onChange(ev) {
@@ -276,7 +287,7 @@ export class CoopLobby {
     const id = ev.target.id;
     if (id.startsWith('coop-seat-')) {
       link.send({ t: 'seats', seats: { [id.slice(-1)]: ev.target.value } });
-    } else if (id === 'coop-room' || id === 'coop-diff' || id === 'coop-mode' || id === 'coop-grave' || id.startsWith('coop-class-')) {
+    } else if (id === 'coop-room' || id === 'coop-diff' || id === 'coop-mode' || id === 'coop-grave' || id === 'coop-monsters' || id.startsWith('coop-class-')) {
       link.send({ t: 'draft', draft: this.readDraft() });
     }
   }

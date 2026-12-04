@@ -31,7 +31,7 @@ export const PRICES = {
 };
 
 /** The gear he may carry, weakest first: each act cleared opens two more. */
-const STOCK = ['periaptPoison', 'weaponPlus1', 'ringProtection', 'cloakProtection', 'gauntletsOgre', 'amuletHealth', 'weaponPlus2', 'periaptWounds'];
+export const STOCK = ['periaptPoison', 'weaponPlus1', 'ringProtection', 'cloakProtection', 'gauntletsOgre', 'amuletHealth', 'weaponPlus2', 'periaptWounds'];
 
 /** Gold for winning room `id`: 20 plus 10 a column deeper, twice that for a boss. */
 export function goldFor(id) {

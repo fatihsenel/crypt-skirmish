@@ -31,13 +31,33 @@ function spellTarget(game, cmd) {
 const fail = (reason) => ({ ok: false, reason });
 
 /**
+ * Does the AI play `unit`'s turn (else it waits for commands)? The heroes take commands, a Bone
+ * Servant (rules 13) doesn't. In Versus (`game.versus`, set by the co-op fight) a player commands
+ * the monsters too, all but those not yet aware of the party, routed or turned ones and the
+ * called (they're the AI's). Decided once a turn, at its start, so every device and every
+ * replay agrees even if the monster wakes or breaks mid-turn.
+ */
+export function aiTurn(game, unit) {
+  if (unit.team === 'heroes') return !!unit.servant;
+  if (!game.versus) return true;
+  const now = () => unit.team !== 'monsters' || !!unit.unaware || !!unit.routed || !!unit.turned || !!unit.summoned;
+  if (unit !== game.current) return now(); // another figure's: as things stand
+  const at = `${game.round}.${game.turn}`;
+  const memo = (game.versusTurn ??= { at: null, ai: true });
+  if (memo.at !== at) Object.assign(memo, { at, ai: now() });
+  return memo.ai;
+}
+
+/**
  * Carry out one of the player's commands for the unit whose turn it is.
  * Commands: move {x, z}, attack {target, attack}, shove {target, push?}, grapple {target}, help {target},
  * feed {target} (give a potion), chest {x, z}, brazier {x, z}, lever {x, z},
  * action {id, attack?, spell?} (attack or spell: Ready's pick),
  * flask {target}, caltrops {x, z}, torch {x, z, spell?}, smash {x, z}, bar {x, z}, disarm {x, z},
  * owl {x, z}, free {x, z},
- * spell {id, unit | x, z, scroll?} (scroll: rules 10, the item read), smite, rebuke, end. Returns the engine's result.
+ * spell {id, unit | x, z, scroll?} (scroll: rules 10, the item read), smite, rebuke, end,
+ * auto (Versus: the AI finishes a monster's turn, its { step, result }s in `steps`; the turn stays
+ * open for an end). Returns the engine's result.
  */
 export function applyCommand(game, cmd) {
   const u = game.current;
@@ -107,6 +127,11 @@ export function applyCommand(game, cmd) {
     case 'end':
       game.endTurn();
       return { ok: true };
+    case 'auto': { // Versus: the AI plays the rest of a monster's turn (a pass, the timer, a player gone)
+      if (u.team !== 'monsters') return fail('Only a monster’s turn can be left to the dungeon');
+      const steps = [...monsterTurn(game, u)];
+      return { ok: true, steps };
+    }
     default:
       return fail(`Unknown command "${cmd.type}"`);
   }
@@ -162,7 +187,7 @@ export function replayFight(game, log) {
   let check = null;
   while (!game.over) {
     const u = game.current;
-    if (u.team !== 'heroes' || u.servant) { // a Bone Servant (rules 13) acts on its own
+    if (aiTurn(game, u)) { // the monsters (but in Versus) and a Bone Servant (rules 13) act on their own
       for (const s of monsterTurn(game, u)) void s;
       game.endTurn();
       continue;

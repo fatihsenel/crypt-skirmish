@@ -47,7 +47,7 @@ describe('animations', () => {
     const apply = replay.slice(replay.indexOf('export function applyCommand'));
     const kinds = new Set([...apply.slice(0, apply.indexOf('\n}\n')).matchAll(/case '(\w+)':/g)].map((m) => m[1]));
     const shown = cases('playStep');
-    const silent = ['smite', 'rebuke', 'end']; // toggles and the end of a turn: nothing to show
+    const silent = ['smite', 'rebuke', 'end', 'auto']; // toggles and the end of a turn: nothing to show; Versus's auto is its steps, each played by playCommand in main.js
     expect([...kinds].filter((k) => !shown.has(k) && !silent.includes(k))).toEqual([]);
   });
 

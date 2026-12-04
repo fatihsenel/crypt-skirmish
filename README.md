@@ -362,6 +362,20 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   each room. The library gives the pedlar a second scroll, then copies scrolls for a third less,
   then sends each hero who can read one a free scroll at each act's end. Not in the Endless
   Crypt; a New Game+ run starts with the village in ruins. In a run together it's a vote.
+- **The guild hall:** in camp (Guild hall), heroes beyond the party's four wait on a bench.
+  - Hire one for 60 gold: a place's class, two levels below the party (level 3 at least), with
+    no gear. Swap a benched hero for the one in their place between rooms; the place's bonds
+    go with the one leaving. A hero joining under the party's level catches up after the next won room.
+  - Send a benched hero on a job off the map: clear the old road (gold), gather moonwort
+    (potions), guard a salt caravan (more gold), rob a barrow and burn the cult's tower (gold and
+    a piece of gear). A job takes one to three won rooms; then the hero rolls a d20 plus an
+    ability and proficiency against its DC. A pass pays in full; a miss pays half and the hero
+    comes home hurt, out of work until a long rest (a rebuilt temple mends them after a room).
+  - The hall starts with room for two, one out at a time; 150 gold makes it four on the bench and
+    two out with the barrow on the board, 300 more three out and the tower.
+  - In Grave mode a benched hero can take a dead hero's place, and the barrow and the tower are
+    deadly: missing by 5 or more, the hero doesn't come back and goes on the memorial.
+  - Not in the Endless Crypt or a run together.
 - **Stops with no fight:** three side trips on the map, each one choice and no dice. Visit one
   on the way, or walk past it; the fork after it is still there.
   - The Wounded Pilgrim (after the Crypt): give up a potion and he finds you after the Sanctum
@@ -467,6 +481,11 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
     the host's way. Each player hands out gear, picks and styles for their own heroes; anyone
     may trade with the pedlar from the shared gold; rebuilding the village is a vote. The relay keeps the run for a month: Play
     together's Back to the run, under the same name, takes up your old place and heroes.
+  - **Versus:** one player is the dungeon and the rest lead the heroes, in one fight. The
+    dungeon's player sees the whole room and commands every monster that knows the party is
+    there, with the same buttons a hero has; sleeping, routed, turned and called monsters act on
+    their own. Dungeon plays hands the rest of a monster's turn to the usual monster AI, and so
+    does a monster's turn left past 45 seconds. Each side's banner tells the result its own way.
 - **Daily crypt:** one room a day, the same for everyone. Your best result and win streak are
   kept. Win it and Copy result puts a short summary on the clipboard (on a phone, the share
   sheet); a won campaign has the same button. Watch your best replays the day's fastest win
@@ -1256,6 +1275,8 @@ src/
   ui/critPanel.js    a critical hit as a moment's comic panel (styles/flourish.css)
   ui/bossCard.js     a named foe's title card: an ink banner with its portrait, name and title (with styles/flourish.css,
                      which also styles damage numbers by kind and in brushed ink)
+  game/guild.js      the guild hall: the bench, hiring and swapping, jobs off the map
+  ui/guild.js        the guild hall's panel, opened from camp (styles/guild.css)
   ui/coop.js         Play together's lobby: the room, the players, the fight or run and who plays which hero
   game/coopRun.js    Play together's whole run: camp steps and fights from one log, rebuilt on joining
   threats.js         threat zones: the T toggle and a monster's reach from its portrait

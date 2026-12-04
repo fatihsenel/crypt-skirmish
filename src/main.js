@@ -14,8 +14,9 @@ import { completeFight } from './game/settle.js';
 import { splitPotions } from './game/potions.js';
 import { pendingScene, sceneProblem, takeScene } from './game/story.js';
 import { raiseHero, recruitHero, livingCodes } from './game/grave.js';
+import { restBench } from './game/guild.js';
 import { Heirlooms } from './ui/heirlooms.js';
-import { applyCommand, monsterTurn, heroFell, replayFight, fightCheck, newSeed } from './game/replay.js';
+import { applyCommand, monsterTurn, heroFell, replayFight, fightCheck, newSeed, aiTurn } from './game/replay.js';
 import { key } from './game/grid.js';
 import { signed, seeded } from './game/dice.js';
 import { SPELLS, ACTIONS } from './game/abilities.js';
@@ -64,7 +65,7 @@ import { installDebug, sampleVictory } from './debug.js';
 import { saveLoaded } from './offline.js';
 import { track, setStats, runEvent, abandonEvent, continueEvent, leftEvent, takeInput, perfEvent } from './stats.js';
 import {
-  buildEvent, tradeEvent, townEvent, scoutEvent, bountyEvent, floorEvent, diveEndEvent, coopEvent, settingsEvent,
+  buildEvent, tradeEvent, townEvent, scoutEvent, bountyEvent, floorEvent, diveEndEvent, coopEvent, settingsEvent, versusEndEvent, guildEvent, missionEvents,
   levelUpEvent, relicEvent, restEvent, diveStartEvent, installedEvent, usedEvent,
 } from './statsEvents.js';
 import { replayRate as barRate, replayGate as barGate, replayLabel as barLabel, replayPlay as barPlay, replaySpeed, replayProgress as barProgress } from './ui/replayBar.js';
@@ -98,7 +99,22 @@ watchCampExtras((id) => {
   camp.show(campaign);
   if (s) announce(s.result === 'ambush' ? 'Unseen: the party will strike first.' : 'Spotted: the room will be awake.');
   if (s) track(...scoutEvent(id, s.result));
+}, (button) => { // the guild hall (game/guild.js, ui/guild.js): a run alone only
+  if (coop?.run || !campaign) return;
+  sfx.ui();
+  import('./ui/guild.js').then(({ Guild }) => {
+    guildPanel ??= new Guild(() => campaign, (next, sound, event) => {
+      campaign = next;
+      writeSave(campaign);
+      if (event) track(...guildEvent(...event));
+      if (sound === 'chest') sfx.chest();
+      else sfx.ui();
+      camp.show(campaign);
+    });
+    guildPanel.open(button);
+  });
 });
+let guildPanel = null;
 
 // All levels share one size, so the stage is set up once.
 const stage = createStage(document.getElementById('stage'), {
@@ -642,6 +658,7 @@ function enterRoom(id) {
   }
   if (NODES[id].kind === 'rest') {
     campaign = takeRest(campaign, id);
+    restBench(campaign); // the guild's bench rests too (game/guild.js)
     writeSave(campaign);
     track(...restEvent(id));
     sfx.heal();
@@ -681,6 +698,7 @@ function leaveRoom() {
   } else {
     const b = bountyEvent(nodeId, report.bounty);
     if (b) track(...b);
+    for (const e of missionEvents(report.guild)) track(...e); // the guild's heroes home from jobs
   }
   if (report.relic) track(...relicEvent(report.relic, nodeId));
   for (const l of report.levelUps) track(...levelUpEvent(classOf(l.code, state.party[l.code]), l.level));
@@ -852,7 +870,7 @@ const unseen = (u) => u.team === 'monsters' && !!view(u) && !inView(tileOf(view(
 function updateVision(force = false) {
   if (!game || !board) return;
   const grid = game.grid;
-  if ((game.over && ended) || revealed) {
+  if ((game.over && ended) || revealed || dungeonSide()) {
     // The fight is decided (or __debug.reveal()): lift the fog (the stairs, who was lurking where).
     if (visionSig === 'over') return;
     visionSig = 'over';
@@ -1033,6 +1051,7 @@ const anim = createAnimations({
   game: () => game, board: () => board, selected: () => selected, busy: () => busy, touching: () => controls.touching,
   killer: (u) => killers.get(u), lastBlow: (at) => lastBlow(at), stairCamera: (step, unit, ms) => stairCamera(step, unit, ms), views: () => views,
   // A friend's hero in co-op is played like a replay: no throwing their dice for them.
+  isHeroTurn: () => isHeroTurn(),
   autoplaying: () => debugAutoplay, replaying: () => !!replay || (!!coop && !!game?.current && !coopMine(game.current)),
 });
 const { play, damageReaction, throwsOwn } = anim;
@@ -1097,6 +1116,7 @@ function startFight(resume, watch = null) {
   const scout = (from ? from.scout : !daily && scoutFor(campaign, nodeId)) || null;
   const sc = scout ? { scout } : {};
   game = new Game(level, { party, difficulty: runDifficulty(difficulty, tier), rng: seeded(seed), relics, bonds, rules, scout });
+  game.versus = !!(coop && !coop.run && coop.fight?.versus); // Versus: a player commands the monsters (replay.js aiTurn)
   fight = daily || challenge || watch || coop ? null : { node: nodeId, seed, ...ru, log: [], check: null, explored: [], seen: [], ...sc, ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }) };
   if (!watch) record = { node: nodeId, seed, ...ru, ...sc, party: structuredClone(party), difficulty, ...(tier && { tier }), ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }), log: resume ? [...resume.log] : [] };
   feats = { maxHit: 0, sneaks: 0, stayDown: false, held: false, coals: false, pinned: false, teamwork: false, edge: false };
@@ -1238,6 +1258,7 @@ function startFight(resume, watch = null) {
   hud.unknown = (u) => u.team === 'monsters' && !seenIds.has(u.id);
   hud.portrait = (u) => portraits.get(u);
   hud.hidden = (u) => unseen(u);
+  hud.commands = (u) => commanded(u); // a hero, or in Versus an aware monster
   hud.reset();
   hud.levelIntro(level, party.F.level);
   if (resume) hud.log(`The fight picks up where you left it: round ${game.round}.`, 'sys');
@@ -1668,7 +1689,17 @@ function restoreBoard(saved) {
 }
 
 function isHeroTurn() {
-  return game && !replay && !game.over && !camp.open && heroCommands(game.current) && (!coop || coopMine(game.current));
+  return game && !replay && !game.over && !camp.open && commanded(game.current) && (!coop || coopMine(game.current));
+}
+
+/** Is `u`'s turn played by commands: a hero's, or in Versus an aware monster's (replay.js aiTurn)? */
+function commanded(u) {
+  return !!u && !!game && !aiTurn(game, u);
+}
+
+/** Versus: does this device play the monsters? Then it sees the whole room, as the dungeon does. */
+function dungeonSide() {
+  return !!(game?.versus && coop && coop.fight?.versus === coop.link.you);
 }
 
 /** A party member, played by commands (rules 13: a Gravecaller's Bone Servant is on the heroes' side but acts on its own). */
@@ -1777,8 +1808,8 @@ async function onTurnStart(unit) {
     else await runMonsterTurn(unit);
     return;
   }
-  if (heroCommands(unit)) hud.beginTurn(unit, () => false, true); // open while they act
-  if (coop && heroCommands(unit)) {
+  if (commanded(unit)) hud.beginTurn(unit, () => false, true); // open while they act
+  if (coop && commanded(unit)) {
     await null; // the command that ended the last turn has its place in the log now (command)
     if (game?.current !== unit) return;
     coop.turn = { unit, since: Date.now() };
@@ -1819,7 +1850,7 @@ async function onTurnStart(unit) {
       });
     }
   }
-  if (!heroCommands(unit) || debugAutoplay) await runMonsterTurn(unit);
+  if (!commanded(unit) || debugAutoplay) await runMonsterTurn(unit);
 }
 
 // --- threat zones: where the monsters in sight could strike next turn ------------------
@@ -1915,6 +1946,7 @@ async function checkGameOver() {
     bannerSkull('chatter');
   }
   hud.banner(game.over, end.banner);
+  if (game.versus) versusBanner();
   if (coop) coopBanner(end.final);
   if (coop?.run) coopPull(); // camp steps that came in meanwhile
   if (end.banner.ease && !coop) track('ease-offered', { room: nodeId, difficulty: campaign.difficulty });
@@ -2170,6 +2202,7 @@ async function replayHeroTurn(unit) {
 // replay. If the relay refuses one of ours (someone was quicker, a takeover), this device
 // rebuilds the fight from the relay's log. See src/coop.js and worker/src/room.js.
 const TURN_MS = 90_000; // a hero's turn, then it ends on its own
+const MONSTER_TURN_MS = 45_000; // Versus: a monster's (there are many), then the dungeon plays it
 const TAKEOVER_MS = 15_000; // a player gone this long: the host plays their heroes
 const GRACE_MS = 45_000; // past the turn's time: a friend ends it for a player whose device stalled
 // (wide, as each device starts the clock when it gets there: monster turns play at each one's speed)
@@ -2195,7 +2228,12 @@ lobby.bar.addEventListener('click', () => lobby.show(lobby.bar));
 
 /** Is hero `u` played on this device (its seat is ours and the room is reachable)? */
 function coopMine(u) {
-  return coop.link.status === 'open' && !coop.link.watch && coop.link.seat(u.slot) === coop.link.you;
+  return coop.link.status === 'open' && !coop.link.watch && coopSeat(u) === coop.link.you;
+}
+
+/** Who plays `u`: a hero's seat, or in Versus the monsters' player. */
+function coopSeat(u) {
+  return u.team === 'monsters' ? coop.fight?.versus : coop.link.seat(u.slot);
 }
 
 // Pressing P during a co-op fight drops a tactical ping beacon on the hovered tile for all players.
@@ -2223,7 +2261,7 @@ function startCoop(link, room) {
   saving = false;
   daily = null;
   challenge = null;
-  track(...coopEvent(!!f.run, room.players?.length ?? 0));
+  track(...coopEvent(!!f.run, room.players?.length ?? 0, !!f.versus));
   if (f.run) lobby.remember(link.code); // a run's room, to come back to
   else if (lobby.savedRun() === link.code) lobby.remember(null); // this room holds no run now
   if (f.run) { // a whole run: built from the relay's log, camp steps and fights alike
@@ -2505,7 +2543,7 @@ async function coopRemoteTurn(unit) {
       if (cmd.type === 'end') return false;
       hud.turnNote(stepNote(cmd));
       try {
-        await play(unit, cmd.type, r);
+        await playCommand(unit, cmd, r);
       } catch (err) {
         if (game === g) console.error(err);
       }
@@ -2549,8 +2587,15 @@ function coopTick() {
   const u = game?.current;
   // A hero's turn that went elsewhere (handed away, or played for us while we were gone): play
   // it from the relay. And one handed to us mid-turn is ours once the relay's commands run out.
-  if (heroCommands(u) && link.status === 'open' && !game.over && !replay && !coop.remote && !busy
+  if (commanded(u) && link.status === 'open' && !game.over && !replay && !coop.remote && !busy
     && (!coopMine(u) || link.log.length > coop.at)) coopRemoteTurn(u);
+  // Versus: the monsters' player gone a while, the host's device lets the dungeon play their turns.
+  const ghost = game?.versus && commanded(u) && u.team === 'monsters' ? coop.fight.versus : null;
+  if (ghost && link.host && ghost !== link.you && !link.isOn(ghost) && now - (coop.gone.get(ghost) ?? now) > TAKEOVER_MS
+    && link.status === 'open' && !game.over && coop.remote === u && link.log.length === coop.at && coop.forced !== coop.at) {
+    coop.forced = coop.at;
+    link.command({ type: coop.log[coop.at - 1]?.type === 'auto' ? 'end' : 'auto' }, coop.at);
+  }
   coopDecide();
   let text;
   if (link.status !== 'open') text = LOST_TEXT;
@@ -2561,18 +2606,19 @@ function coopTick() {
     text = `${link.code} · ${voted ? `${voted} of ${here.length} voted` : 'time to vote'}`;
   } else if (!game || game.over) text = `Room ${link.code}`;
   else if (u?.servant) text = `${u.name}’s turn`;
-  else if (u?.team !== 'heroes') text = 'The monsters’ turn';
+  else if (!commanded(u)) text = 'The monsters’ turn';
   else {
-    const who = link.seat(u.slot);
+    const who = coopSeat(u);
     const since = coop.turn?.unit === u ? coop.turn.since : now;
-    const left = Math.max(0, TURN_MS - (now - since));
+    const left = Math.max(0, (u.team === 'monsters' ? MONSTER_TURN_MS : TURN_MS) - (now - since));
     const secs = Math.ceil(left / 1000);
     const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     const mine = who === link.you;
     text = `${u.name}: ${mine ? 'your turn' : `${link.playerName(who)}’s turn${link.isOn(who) ? '' : ' (away)'}`} · ${clock}`;
     if (mine && !left && isHeroTurn() && !busy) {
       hud.toast(`Time’s up: ${u.name}’s turn ends.`);
-      endHeroTurn();
+      if (u.team === 'monsters') dungeonPass(); // the dungeon finishes it
+      else endHeroTurn();
     } else if (!mine && now - since > TURN_MS + GRACE_MS && coop.remote === u
       && link.log.length === coop.at && coop.forced !== coop.at) {
       // Their device stalled (or they walked off mid-throw): any friend ends the turn for them.
@@ -2585,6 +2631,29 @@ function coopTick() {
 }
 setInterval(coopTick, 1000);
 document.addEventListener('grave-drawn', () => coop?.run && coopMarks()); // the fallen's Raise buttons come late (ui/grave.js)
+
+/** Versus: the banner says which side won, to each player from their side. */
+function versusBanner() {
+  const party = game.over === 'victory';
+  if (coop.link.host && !game.versusTracked) { // one count a match, from the host's device
+    game.versusTracked = true;
+    track(...versusEndEvent(coop.fight.node, party ? 'party' : 'dungeon', game.round));
+  }
+  const dungeon = dungeonSide();
+  const rounds = `${game.round} round${game.round === 1 ? '' : 's'}`;
+  const who = coop.link.playerName(coop.fight.versus);
+  document.getElementById('banner-title').textContent = dungeon ? party ? 'Your room falls' : 'The dungeon wins' : party ? 'The party wins' : 'The dungeon wins';
+  if (dungeon) { // the party's XP and finds aren't the dungeon's; its blows are the party's wounds
+    document.getElementById('banner-spoils')?.setAttribute('hidden', '');
+    document.querySelector('#banner-tiles .tile-xp')?.remove();
+    const label = (cls, text) => { const dt = document.querySelector(`#banner-tiles .tile-${cls} dt`); if (dt) dt.textContent = text; };
+    label('dealt', 'Taken');
+    label('took', 'Dealt');
+  }
+  document.getElementById('banner-text').textContent = dungeon
+    ? party ? `The party cleared your room in ${rounds}. Set the next trap better.` : `Your monsters brought the party down in ${rounds}.`
+    : party ? `You beat ${who}’s monsters in ${rounds}.` : `${who}’s monsters brought the party down in ${rounds}.`;
+}
 
 /** The end banner in co-op: the host plays again or goes back to the lobby; the others can leave. */
 function coopBanner(final) {
@@ -2617,6 +2686,28 @@ function endHeroTurn() {
   command({ type: 'end' });
 }
 
+/** A command's animation: an `auto` (Versus) plays the AI's steps one after another. */
+async function playCommand(unit, cmd, r) {
+  if (cmd.type !== 'auto') return play(unit, cmd.type, r);
+  const g = game;
+  for (const { step, result } of r.steps) {
+    if (!result.ok) continue;
+    hud.turnNote(stepNote(step));
+    await play(unit, step.type, result);
+    if (game !== g) return;
+    syncStatus();
+    await wait(180);
+  }
+}
+
+/** Versus: the dungeon plays the rest of this monster's turn, then ends it (a pass, or time's up). */
+async function dungeonPass() {
+  if (!isHeroTurn() || busy || game.current.team !== 'monsters') return;
+  const u = game.current;
+  const r = await heroCommand({ type: 'auto' });
+  if (r?.ok && game?.current === u && !game.over && !busy) endHeroTurn();
+}
+
 /**
  * The player's command for the hero whose turn it is: resolve it, save it, then play it
  * back with input locked. Every hero action goes through here (see replay.js).
@@ -2636,7 +2727,7 @@ async function heroCommand(cmd) {
   hovered = null;
   refresh();
   try {
-    await play(u, cmd.type, r);
+    await playCommand(u, cmd, r);
   } catch (err) {
     // A broken animation must never leave the controls locked: the rules already applied.
     console.error(err);
@@ -2733,6 +2824,11 @@ function choose(choice) {
   if (choice.kind === 'readySpell') { // or a spell, its slot spent now
     selected = null;
     heroCommand({ type: 'action', id: 'ready', spell: choice.id });
+    return;
+  }
+  if (choice.kind === 'dungeon') { // Versus: the AI plays the rest of this monster's turn
+    selected = null;
+    dungeonPass();
     return;
   }
   if (choice.kind === 'smite') {
@@ -2918,6 +3014,7 @@ async function raceFlames(g, b, tiles) {
 }
 
 installDebug({
+  isHeroTurn,
   game: () => game,
   board: () => board,
   threatState: () => ({ on: threats.on, focus: threats.focus }),

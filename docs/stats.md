@@ -34,7 +34,10 @@ player.
 | `achievement` | An achievement unlocked | `id` |
 | `endless-floor` | An Endless Crypt floor cleared | `floor` (the next one), `gen` |
 | `dive-end` | An Endless dive over | `floor`, `how` (fallen, ended) |
-| `coop-start` | Play together begins a fight or a run | `kind` (fight, run), `players` |
+| `coop-start` | Play together begins a fight or a run | `kind` (fight, run, versus), `players` |
+| `versus-end` | A Versus match over, from the host's device | `room`, `winner` (party, dungeon), `rounds` |
+| `guild` | A guild hall step | `what` (hire, swap, send, expand), `choice` (the class, the job or the hall's stage) |
+| `mission` | A guild hero home from a job | `mission`, `result` (pass, miss, died) |
 | `settings` | Once a visit, a minute in | `speed`, `motion`, `glow`, `text`, `sound` (off, low, full), `music`, `rolls`, `throwDice`, `colorblind`, `bubbles`, `standalone` (played as an installed app) |
 | `level-up` | A hero reaches a new level (one event a level) | `cls`, `level` |
 | `relic` | A boss's relic won | `relic`, `room` |
@@ -42,7 +45,7 @@ player.
 | `hero-died` | Grave mode: a hero dead for good | `cls`, `room` |
 | `dive-start` | A new Endless dive | `gen` |
 | `installed` | The game installed as an app | none |
-| `used` | A tool's first press in a visit (a click or tap, not its key) | `what` (undo, threats, log, log-filter, floor, turn, photo, photo-blur, photo-save, settings, runs, achievements, bestiary, leaderboard, town, pedlar, copy-log, replay-step) |
+| `used` | A tool's first press in a visit (a click or tap, not its key) | `what` (undo, threats, log, log-filter, floor, turn, photo, photo-blur, photo-save, settings, runs, achievements, bestiary, leaderboard, town, pedlar, guild, copy-log, replay-step) |
 | `error` | A crash in the game's own code, up to 3 a visit, each place once | `type` (TypeError, …), `file`, `line`, `col`, `browser` (chrome, safari, firefox, edge, samsung, other) |
 
 `party` is the class letters in hero order: F W R C, with P (Paladin), K (Warlock),

@@ -74,7 +74,10 @@ const TALLY_EVENTS = {
   achievement: ['id'],
   'endless-floor': ['floor', 'gen'],
   'dive-end': ['floor', 'how'],
-  'coop-start': ['kind', 'players'],
+  'coop-start': ['kind', 'players'], // kind: fight, run or versus
+  'versus-end': ['room', 'winner', 'rounds'],
+  guild: ['what', 'choice'], // the guild hall: hire, swap, send, expand
+  mission: ['mission', 'result'], // a guild job come home: pass, miss, died
   settings: ['speed', 'motion', 'glow', 'text', 'sound', 'music', 'rolls', 'throwDice', 'colorblind', 'bubbles', 'standalone'],
   'level-up': ['cls', 'level'],
   relic: ['relic', 'room'],

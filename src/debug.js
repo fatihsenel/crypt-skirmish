@@ -8,6 +8,7 @@ import { levelById } from './game/maps.js';
 import { storyOutro } from './game/story.js';
 import { partyAt } from './game/daily.js';
 import { tileFromEvent } from './input.js';
+import { nextMonsterStep } from './game/ai.js';
 
 /**
  * ?victory: the banner arguments for the won-campaign screen of a made-up run, to try Save
@@ -74,6 +75,10 @@ export function installDebug(app) {
     coop: app.coop,
     lobby: app.lobby,
     busy: app.busy,
+    /** Is it a turn this device commands (a hero's, or in Versus a monster's)? */
+    isHeroTurn: () => !!app.isHeroTurn?.(),
+    /** What the AI would do next with the current figure (scripted play of either side). */
+    nextStep: (u = app.game()?.current) => nextMonsterStep(app.game(), u, {}),
     fightCheck: app.fightCheck,
     win: () => felled(app, 'monsters'),
     /** Lift the fog of war until the next fight (for screenshots). */

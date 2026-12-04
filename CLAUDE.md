@@ -443,6 +443,14 @@ server on 5173.
   and a host on newer rules than a guest is refused on the guest's side. Test it with several
   headless Chromes (each its own player: the id is per tab, in sessionStorage) against
   `npm run coop-relay`.
+  Versus is a one-fight co-op whose `fight.versus` is the dungeon's player id (the lobby's
+  `draft.monsters`): `game.versus` on every device, `aiTurn` in `game/replay.js` decides once a turn
+  (memo `game.versusTurn`) which monsters the AI plays (unaware, routed, turned, summoned) and which
+  are commanded; `replayFight` and `commanded(u)` in `main.js` follow it. A monster's `auto` command
+  runs the AI's steps without ending the turn (`playCommand` draws them); `dungeonPass` sends it and
+  an `end` (the Dungeon plays button, `MONSTER_TURN_MS`, or the host's takeover). `coopSeat` gives
+  monsters to that player, `dungeonSide()` lifts the fog for them, `versusBanner` words the end. Only
+  the device whose turn it is throws the d20 (`throwsOwn` asks `app.isHeroTurn()`).
 - Input lives in `src/controls.js`: mouse, touch and the arrow-key cursor (`stepTile` in
   `input.js`), which reuses the hover tile. Enter picks a tile and Enter again acts, like a
   second tap (`enterStep`). A move click on a party member picks the free tile behind it
@@ -566,6 +574,15 @@ server on 5173.
   waits for the fall (`this.fell`), greys the body to stone (`stoneSkin` in `render/stone.js`,
   swapping maps only, so no shader recompiles), raises `soulFx` with `sfx.soul`, then
   `board.graveCandle` leaves a candle (a flame card with no light, in the tile's cell).
+- **Guild hall:** `game/guild.js` (`state.guild`: `stage`, `bench`, `hired`; read through
+  `guildOf`, which checks it, since `parseSave` is on the title's budget). A benched hero is a
+  party record with its place's `code` (`away: { id, left }` on a job, `hurt`). `hire`, `swap`
+  (drops the place's bonds; a dead hero's record is left out), `send` and `expand` are camp
+  steps; `returnMissions` from `completeFight` brings jobs home (`report.guild`, its d20 a
+  `hash` of the run) and `restBench` goes with `restParty`. A new job is a `MISSIONS` entry.
+  The panel is `ui/guild.js` (`styles/guild.css`), opened by `#camp-guild`, which
+  `decorateCamp` adds beside the village; the report's lines are `missionLine` there. Not in the
+  Endless Crypt or a run together; no `RULES` bump (fights only see the four in the party).
 - **Stop with no fight:** a node of `kind: 'event'` in `NODES`, its words and options in
   `EVENTS`, and its rule in `takeEvent` and `eventProblem` (`game/campaign.js`); the camp
   draws its options as buttons (`data-enter="altar:offer"`) and `EVENT_NEWS` in `camp.js` says

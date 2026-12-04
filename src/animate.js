@@ -451,7 +451,8 @@ export function createAnimations(app) {
   }
 
   /** An attack on a hero's own turn, which the player throws (Settings can turn it off). */
-  const throwsOwn = (r) => settings.throwDice && !app.autoplaying() && !app.replaying() && r.attacker.team === 'heroes'
+  // Only the player whose turn it is throws (a friend's hero in co-op rolls on its own; in Versus the dungeon's player throws for the monsters).
+  const throwsOwn = (r) => settings.throwDice && !app.autoplaying() && !app.replaying() && app.isHeroTurn()
     && app.game().current === r.attacker && !unseen(r.attacker);
 
   /**

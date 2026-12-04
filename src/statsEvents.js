@@ -28,8 +28,17 @@ export const achievementEvents = (awards = []) => awards.filter((a) => a?.id).ma
 export const floorEvent = (floor, gen) => ['endless-floor', { floor, gen: gen ?? 1 }];
 export const diveEndEvent = (floor, how) => ['dive-end', { floor, how }];
 
-/** Play together began: a whole run or one fight, and how many in the room. */
-export const coopEvent = (run, players) => ['coop-start', { kind: run ? 'run' : 'fight', players }];
+/** Play together began: a whole run, one fight or a Versus match, and how many in the room. */
+export const coopEvent = (run, players, versus = false) => ['coop-start', { kind: run ? 'run' : versus ? 'versus' : 'fight', players }];
+
+/** A Versus match over (sent by the host's device only): which side won, in how many rounds. */
+export const versusEndEvent = (room, winner, rounds) => ['versus-end', { room, winner, rounds }];
+
+/** A step in the guild hall: `what` hire, swap (choice: the class), send (the job) or expand (the stage). */
+export const guildEvent = (what, choice) => ['guild', { what, choice }];
+
+/** Heroes home from guild jobs (a won room's `report.guild`): each job and how it went, no names. */
+export const missionEvents = (back = []) => back.map((r) => ['mission', { mission: r.mission, result: r.died ? 'died' : r.success ? 'pass' : 'miss' }]);
 
 /**
  * The settings as they stand, once a visit: which way players turn them. Volumes go as 'off',
@@ -69,7 +78,7 @@ export const USED = {
   undo: 'undo', 'threats-toggle': 'threats', 'log-toggle': 'log', 'floor-toggle': 'floor', 'turn-toggle': 'turn',
   'photo-toggle': 'photo', 'photo-blur': 'photo-blur', 'photo-save': 'photo-save', 'settings-toggle': 'settings',
   'title-runs': 'runs', 'title-achievements': 'achievements', 'title-bestiary': 'bestiary', 'camp-bestiary': 'bestiary',
-  'title-daily-board': 'leaderboard', 'title-weekly-board': 'leaderboard', 'camp-town': 'town', 'camp-trade': 'pedlar',
+  'title-daily-board': 'leaderboard', 'title-weekly-board': 'leaderboard', 'camp-town': 'town', 'camp-trade': 'pedlar', 'camp-guild': 'guild',
   'copy-log': 'copy-log', 'log-only': 'log-filter', 'replay-step': 'replay-step',
 };
 /** A button's `used` event, the first time in a visit (`seen` remembers), or null. */

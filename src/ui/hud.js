@@ -1363,7 +1363,8 @@ export class Hud {
     if (!u) return;
     const switched = u.id !== this.barUnit;
     this.barUnit = u.id;
-    const mine = u.team === 'heroes' && !u.servant && !game.over; // a Bone Servant acts on its own
+    // Played by commands: a hero (a Bone Servant acts on its own), or in Versus a monster (`commands`, from main.js).
+    const mine = (this.commands ? this.commands(u) : u.team === 'heroes' && !u.servant) && !game.over;
     if (!mine && !game.over && this.hidden?.(u)) {
       this.setHtml($('#who'), `<div class="who-name monsters">${this.unknown?.(u) ? '???' : esc(u.name)} <small>out of sight</small></div>
         <div class="stats"><span>Somewhere in the dark…</span></div>`);
@@ -1749,6 +1750,14 @@ export class Hud {
       }
     }
 
+    // Versus: a monster's turn can be left to the dungeon (its AI plays the rest and ends it).
+    if (u.team === 'monsters') {
+      acts.unshift(button({
+        kind: 'dungeon', id: 'dungeon', name: 'Dungeon plays', cls: 'act',
+        sub: 'the AI finishes this turn',
+        tip: { kind: 'Versus · ends the turn', desc: 'The dungeon plays the rest of this monster’s turn the way it would against a solo party, then ends it. Handy for the small fry.' },
+      }));
+    }
     // Open while the player wants it, or while one of its moves is picked.
     const open = this.moreOpen || more.some((b) => b.includes(' selected"'));
     if (more.length) {
@@ -1834,7 +1843,7 @@ export class Hud {
       this.handlers.onChoose({ kind: 'readySpell', id });
     }
     else if (kind === 'attack') this.handlers.onChoose({ kind, attack: this.current.attacks[Number(id)] });
-    else if (['shove', 'push', 'grapple', 'help', 'feed', 'flask', 'caltrops', 'snare', 'torch', 'light', 'smash', 'bar', 'disarm', 'owl', 'free', 'ready', 'smite', 'rebuke'].includes(kind)) this.handlers.onChoose({ kind });
+    else if (['shove', 'push', 'grapple', 'help', 'feed', 'flask', 'caltrops', 'snare', 'torch', 'light', 'smash', 'bar', 'disarm', 'owl', 'free', 'ready', 'smite', 'rebuke', 'dungeon'].includes(kind)) this.handlers.onChoose({ kind });
     else if (kind === 'spell' || kind === 'action') this.handlers.onChoose({ kind, id });
     else if (kind === 'scroll') this.handlers.onChoose({ kind: 'spell', id: ITEMS[id].spell, scroll: id }); // rules 10
   }

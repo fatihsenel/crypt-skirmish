@@ -11,6 +11,7 @@ import { stageOf } from './town.js';
 import { heskTends, TENDING } from './story.js';
 import { recordDeaths, livingCodes } from './grave.js';
 import { mergeBonds } from './bonds.js';
+import { returnMissions, restBench } from './guild.js';
 import { roomGoal, goalMet, partyExhaustion, PRESS_AFTER, PRESS_GOLD, MAX_EXHAUSTION } from './roomGoals.js';
 
 const clone = (s) => structuredClone(s);
@@ -142,11 +143,15 @@ export function completeFight(prev, id, game) {
     }
   }
   const spent = !!state.phylacterySpent;
-  if (longRest) restParty(state);
+  const guild = returnMissions(state, id); // the guild's heroes out on missions (game/guild.js)
+  if (longRest) {
+    restParty(state);
+    restBench(state);
+  }
   const phylactery = !spent ? null : longRest ? 'ready' : game.phylacteryUsed ? 'spent' : null;
   const { bonds, forged } = mergeBonds(state.bonds, game.bondGains);
   if (Object.keys(bonds).length) state.bonds = bonds;
-  return { state, report: { xp, gold, total: state.xp, levelUps, loot, potions, longRest, relic, phylactery, blessed, pilgrim, tended, town, forged, bounty, pressGold, exhausted } };
+  return { state, report: { xp, gold, total: state.xp, levelUps, loot, potions, longRest, relic, phylactery, blessed, pilgrim, tended, town, forged, bounty, pressGold, exhausted, guild } };
 }
 
 /**

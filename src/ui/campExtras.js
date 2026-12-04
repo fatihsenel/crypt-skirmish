@@ -7,6 +7,7 @@ import { NODES, heroUnit } from '../game/campaign.js';
 import { roomGoal, partyExhaustion, PRESS_AFTER, PRESS_GOLD } from '../game/roomGoals.js';
 import { scoutOf, scoutProblem, roomMonsters, SCOUT_DC } from '../game/scouting.js';
 import { ITEMS, attuned, ATTUNE_MAX } from '../game/items.js';
+import { guildProblem, MISSIONS, abilityName } from '../game/guild.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -51,15 +52,35 @@ function reportExtras(report) {
   const out = [];
   const b = report?.bounty;
   if (b) out.push(b.met ? `<b class="bounty-met">Bounty met</b> (${esc(b.text.toLowerCase())}): <b class="gold">+${b.gold} gold</b>.` : `Bounty missed (${esc(b.text.toLowerCase())}).`);
+  for (const r of report?.guild ?? []) out.push(missionLine(r));
   if (report?.pressGold) out.push(`Fought through exhaustion: <b class="gold">+${report.pressGold} gold</b>.`);
   if (report?.exhausted) out.push(`<b class="worn-note">The party is exhausted (level ${report.exhausted}):</b> ${esc(EXHAUSTION.slice(1, report.exhausted + 1).join('; '))}, until a long rest.`);
   return out.length ? `<p class="report-extra">${out.join(' ')}</p>` : '';
+}
+
+/** A guild hero home from a job (game/guild.js), for the camp's report. */
+function missionLine(r) {
+  const m = MISSIONS[r.mission];
+  const roll = `<small>(${esc(abilityName(m.ability))} ${r.d20} ${signed(r.bonus)} = ${r.d20 + r.bonus} vs DC ${r.dc})</small>`;
+  const job = `<i>${esc(m.name)}</i> ${roll}`;
+  if (r.died) return `<strong class="worn-note">${esc(r.name)} did not come back</strong> from ${job}.`;
+  const got = [r.gold ? `<b class="gold">+${r.gold} gold</b>` : '', r.potions ? `${r.potions} potions` : '', r.item ? esc(ITEMS[r.item].name) : ''].filter(Boolean).join(', ');
+  return r.success
+    ? `<strong>${esc(r.name)} is back</strong> from ${job}: ${got}.`
+    : `<strong>${esc(r.name)} came back hurt</strong> from ${job}, with half the pay: ${got}.`;
 }
 
 /** Fill in the camp's extras after a redraw. */
 export function decorateCamp(camp, { together = false } = {}) {
   const state = camp.state;
   if (!state) return;
+  // The guild hall's button, beside the village's (game/guild.js); not in a run together.
+  let guild = document.querySelector('#camp-guild');
+  if (!guild) {
+    document.querySelector('#camp-trade')?.insertAdjacentHTML('beforebegin', '<button id="camp-guild" type="button" data-guild>Guild<span class="wide"> hall</span></button>');
+    guild = document.querySelector('#camp-guild');
+  }
+  if (guild) guild.hidden = together || !!guildProblem(state);
   const report = document.querySelector('#camp-report');
   if (report && !report.querySelector('.report-extra')) report.insertAdjacentHTML('beforeend', reportExtras(camp.report));
   const gate = document.querySelector('#camp-room .room-gate:not(.rest)');
@@ -86,10 +107,12 @@ export function decorateCamp(camp, { together = false } = {}) {
   }
 }
 
-/** Presses on the camp's extras: the scout's button. */
-export function watchCampExtras(onScout) {
+/** Presses on the camp's extras: the scout's button and the guild hall's. */
+export function watchCampExtras(onScout, onGuild) {
   document.querySelector('#camp')?.addEventListener('click', (ev) => {
     const b = ev.target.closest?.('[data-scout]');
     if (b) onScout(b.dataset.scout);
+    const g = ev.target.closest?.('[data-guild]');
+    if (g) onGuild?.(g);
   });
 }
