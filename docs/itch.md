@@ -59,8 +59,9 @@ the butler API key as a repository secret.
   older than the necromancer at the bottom of it.
 - **Genre:** Strategy. **Tags:** tactics, turn-based, roguelike, dungeon-crawler, isometric,
   fantasy, 3D, singleplayer, multiplayer, co-op.
-- **Cover image:** 630 × 500 (a crop of `public/og-image.jpg` or a still from photo mode).
-- **Screenshots:** 3 to 5, 1280 × 720: a fight, a spell, the camp map, the title, a phone.
+- **Cover image:** `docs/itch/cover-630x500.png` (and its 1260 × 1000 double).
+- **Screenshots:** `docs/itch/screenshot-*.png`, 1920 × 1080, in page order: a fight with its odds, a
+  Fireball's saves, the minotaur in photo mode, the camp map, the phone, the title.
 - **Description:** what the README's opening says, the controls in short, and the credits
   below.
 - **Saves:** they stay in the browser that played (localStorage). Safari may keep a frame's
