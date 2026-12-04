@@ -27,6 +27,14 @@ From `worker/`:
 
 Until it's deployed, itch players can play alone, and those calls fail quietly.
 
+## Umami
+
+The itch build sends to the same Umami website as GitHub Pages (`ITCH_HOSTS` in `stats.js`
+lets its frame's hosts send, and the script's `data-domains` lists them). Its page views and
+events carry the hostname `html-classic.itch.zone` (or `html.itch.zone`), so in Umami a
+Hostname filter splits itch players from GitHub Pages ones; the referrer is the itch page. The
+weekly digest's tallies come from the GitHub Pages Worker only; the itch Worker keeps its own.
+
 ## Upload
 
 1. `npm run build:itch` → `crypt-skirmish-itch.zip` (about 3 MB, index.html at its top).

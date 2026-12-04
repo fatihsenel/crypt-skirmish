@@ -163,3 +163,7 @@ Change one thing at a time (a monster's HP, a room's map, a stop's price), run
 `npm run sim -- 300` to see that the sim agrees, and say what changed in the commit message so
 the next week's numbers can be read against it. Fight records from old saves and links stop
 replaying when the dice order changes (see CLAUDE.md).
+
+The itch.io build (docs/itch.md) sends to the same Umami website; filter by Hostname
+(`html-classic.itch.zone`, `html.itch.zone`) to see its players apart. Its tallies go to the
+itch Worker (`crypt-skirmish-itch`), not the one the digest reads.
