@@ -583,6 +583,16 @@ server on 5173.
   The panel is `ui/guild.js` (`styles/guild.css`), opened by `#camp-guild`, which
   `decorateCamp` adds beside the village; the report's lines are `missionLine` there. Not in the
   Endless Crypt or a run together; no `RULES` bump (fights only see the four in the party).
+- **Training yard:** `game/training.js` (the room, `TRAINING_ID`, found by `levelOf`, so on the
+  title's budget: keep it small) and `game/lesson.js` (`LESSON`: steps done by a command,
+  `lessonDone`, `lessonStep`; `LESSON_TIPS`, the tip each step stands for). `offersTraining` in
+  `enterRoom` asks once before `START_NODE` on a new run while tips are on (`tips.seen`'s
+  `training`); `startTraining` keeps the real campaign aside (`training.back`, `saving` off, the
+  Controls panel folded without remembering it, other tips silent through `tips.pick`) and
+  `leaveTraining` brings it back and enters the first room. `ui/coach.js` (`Coach`, styles in
+  `styles/coach.css`) is the offer and the card (left column under the controls on a wide
+  screen, else above the action bar; `body[data-lesson]` lights the button), fed by `heroCommand`
+  and `checkGameOver`. Its play stats are `lessonEvent`. No `RULES` bump: nothing is recorded.
 - **Stop with no fight:** a node of `kind: 'event'` in `NODES`, its words and options in
   `EVENTS`, and its rule in `takeEvent` and `eventProblem` (`game/campaign.js`); the camp
   draws its options as buttons (`data-enter="altar:offer"`) and `EVENT_NEWS` in `camp.js` says

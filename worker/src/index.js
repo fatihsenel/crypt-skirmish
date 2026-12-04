@@ -77,6 +77,7 @@ const TALLY_EVENTS = {
   'coop-start': ['kind', 'players'], // kind: fight, run or versus
   'versus-end': ['room', 'winner', 'rounds'],
   guild: ['what', 'choice'], // the guild hall: hire, swap, send, expand
+  lesson: ['step', 'how'], // the training yard: offered, each step done, skipped, finished
   mission: ['mission', 'result'], // a guild job come home: pass, miss, died
   settings: ['speed', 'motion', 'glow', 'text', 'sound', 'music', 'rolls', 'throwDice', 'colorblind', 'bubbles', 'standalone'],
   'level-up': ['cls', 'level'],

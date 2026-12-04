@@ -37,6 +37,7 @@ player.
 | `coop-start` | Play together begins a fight or a run | `kind` (fight, run, versus), `players` |
 | `versus-end` | A Versus match over, from the host's device | `room`, `winner` (party, dungeon), `rounds` |
 | `guild` | A guild hall step | `what` (hire, swap, send, expand), `choice` (the class, the job or the hall's stage) |
+| `lesson` | The training yard before the first room | `step` (offer, move, attack, end, spell, potion, win, again), `how` (train or skip for the offer; done, skip, won, lost) |
 | `mission` | A guild hero home from a job | `mission`, `result` (pass, miss, died) |
 | `settings` | Once a visit, a minute in | `speed`, `motion`, `glow`, `text`, `sound` (off, low, full), `music`, `rolls`, `throwDice`, `colorblind`, `bubbles`, `standalone` (played as an installed app) |
 | `level-up` | A hero reaches a new level (one event a level) | `cls`, `level` |

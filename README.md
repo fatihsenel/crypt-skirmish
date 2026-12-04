@@ -534,6 +534,11 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
 - **Tips for new players:** short hints the first time something matters, such as a brazier
   to tip, foes hunting out of sight (Ready), a hurt ally next to you, a dying hero, a chasm's
   edge to Push a foe over, or stairs to another floor. They can be turned off.
+- **Training yard:** before a new run's first room, a short fight (a fighter and a cleric
+  against two rats and a goblin) teaches by doing: a card names each step (move, attack, end
+  the turn, cast, drink a potion, win), lights the button it needs and ticks it off when done.
+  Nothing in it counts, and it can be skipped at any time. Offered once while tips are on;
+  turning tips back on offers it again.
 - **Offline and on your Home Screen:** once everything has loaded, the foot of the title says
   "Saved for offline play", and the game then opens without a signal. On an iPhone it says how
   to add it to the Home Screen (Share, then Add to Home Screen); in Chrome or Edge it has an
@@ -1144,6 +1149,7 @@ src/
     town.js          the village rebuilt between acts: its stages, costs and gifts
     grave.js         Grave mode: deaths kept between fights, the temple's raising, recruits
     endless.js       the Endless Crypt: floors made from a seed, the dive's state and its save
+    training.js      the training yard's room (lesson.js: its steps, each done by doing it)
     maps.js          the rooms as ASCII maps
     combat.js        Game: turns, movement, attacks, events
     spells.js        spell slots, targeting, saves and casting (Game builds on it)
@@ -1278,6 +1284,7 @@ src/
                      which also styles damage numbers by kind and in brushed ink)
   game/guild.js      the guild hall: the bench, hiring and swapping, jobs off the map
   ui/guild.js        the guild hall's panel, opened from camp (styles/guild.css)
+  ui/coach.js        the training yard's offer and lesson card (styles/coach.css)
   ui/coop.js         Play together's lobby: the room, the players, the fight or run and who plays which hero
   game/coopRun.js    Play together's whole run: camp steps and fights from one log, rebuilt on joining
   threats.js         threat zones: the T toggle and a monster's reach from its portrait

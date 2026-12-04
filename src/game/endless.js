@@ -3,6 +3,7 @@
 // A floor's room is its id, `deep:<seed>:<floor>`, so a fight record (and its replay) rebuilds
 // the same room from the id alone. Pure, like the rest of src/game: the map comes from `seeded`.
 
+import { TRAINING, TRAINING_ID } from './training.js';
 import { seeded, hash } from './dice.js';
 import { NODES, HERO_CODES, restParty, levelForXp, cleanPicks } from './campaign.js';
 import { levelById } from './maps.js';
@@ -388,6 +389,7 @@ export function allReachable(grid, from) {
 
 /** A room by id: a campaign room, or a floor of the Endless Crypt. */
 export function levelOf(id) {
+  if (id === TRAINING_ID) return TRAINING; // the training yard, before the first room
   const f = parseFloorId(id);
   return f ? makeFloor(f.seed, f.floor, f.gen ?? 1) : levelById(NODES[id]?.level);
 }

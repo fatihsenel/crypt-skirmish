@@ -37,6 +37,9 @@ import { Bestiary } from './ui/bestiary.js';
 import { Shop } from './ui/shop.js';
 import { Town } from './ui/town.js';
 import { build, TOWN } from './game/town.js';
+import { TRAINING_ID } from './game/training.js';
+import { LESSON, LESSON_TIPS, lessonStep } from './game/lesson.js';
+import { Coach } from './ui/coach.js';
 import { levelOf, newEndless, nextFloor, afterFloor, loadEndless, saveBestFloor, clearEndless, ENDLESS_KEY } from './game/endless.js';
 import { meet, metBefore, slay, slayElite } from './game/bestiary.js';
 import { TEMPLATES, PATH_CLASSES, classOf } from './game/units.js';
@@ -65,7 +68,7 @@ import { installDebug, sampleVictory } from './debug.js';
 import { saveLoaded } from './offline.js';
 import { track, setStats, runEvent, abandonEvent, continueEvent, leftEvent, takeInput, perfEvent } from './stats.js';
 import {
-  buildEvent, tradeEvent, townEvent, scoutEvent, bountyEvent, floorEvent, diveEndEvent, coopEvent, settingsEvent, versusEndEvent, guildEvent, missionEvents,
+  buildEvent, tradeEvent, townEvent, scoutEvent, bountyEvent, floorEvent, diveEndEvent, coopEvent, settingsEvent, versusEndEvent, guildEvent, missionEvents, lessonEvent,
   levelUpEvent, relicEvent, restEvent, diveStartEvent, installedEvent, usedEvent,
 } from './statsEvents.js';
 import { replayRate as barRate, replayGate as barGate, replayLabel as barLabel, replayPlay as barPlay, replaySpeed, replayProgress as barProgress } from './ui/replayBar.js';
@@ -85,7 +88,7 @@ import { watchMapDress } from './ui/mapDress.js';
 import { decorateCamp, watchCampExtras } from './ui/campExtras.js';
 import { scoutFor, scoutRoom } from './game/scouting.js';
 
-tips.pick = pickTip; // the tips' words load with the game, off the title
+tips.pick = (event, ctx, seen) => (training ? null : pickTip(event, ctx, seen)); // the tips' words load with the game, off the title; the training yard's coach speaks alone
 watchMapDress(); // each act's ground along the map's edges, and stamps by the cleared rooms
 watchMapToken(); // the party's standard on the camp's map
 // Scouting a room from camp (game/roomGoals.js): not in a run together.
@@ -665,6 +668,7 @@ function enterRoom(id) {
     showCamp({ rest: id });
     return;
   }
+  if (offersTraining(id)) return;
   campaign = settlePicks(campaign);
   writeSave(campaign);
   pageTurn('fight'); // the camp's page turns away over the room
@@ -672,6 +676,65 @@ function enterRoom(id) {
   tips.hide(); // the camp's tip is about the camp
   nodeId = id;
   newGame();
+}
+
+// --- the training yard (game/training.js, ui/coach.js) -----------------------------------
+// Offered once before a new run's first room, while tips are on (turning tips back on from
+// the title offers it again). It plays like a test fight: the real campaign waits aside, unsaved
+// and unsettled, and comes back when the yard is left.
+const coach = new Coach();
+let training = null; // { back: the campaign, saving, help: the controls panel open } while the yard is on
+
+function offersTraining(id) {
+  if (id !== START_NODE || coop || daily || challenge || campaign.endless || campaign.cleared?.length) return false;
+  if (!tips.on || tips.seen.has('training')) return false;
+  tips.seen.add('training');
+  tips.save();
+  coach.offer({
+    onTrain: () => { track(...lessonEvent('offer', 'train')); startTraining(); },
+    onSkip: () => { track(...lessonEvent('offer', 'skip')); enterRoom(id); },
+  });
+  return true;
+}
+
+function startTraining() {
+  training ??= { back: campaign, saving, help: helpBox.open };
+  helpBox.dataset.coached = '1';
+  helpBox.open = false; // the coach's card takes its place
+  saving = false;
+  campaign = newCampaign('normal');
+  campaign.party.C.potions = 1;
+  for (const id of Object.values(LESSON_TIPS)) tips.seen.add(id); // the lesson says these itself
+  tips.save();
+  pageTurn('fight');
+  camp.hide();
+  tips.hide();
+  nodeId = TRAINING_ID;
+  coach.start({ fighter: heroName('F', campaign.party.F), cleric: heroName('C', campaign.party.C) }, {
+    touch: controls.touching,
+    onSkip: () => {
+      track(...lessonEvent(lessonAt(), 'skip'));
+      for (const s of LESSON) if (!coach.done.has(s.id) && LESSON_TIPS[s.id]) tips.seen.delete(LESSON_TIPS[s.id]); // not learnt: the tips still say it
+      tips.save();
+      leaveTraining();
+    },
+  });
+  newGame();
+}
+
+/** The lesson's step now, for the stats. */
+const lessonAt = () => lessonStep(coach.done)?.id ?? 'win';
+
+/** Out of the yard: the real campaign back, and on into the first room. */
+function leaveTraining() {
+  coach.close();
+  if (!training) return;
+  campaign = training.back;
+  saving = training.saving;
+  helpBox.open = training.help;
+  setTimeout(() => delete helpBox.dataset.coached, 0); // after the toggle event
+  training = null;
+  enterRoom(START_NODE);
 }
 
 // A fight still going when the page closes or reloads is counted (play stats), once a fight:
@@ -820,6 +883,7 @@ try {
 }
 helpBox.addEventListener('toggle', () => {
   if (matchMedia('(max-width: 900px)').matches) return; // phones always start closed
+  if (training || helpBox.dataset.coached) return; // the yard folds it for its card, not for good
   try {
     localStorage.setItem(HELP_KEY, helpBox.open ? '1' : '0');
   } catch {
@@ -1922,6 +1986,14 @@ async function checkGameOver() {
   if (game !== g) return true;
   if (game.over === 'victory') await battleMapEnd(g);
   if (game !== g) return true;
+  if (training) { // the yard settles nothing: the coach says the last word
+    const won = game.over === 'victory';
+    if (won) sfx.victory(); else sfx.defeat();
+    track(...lessonEvent('win', won ? 'won' : 'lost'));
+    hud.renderActionBar(game, { selected: null, busy: false });
+    coach.finish(won, { onGo: leaveTraining, onAgain: () => { track(...lessonEvent('again', 'done')); startTraining(); } });
+    return true;
+  }
   // A co-op fight leaves nothing behind on this device but the bestiary's blows.
   const none = () => {};
   const store = coop ? { writeSave: none, clearSave: none, setWonRun: none, clearEndless: none } : { writeSave, clearSave, setWonRun, clearEndless };
@@ -2720,6 +2792,7 @@ async function heroCommand(cmd) {
     hud.toast(r.reason);
     return r;
   }
+  if (training) for (const id of coach.acted(cmd)) track(...lessonEvent(id, 'done'));
   hud.turnNote(stepNote(cmd));
   const g = game;
   busy = true;

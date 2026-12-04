@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildEvent, tradeEvent, townEvent, scoutEvent, bountyEvent, achievementEvents, floorEvent,
   diveEndEvent, coopEvent, settingsEvent, levelUpEvent, relicEvent, restEvent, diedEvent, diveStartEvent,
-  installedEvent, usedEvent, USED, versusEndEvent, guildEvent, missionEvents,
+  installedEvent, usedEvent, USED, versusEndEvent, guildEvent, missionEvents, lessonEvent,
 } from '../src/statsEvents.js';
 import { DEFAULT_SETTINGS } from '../src/game/settings.js';
 import { tallyRows } from '../worker/src/index.js';
@@ -17,7 +17,7 @@ describe('statsEvents', () => {
     coopEvent(true, 3), settingsEvent({ ...DEFAULT_SETTINGS, music: 0, effects: 0.5, glow: 'off' }, true),
     levelUpEvent('W', 4), relicEvent('veil', 'tomb'), restEvent('camp1'), diedEvent('R', 'crypt'), diveStartEvent(9),
     installedEvent(), usedEvent('photo-toggle', new Set()), coopEvent(false, 2, true), versusEndEvent('warren', 'dungeon', 7),
-    guildEvent('hire', 'S'), guildEvent('send', 'caravan'), guildEvent('expand', 2), ...missionEvents([{ mission: 'tower', success: false, died: true }]),
+    guildEvent('hire', 'S'), lessonEvent('offer', 'skip'), lessonEvent('win', 'won'), guildEvent('send', 'caravan'), guildEvent('expand', 2), ...missionEvents([{ mission: 'tower', success: false, died: true }]),
     usedEvent('camp-guild', new Set()),
   ];
 
@@ -33,6 +33,7 @@ describe('statsEvents', () => {
     expect(coopEvent(false, 2, true)).toEqual(['coop-start', { kind: 'versus', players: 2 }]);
     expect(coopEvent(true, 3, true)[1].kind).toBe('run');
     expect(versusEndEvent('warren', 'party', 6)).toEqual(['versus-end', { room: 'warren', winner: 'party', rounds: 6 }]);
+    expect(lessonEvent('attack', 'done')).toEqual(['lesson', { step: 'attack', how: 'done' }]);
     expect(guildEvent('swap', 'M')).toEqual(['guild', { what: 'swap', choice: 'M' }]);
     expect(missionEvents([{ mission: 'road', name: 'Aldith', success: true }, { mission: 'road', name: 'Pell', success: false }, { mission: 'tower', success: false, died: true }]))
       .toEqual([['mission', { mission: 'road', result: 'pass' }], ['mission', { mission: 'road', result: 'miss' }], ['mission', { mission: 'tower', result: 'died' }]]);

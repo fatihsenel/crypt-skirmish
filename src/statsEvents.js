@@ -38,6 +38,8 @@ export const versusEndEvent = (room, winner, rounds) => ['versus-end', { room, w
 export const guildEvent = (what, choice) => ['guild', { what, choice }];
 
 /** Heroes home from guild jobs (a won room's `report.guild`): each job and how it went, no names. */
+/** The training yard (ui/coach.js): `step` (offer, a lesson step, win, again) and `how` (train, skip, done, won, lost). */
+export const lessonEvent = (step, how) => ['lesson', { step, how }];
 export const missionEvents = (back = []) => back.map((r) => ['mission', { mission: r.mission, result: r.died ? 'died' : r.success ? 'pass' : 'miss' }]);
 
 /**
