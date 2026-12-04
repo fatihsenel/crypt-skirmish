@@ -1,6 +1,7 @@
 // A unit on the board: its rigged model (models.js) on a miniature base,
 // a name/HP label, and animations (idle, walk, melee swing, ranged/cast, death).
 
+import { regalia } from './regalia.js';
 import * as THREE from 'three';
 import { addOutline, removeOutline } from './outline.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -189,6 +190,8 @@ export class UnitView {
     this.model = buildGltfModel(unit) ?? buildModel(unit);
     this.rig = this.model.gltf ?? null;
     this.gearBand = this.base.getObjectByName('gear-band') ?? null;
+    // A hero's relic, attuned gear and (from level 5) cape and clasp (regalia.js); the relic is hung by main.js.
+    this.regalia = unit.team === 'heroes' && !unit.servant && this.rig ? regalia(this.model.root, unit) : null;
     this.weaponGlint = null;
     if (unit.team === 'heroes' && this.rig?.blade) {
       const wt = weaponTint(unit);
@@ -635,6 +638,7 @@ export class UnitView {
       this.marker.userData.halo.material.opacity = 0.2 + pulse * 0.35;
     }
     this.animateHurt(t, dt);
+    this.regalia?.tick(t);
     // A ghost leaves a faint trail of itself as it moves (ghostWisp in effects.js).
     if (this.model.ghost && this.walking && this.group.visible && !calm() && t - (this.wispAt ?? 0) > 0.07) {
       this.wispAt = t;

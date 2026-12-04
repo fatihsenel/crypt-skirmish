@@ -14,6 +14,7 @@ import { FLAME_GEO, flameMaterial, flameShader } from './flame.js';
 import { stoneTop } from './stone.js';
 import { campSky } from './campSky.js';
 import { calm } from './tween.js';
+import { regalia } from './regalia.js';
 import { classOf } from '../game/units.js';
 import { heroName, heroUnit } from '../game/campaign.js';
 import '../styles/hearth.css';
@@ -358,6 +359,16 @@ export function mountHearth(box, state) {
         const u = rec && heroUnit(fig.userData.code, rec);
         hurt = !!u && u.hp < u.maxHp * 0.75; // missing over a quarter of their HP after the camp's rest
       } catch { /* a record the camp can't read: no bandage */ }
+      // The cape, clasp and glint of their level and attuned gear (regalia.js); the relic stays in the hand.
+      try {
+        const u = rec && heroUnit(fig.userData.code, rec);
+        const key = u ? `${u.level}|${(u.items ?? []).join()}` : '';
+        if (u && fig.userData.regKey !== key) {
+          fig.userData.regalia?.dispose();
+          fig.userData.regalia = regalia(fig, u, { gem: 0.1 });
+          fig.userData.regKey = key;
+        }
+      } catch { /* a record the camp can't read: as they are */ }
       const head = fig.userData.head ??= boneOf(fig, 'head') ?? false;
       if (head) {
         const has = head.children.find((o) => o.userData.kind === 'bandage');
@@ -435,6 +446,7 @@ export function mountHearth(box, state) {
     }
     sparks.pts.visible = !still && !low;
     for (const fig of party.children) {
+      fig.userData.regalia?.tick(t);
       const r = fig.userData.hand?.children?.find((o) => o.userData.kind === 'relic');
       if (r) {
         r.userData.gem.rotation.y = still ? 0 : t * 1.4;

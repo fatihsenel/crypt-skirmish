@@ -30,6 +30,7 @@ import { dressWalls } from './wallDecor.js';
 import { Hangings } from './hangings.js';
 import { sconce } from './sconces.js';
 import { Moths } from './moths.js';
+import { Glowcaps } from './glowcaps.js';
 import { Water } from './water.js';
 import { stoneGrain } from './grain.js';
 import { FLAME_GEO, flameMaterial, flameShader, flameTime } from './flame.js';
@@ -805,6 +806,7 @@ export class Board {
     this.life = new Life(this, ledgeAt); // banners and cobwebs stirring, drips, a rat (life.js)
     this.critters = new Critters(this, liftAt); // bats, ceiling dust, a wall spider as a round begins
     this.moths = new Moths(this, this.torches, liftAt); // moths round the wall lights, steam off the water (moths.js)
+    this.glowcaps = new Glowcaps(this, liftAt, this.act); // glowing mushrooms or ice crystals by the walls (glowcaps.js)
     this.water = new Water(this, liftAt); // light off the pools, rings and splashes where figures wade (water.js)
     this.pools = poolsOf(grid); // each pool's middle, for its cool bounce light
     this.clutter = new Clutter(this, liftAt); // pebbles, bones and shards, kicked and blown aside (clutter.js)
@@ -884,6 +886,7 @@ export class Board {
       this.wisps.tick(t);
       this.life?.tick(t, dt);
       this.moths?.tick(t);
+      this.glowcaps?.tick(t);
       this.eyes?.tick(t);
       this.water?.tick(t);
       this.haze?.tick(t);
@@ -2817,6 +2820,7 @@ export class Board {
       dustFx(this.stage.scene, b, { count: 4, size: 0.22, color: puff, y: liftAt(Math.round(b.x), Math.round(b.z)), life: 520 });
     }
     this.water.step(unit, a, b);
+    this.glowcaps?.step(b);
     if (!unit.flies) this.clutter?.kick(a, b);
     // Rime left by a frost spell cracks under the step, with a glint of ice chips (marks.js).
     if (!unit.flies && this.marks?.step(b.x, b.z) && !calm()) {

@@ -618,7 +618,13 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   shatters if they lose it. Entering a room brushes its name in ink across the top with a small
   sketch of its act. An opened chest sends up a beam coloured by its best find: white, blue for
   a scroll, purple for gear, gold for a boon or an attuned item. Each round deals the turn
-  order's portraits in like a hand of cards, and a slain foe's card burns away. A sword, axe or knife leaves a pale
+  order's portraits in like a hand of cards, and a slain foe's card burns away. A hero's gear
+  shows on their figure, on the board and by the fire: the run's relic hangs glowing at the belt,
+  an attuned item glints on the chest, and from level 5 the cape takes the hero's colour with a
+  gold clasp. Pale mushrooms glow along the Barrow's walls and ice crystals along the Frozen
+  Deep's, brightening as someone walks past. A critical hit cuts for a moment to an inked comic
+  panel of the attacker and the target with a brushed CRIT!, and damage is painted in ink (blood
+  red, or the damage's colour) that dries and flakes away, with a splatter round a big blow. A sword, axe or knife leaves a pale
   trail along the path of its swing (gold on a critical hit). A blow knocks off what the target is made of: bone chips, rot,
   ooze, stone dust, linen, splinters, ichor, or sparks off heavy armour, and a heavy blow
   splashes the wall behind with it. A critical hit or a kill lands with a heartbeat thump and,
@@ -1168,6 +1174,8 @@ src/
     entrance.js      how a monster comes on: up from the floor, on a thread, out of mist or the dark
     bones.js         the heap of bones a slain skeleton leaves
     loot.js          coins and finds flying out of an opened chest to the hero, and its rarity beam
+    regalia.js       a hero's gear on the figure: the relic at the belt, an attuned glint, the level-5 cape and clasp
+    glowcaps.js      glowing mushrooms (the Barrow) and ice crystals (the Frozen Deep) along the walls
     critters.js      bats, falling dust and a wall spider as a round begins
     clutter.js       pebbles, bones and shards that roll aside
     glyphs.js        runes round a caster, by school
@@ -1241,8 +1249,9 @@ src/
   ui/mapDress.js     the camp's map dressed by act along its edges, a stamp by each cleared room, a new act inked in
   ui/pageTurn.js     a parchment page turning between camp and fight
   ui/roomCard.js     a room's name brushed in ink with its act's sketch as the fight begins (styles/flourish.css)
+  ui/critPanel.js    a critical hit as a moment's comic panel (styles/flourish.css)
   ui/bossCard.js     a named foe's title card: an ink banner with its portrait, name and title (with styles/flourish.css,
-                     which also styles damage numbers by kind)
+                     which also styles damage numbers by kind and in brushed ink)
   ui/coop.js         Play together's lobby: the room, the players, the fight or run and who plays which hero
   game/coopRun.js    Play together's whole run: camp steps and fights from one log, rebuilt on joining
   threats.js         threat zones: the T toggle and a monster's reach from its portrait

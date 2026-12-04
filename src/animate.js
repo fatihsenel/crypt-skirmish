@@ -15,6 +15,7 @@ import { lobFx, missileFx, coneFx, mistFx, shieldFx, healFx, alertFx, radiantFx,
 import { wait, tween, easeOut, calm } from './render/tween.js';
 import { JELLY_SCALE } from './render/models.js';
 import { lootFx, rarityBeam, rarityOf } from './render/loot.js';
+import { critPanel } from './ui/critPanel.js';
 import { sfx } from './audio/sfx.js';
 import { voices } from './audio/voices.js';
 import { attackMoment, spellMoment, lineFor, downSpeaker, replySpeaker, lastWordsSpeaker, canSay, SPEECH } from './speech.js';
@@ -198,6 +199,8 @@ export function createAnimations(app) {
         const blow = blowOf(attack, r);
         if (tv && !unseen(target)) tv.struck(blow.kind, av, { crit: r.crit, stick: blow.stick, heavy: blow.heavy });
         if (r.crit) stage.shake(0.3, 420);
+        // A crit in sight cuts to an inked comic panel for a moment (ui/critPanel.js).
+        if (r.crit && !unseen(target) && !unseen(attacker)) critPanel({ attacker, target, damage: attack.damage ? r.damage : 0, portrait: hud.portrait, calm: calm() });
         if (r.crit || !target.alive) { // the crit/kill punch: hit-stop, zoom bump, colour fringes and a heartbeat
           stage.hitStop?.(r.crit ? 75 : 45);
           stage.punch(r.crit ? 1 : 0.6);
@@ -225,7 +228,7 @@ export function createAnimations(app) {
         }
         const hunter = [r.mark && (r.mark.spell === 'hex' ? 'Hex' : 'Hunter’s Mark'), r.colossus && 'Colossus Slayer'].filter(Boolean).join(' · ');
         if (hunter) floatText(stage.scene, { x: pos.x, z: pos.z - 0.6 }, hunter, 'spell');
-        if (attack.damage) floatText(stage.scene, pos, r.crit ? `CRIT −${r.damage}` : `−${r.damage}`, `${r.crit ? 'crit' : 'dmg'}${blow.dmg ? ` k-${blow.dmg}` : ''}`);
+        if (attack.damage) floatText(stage.scene, pos, r.crit ? `CRIT −${r.damage}` : `−${r.damage}`, `${r.crit ? 'crit' : 'dmg'}${r.crit || r.damage >= target.maxHp / 3 ? ' big' : ''}${blow.dmg ? ` k-${blow.dmg}` : ''}`);
         tv.updateHp();
         if (r.rider && target.alive) {
           const text = r.rider.success ? 'Resists' : CONDITION_FLOAT[r.rider.condition];

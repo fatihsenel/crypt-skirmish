@@ -1194,6 +1194,8 @@ function startFight(resume, watch = null) {
   if ([...game.grid.gates.values()].some((g) => g.down)) board.setGates(true, true); // a portcullis already down
   views = new Map();
   for (const u of game.units) addView(u);
+  // The run's relics, one a hero, hang at their belts (render/regalia.js).
+  game.units.filter((u) => u.team === 'heroes' && !u.servant).forEach((u, i) => view(u)?.regalia?.relic(game.relics[i]));
   for (const u of game.units) if (u.alive && u.familiar?.alive) owls.set(u.id, createOwl(stage.scene, u.familiar));
   if (game.dark.size) {
     // Rules 6: each hero carries a torch, lit while dark lies within its reach.

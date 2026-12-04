@@ -328,6 +328,16 @@ server on 5173.
   drops dots from names), and `hearth.mood('defeat')` from `showCamp` lowers the fire and slumps
   the party. A won room's finds are the banner's `spoils` (from `completeFight` in `settleFight`,
   drawn by `renderSpoils` in `ui/banner.js`, styles in `banner.css`).
+  A hero's gear is `render/regalia.js` (`regalia(fig, unit)`: the relic charm at the hips, an
+  `attune` item's glint on the chest, from level 5 the `_Cape` dyed by `unit.color` and a clasp),
+  as `UnitView.regalia` (its relic set by `main.js` from `game.relics`, ticked in `animate`) and in
+  the hearth's `dress` (`fig.userData.regalia`); portraits are drawn once a kind, so they don't
+  show it. Glowing mushrooms and crystals are `render/glowcaps.js` (`board.glowcaps`, by act,
+  along walls, through `addToCell`; `step` from `board.tread` brightens them). A crit in sight
+  is `critPanel` (`ui/critPanel.js`, from the hit in `animate.js`, at most one every `GAP`, none
+  under `calm()`), and `dmg`/`crit` floats are brushed ink in `flourish.css` (`--dry` flakes them
+  through a mask, so anything round the float stays inside its box; `big` from `animate.js`, a
+  crit or a third of the target's HP, adds the splatter).
   `render/floors.js` (`board.floors`) draws damp stone by water, frost from `setIce`
   (`setFrost`), glowing seams from `setFire` (`setSeams`) and a blaze's oil not yet alight
   (`setOil`, from `oilTiles` in `main.js`; `raceFlames` spreads a `blaze` event's fire tile by
