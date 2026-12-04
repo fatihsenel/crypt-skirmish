@@ -53,7 +53,7 @@ vars = { PLAYERS = "https://html-classic.itch.zone,https://html.itch.zone" }
 [[env.itch.d1_databases]]
 binding = "DB"
 database_name = "crypt-skirmish-itch"
-database_id = "REPLACE_WITH_ID_FROM_D1_CREATE"
+database_id = "c0d5766a-69ef-4d81-95d1-a15c5db04816"
 
 [[env.itch.ratelimits]]
 name = "UPLOADS"

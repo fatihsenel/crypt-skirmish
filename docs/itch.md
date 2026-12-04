@@ -14,9 +14,10 @@ The game is the same as the GitHub Pages one; only the build differs (`npm run b
   each other, by room code (an invite copies the code; there's no watch link), and their
   leaderboards are their own.
 
-## The itch Worker, once
+## The itch Worker
 
-From `worker/`:
+It is deployed (December 2026) at `crypt-skirmish-itch.fatih-senel.workers.dev`, its database
+`crypt-skirmish-itch` made and loaded. To set it up again from `worker/`:
 
 1. `npx wrangler d1 create crypt-skirmish-itch`, and put the id it prints in
    `[[env.itch.d1_databases]]` in place of `REPLACE_WITH_ID_FROM_D1_CREATE`.
