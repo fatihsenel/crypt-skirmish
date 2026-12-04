@@ -59,13 +59,31 @@
 .guild-send select { flex: 1; min-width: 0; }
 .guild-send button { flex: none; }
 .guild-hire { border-style: dashed; border-color: rgba(217, 180, 90, 0.4); background: rgba(217, 180, 90, 0.04); }
-.guild-form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-width: 260px; }
-.guild-form label { display: grid; gap: 2px; font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.guild-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; min-width: 260px; }
+.guild-form label { display: grid; gap: 5px; font: 600 10px var(--display); color: #a99a7c; text-transform: uppercase; letter-spacing: 0.14em; }
 .guild-form label:nth-of-type(3), .guild-form button { grid-column: 1 / -1; }
 .guild-form input, .guild-form select, .guild-send select {
-  font: 13px var(--body); color: var(--ink); background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 6px; padding: 5px 7px; text-transform: none; letter-spacing: 0;
+  -webkit-appearance: none; appearance: none; min-height: 38px; padding: 0 12px;
+  font: 600 13.5px var(--body); color: var(--ink); text-transform: none; letter-spacing: 0;
+  border: 1px solid rgba(217, 180, 90, 0.32); border-radius: 8px;
+  background: linear-gradient(180deg, rgba(255, 236, 190, 0.05), transparent 60%), #15111a;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 240, 200, 0.05);
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
+.guild-form select, .guild-send select {
+  padding-right: 44px; cursor: pointer; text-overflow: ellipsis;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23d9b45a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 12px center / 11px 8px no-repeat,
+    linear-gradient(rgba(217, 180, 90, 0.22), rgba(217, 180, 90, 0.22)) right 33px center / 1px 55% no-repeat,
+    linear-gradient(180deg, rgba(255, 236, 190, 0.05), transparent 60%), #15111a;
+}
+.guild-form select option, .guild-send select option { background: #1b1620; color: var(--ink); }
+.guild-form input::placeholder { color: #7d7486; font-weight: 400; font-style: italic; }
+.guild-form input:hover, .guild-form select:hover, .guild-send select:hover { border-color: rgba(217, 180, 90, 0.6); }
+.guild-form input:focus-visible, .guild-form select:focus-visible, .guild-send select:focus-visible {
+  outline: none; border-color: var(--gold); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 3px rgba(217, 180, 90, 0.22);
+}
+.guild-send button { min-height: 38px; }
 .guild-form button.primary { background: linear-gradient(180deg, #e7c46a, #b88d32); color: #1b140a; border-color: #f1d58a; font-weight: 700; }
 .guild-jobs { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .guild-job {
