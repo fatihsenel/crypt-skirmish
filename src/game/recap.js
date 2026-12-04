@@ -46,7 +46,7 @@ export function fightRecap(game) {
     : `${us.length} ${plural(kind)} (${us.map(hp).join(', ')} HP)`));
   const left = parts.length ? `Still standing: ${parts.join(', ')}.` : null;
 
-  return { falls, worst, left, totals: fightTotals(game), tip: lossTip(game, byKind) };
+  return { falls, worst, left, totals: fightTotals(game), tip: lossTip(game, byKind), turn: turningPoint(game) };
 }
 
 const HEALS = ['cureWounds', 'healingWord'];
@@ -58,6 +58,48 @@ const CONDITION_TIPS = {
   restrained: (n) => `${n} was stuck in a web when the last blow landed: every attack against them had advantage. Kill the spiders first, or keep out of their webs’ reach.`,
   rotting: (n) => `${n} was rotting when they fell, so no healing could take. Heal before the Mummy’s fist lands, or keep the hurt out of its reach.`,
 };
+
+/**
+ * Where a lost fight turned: the first hero to fall, as the banner's headline.
+ *   round:  3
+ *   line:   "Wren went down first, to Orc’s Greataxe: an opportunity attack as they moved away."
+ *   before: "Until then the party was ahead: 24 damage dealt, 11 taken."
+ *   after:  "The rest fell within 2 rounds." (null when no one else fell)
+ * Null when no hero fell.
+ */
+export function turningPoint(game) {
+  const falls = game.blows.filter((b) => b.down);
+  const first = falls[0];
+  if (!first) return null;
+  const heroes = game.units.filter((u) => u.team === 'heroes' && !u.corpse && !u.servant);
+  const who = heroes.find((u) => u.name === first.to);
+
+  const name = blowName(first);
+  let line = first.crit ? `${first.to} went down first, to a critical hit from ${name}` : `${first.to} went down first, to ${name}`;
+  if (first.reaction === 'opportunity') line += ': an opportunity attack as they moved away';
+  else if (first.reaction === 'readied') line += ': a readied attack as they came in';
+  else if (heroes.length > 1 && isHealer(who)) line += ', and with the healer down no one could bring the others back';
+  else if (first.alone) line += ', cut off with no one within 10 feet';
+  else if (who?.maxHp && first.damage * 2 >= who.maxHp) line += `, ${first.damage} damage in a single blow`;
+  line += '.';
+
+  let dealt = 0;
+  let took = 0;
+  for (let r = 1; r < first.round; r++) {
+    dealt += game.hurtBy?.[r]?.monsters ?? 0;
+    took += game.hurtBy?.[r]?.heroes ?? 0;
+  }
+  const tally = `${dealt} damage dealt, ${took} taken`;
+  const before = first.round <= 1 || dealt + took === 0 ? 'It happened before the party had found its feet.'
+    : dealt > took * 1.2 ? `Until then the party was ahead: ${tally}.`
+      : took > dealt * 1.2 ? `The party was already behind: ${tally}.`
+        : 'Until then it was even.';
+
+  const others = falls.filter((b) => b.to !== first.to); // a hero raised and felled again counts by their last fall
+  const span = others.length ? Math.max(...others.map((b) => b.round)) - first.round : null;
+  const after = span === null ? null : span <= 1 ? 'The rest fell within a round.' : `The rest fell within ${span} rounds.`;
+  return { round: first.round, line, before, after };
+}
 
 /**
  * One thing to try next time, from what hurt most. Tried in order: a trap, potions unused, the

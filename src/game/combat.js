@@ -1266,6 +1266,7 @@ export class Game extends Spellcasting {
       this.blows.push({
         round: this.round, to: target.name, by: source?.name ?? null, byId: source?.id ?? null, kind: source?.cls ?? null, code: source?.code ?? null, how: this.cause, via: this.via,
         damage: before - target.hp, hp: target.hp, down,
+        ...(this.blow?.crit && { crit: true }), ...(this.blow?.reaction && { reaction: this.blow.reaction }),
         ...(down && { alone: friends.length > 0 && friends.every((u) => gridDistance(u, target) > 2), conds: CONDITIONS.filter((c) => this.has(target, c)) }),
       });
     }
@@ -2700,7 +2701,7 @@ export class Game extends Spellcasting {
     if (hit) {
       this.cause = attack.name;
       this.via = attack.reach === 1 ? 'melee' : 'ranged';
-      this.blow = { crit, radiant: !!(smite || strike) }; // what Undead Fortitude can't stand up to
+      this.blow = { crit, radiant: !!(smite || strike), reaction: opportunity ? 'opportunity' : readied ? 'readied' : null }; // what Undead Fortitude can't stand up to (and the recap's turning point)
       const hpBefore = target.hp;
       if (damage) this.applyDamage(target, damage, attacker);
       this.blow = null;

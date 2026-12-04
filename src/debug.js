@@ -60,6 +60,8 @@ export function installDebug(app) {
     },
     /** The tiles where a foe out of sight was last heard (the rings on the board). */
     heard: () => (app.board()?.heard.count ? app.board().heard.last.map((t) => [t.x, t.z]) : []),
+    /** The rules engine's Game for the fight on screen. */
+    game: () => app.game(),
     views: app.views,
     board: app.board,
     stage: app.stage,

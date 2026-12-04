@@ -238,7 +238,7 @@ export class EndBanner {
   }
 
   /**
-   * The fight in a few lines (see game/recap.js). Lost: how each hero fell, then the foes.
+   * The fight in a few lines (see game/recap.js). Lost: the turning point, how each hero fell, then the foes.
    * Won: who led the way, the closest call, who fell and the potions drunk.
    */
   renderRecap(recap, win = null) {
@@ -252,7 +252,11 @@ export class EndBanner {
     }
     const lines = recap ? [['recap-totals', recap.totals], ['recap-worst', recap.worst], ['recap-left', recap.left]].filter(([, l]) => l) : [];
     el.hidden = !recap || (!recap.falls.length && !lines.length);
-    el.innerHTML = el.hidden ? '' : `<h2>How it went</h2>`
+    const turn = recap?.turn;
+    el.innerHTML = el.hidden ? '' : (turn ? `<div class="recap-turn"><span class="turn-seal" aria-hidden="true"><small>Round</small>${turn.round}</span>`
+      + `<div><h2>The turning point<span class="sr-only">, round ${turn.round}</span></h2><p class="turn-line">${esc(turn.line)}</p>`
+      + `<p class="turn-more">${esc([turn.before, turn.after].filter(Boolean).join(' '))}</p></div></div>` : '')
+      + `<h2>How it went</h2>`
       + (recap.falls.length ? `<ol>${recap.falls.map((f) => `<li>${esc(f)}</li>`).join('')}</ol>` : '')
       + lines.map(([cls, l]) => `<p class="${cls}">${esc(l)}</p>`).join('')
       + (recap.tip ? `<p class="recap-tip"><b>Next time:</b> ${esc(recap.tip)}</p>` : '');

@@ -397,7 +397,8 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
     100 gold.
   - Ysolde's Lament (after the Throne): keep her locket for the end, or sell it for 40 gold.
 - **Defeat:** a lost fight can be retried, or skipped by taking another route. The Defeat
-  screen tells how each hero fell, which foe hit hardest and who was still standing, with a tip
+  screen leads with the turning point (the first hero down, to what, whether it was an
+  opportunity attack or a crit, and how the fight stood before it), then tells how each hero fell, which foe hit hardest and who was still standing, with a tip
   for next time (a trap, unused potions, the healer falling first, a hero cut off alone, spell
   slots left unspent, …). A won room says who led the way, the closest call, who fell and how
   many potions were drunk. Won or lost, it sums the HP the party dealt and took.
@@ -1148,7 +1149,7 @@ src/
     spells.js        spell slots, targeting, saves and casting (Game builds on it)
     ai.js            monster brains
     replay.js        fight saves: commands replayed from a seed
-    recap.js         a fight told back: who fell to what and a tip, or who led a win; HP totals
+    recap.js         a fight told back: the turning point, who fell to what and a tip, or who led a win; HP totals
     history.js       past runs and the last fight of each
     fightLink.js     a fight as a #watch= link, checked by replaying it; #play= challenges and their end text
     achievements.js  achievements and their checks
