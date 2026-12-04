@@ -393,6 +393,9 @@ server on 5173.
   `worker/wrangler.toml`: its own D1, rooms and rate limits; `npx wrangler deploy --env itch`).
   A Worker takes calls only from its `PLAYERS` var's pages (`playersOf`; none means GitHub
   Pages). Check the build in a frame on another origin.
+  Its title says where the GitHub Pages copy is (`mountItchNote` in `ui/screenTools.js`, from
+  `SITE`). After a deploy, `.github/workflows/itch.yml` pushes `dist-itch` with butler to the
+  `ITCH_GAME` variable's `:html` channel (`BUTLER_API_KEY` secret); it skips without them.
 - Production builds register `public/sw.js` (`src/offline.js`), an offline copy: pages from the
   network first (4 s), hashed `assets/` from the cache, everything else from the cache and
   refreshed behind it. The page posts the files it loaded before the worker ran; the worker
@@ -510,8 +513,12 @@ server on 5173.
   (`data-text` on `<html>`), so cards placed by script divide by the element's zoom; the
   board's labels scale their type by `--t` instead, since zoom would move them. Copying text
   goes through `copyText` (`ui/copyBox.js`), which falls back to a panel with it selected.
-- Settings and progress live in localStorage under `crypt-skirmish:*` keys (`settings`,
-  `threats`, `tips`, `history`, `achievements`, `daily`, `weekly`, `best-fights`, `bestiary`, `bestiary-read`, `slain`, `elites-slain`, `hurt`, `heard`, `last-fight`, `won-run`, `deepest`, `skull-poked`, `map-act`, `install-tip`, `loss-key`, `endless`, `endless-best`, `drills`, …).
+- Settings and progress live in localStorage under `crypt-skirmish:*` keys (and the campaign
+  under `crypt-skirmish.save`; Settings › Saves writes all of them but `loss-key` to a backup
+  file and loads one back, `backup.js` and `mountSaveBackup` in `ui/screenTools.js`; a new key
+  is backed up as long as it keeps that prefix). The corner's Full screen button is
+  `mountFullscreen` there, made before the Hud so `buttonTips` gives it a card. The keys are `settings`,
+  `threats`, `tips`, `history`, `achievements`, `daily`, `weekly`, `best-fights`, `bestiary`, `bestiary-read`, `slain`, `elites-slain`, `hurt`, `heard`, `last-fight`, `won-run`, `deepest`, `skull-poked`, `map-act`, `install-tip`, `loss-key`, `endless`, `endless-best`, `drills`, ….
 
 ## Adding content
 

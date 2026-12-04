@@ -407,7 +407,8 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   again one step down (Hard to Normal, Normal to Story) for the rest of the run, and the run's
   record and achievements count it at that difficulty.
 - **Saving:** the run saves after every room and in the middle of a fight. Continue picks up on
-  the same turn.
+  the same turn. Saves stay in the browser that played; Settings › Saves backs them all up to a
+  file and loads one back, to keep a run safe or carry it to another browser, device or site.
 - **Victory:** beating Skarnvald shows a tally of the run and each hero's stats. Save image
   downloads it as a picture with the party's gear and the way down (on a phone, the share
   sheet). A run that ended at an act's boss before the next act existed carries on into it.
@@ -741,7 +742,8 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   motion (System, Reduced or Full), glow (Auto, On or Off: flames, coals and spells shine
   and pools reflect; Auto leaves it off on phones), text size (Normal, Large or Larger, for the panels, log,
   cards and the names and numbers over the figures), speech bubbles, colour-blind friendly
-  enemy reach and play stats.
+  enemy reach, saves (a backup file) and play stats.
+- **Full screen:** the button beside Settings fills the screen (not on an iPhone, which can't).
 - **Play stats:** the deployed game sends anonymous events to Umami, and a count of each to the
   loss Worker, to see where runs end and what breaks in which browser. They cover runs, rooms
   and dailies started, won, lost or left (with rounds, classes, falls and the input used),
@@ -1049,7 +1051,9 @@ npm run coop-relay   # the co-op relay on ws://localhost:8788, for Play together
 
 Every push to `main` runs lint and the tests, builds, checks the first screen's size, runs the
 touch check on three fixed fights against the build (and once with each finger lifted late, as
-a busy phone sees it) and deploys to GitHub Pages (`.github/workflows/pages.yml`). Every Monday
+a busy phone sees it) and deploys to GitHub Pages (`.github/workflows/pages.yml`). Once that
+deploy succeeds, `.github/workflows/itch.yml` builds the itch.io copy and uploads it with butler
+(the `BUTLER_API_KEY` secret and the `ITCH_GAME` variable, `user/crypt-skirmish`). Every Monday
 `.github/workflows/digest.yml` runs the digest with the repository secrets `LOSS_READ_KEY` and
 `UMAMI_API_KEY` and keeps the report as the run's `digest` artifact, out of the public log.
 Every day `.github/workflows/crash-check.yml` fails, so GitHub emails, if the game crashed for
@@ -1269,7 +1273,9 @@ src/
     hints.js         the short notes on small labels (data-hint), on hover, focus or a tap
     copyBox.js       copying text: the clipboard, else a panel with it selected
     appStatus.js     the title's line about offline play, installing and a new version
+    screenTools.js   Settings › Saves, the Full screen button, the itch.io build's title line (styles/screenTools.css)
   boot.js            the entry: the title and the saves, before three.js and main.js load
+  backup.js          a backup file of this browser's saves: made, checked and loaded
   main.js            controller: game → animations → HUD
   camera.js          the camera: framing round the HUD, glides, close-ups, the stairs, the Floor
                      peek, turning the view

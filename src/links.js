@@ -7,7 +7,7 @@ import { track, shareEvent } from './stats.js';
 import { copyText } from './ui/copyBox.js';
 
 // The itch.io build's links open the game's own page: itch's frame can't be linked to.
-const SITE = import.meta.env.MODE === 'itch' ? 'https://fatihsenel.github.io/crypt-skirmish/' : null;
+export const SITE = import.meta.env.MODE === 'itch' ? 'https://fatihsenel.github.io/crypt-skirmish/' : null;
 
 /**
  * `watch(rec, { link })` shows a fight's replay, `play(rec, theirs)` starts it as a challenge,

@@ -63,6 +63,7 @@ what each class is for.
 - Undo a move.
 - Screen-reader support.
 - Text size and reduced motion settings.
+- Full screen, and save backups to a file.
 - Monster turns as fast as you like.
 - A photo mode for the good moments.
 
@@ -70,8 +71,9 @@ what each class is for.
 
 **Your saves** stay in this browser on this device. A private window, or clearing site data,
 loses them. Safari may clear a game's storage after a week without a visit. To keep a run safe,
-play in the same browser, or try the GitHub Pages version, which installs as an app and works
-offline: https://fatihsenel.github.io/crypt-skirmish/
+use **Settings › Saves › Back up saves** now and then: the file loads back in any browser, here
+or on the GitHub Pages version, which installs as an app and works offline:
+https://fatihsenel.github.io/crypt-skirmish/
 
 **Playing together** on itch.io works with other players on itch.io: share the six-letter room
 code shown under Play together.

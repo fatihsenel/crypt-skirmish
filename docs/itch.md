@@ -48,9 +48,21 @@ weekly digest's tallies come from the GitHub Pages Worker only; the itch Worker 
    PayPal or Stripe account (Settings → Payouts), only if money is taken.
 6. Save as Draft, play it on the draft page (desktop and phone), then set *Visibility* to Public.
 
-A later build can go up the same way, or with itch's `butler` tool
-(`butler push crypt-skirmish-itch.zip <user>/crypt-skirmish:html`), from a GitHub Action with
-the butler API key as a repository secret.
+## Later builds: butler
+
+itch's `butler` uploads only what changed. On this Mac: `butler login` once, then
+`npm run build:itch` and `butler push dist-itch <user>/crypt-skirmish:html --userversion "$(git rev-parse --short HEAD)"`.
+After the first push, tick *This file will be played in the browser* on the new upload (and
+delete a zip uploaded by hand).
+
+GitHub does it on its own: `.github/workflows/itch.yml` runs after each successful GitHub Pages
+deploy (or by hand, Run workflow) and pushes the same way. It needs, in the repository's
+Settings → Secrets and variables → Actions:
+
+- the secret `BUTLER_API_KEY`: a key from itch.io → Settings → API keys;
+- the variable `ITCH_GAME`: the project, like `<user>/crypt-skirmish`.
+
+Without them it skips with a notice.
 
 ## The page
 
@@ -64,7 +76,9 @@ the butler API key as a repository secret.
   Fireball's saves, the minotaur in photo mode, the camp map, the phone, the title.
 - **Description:** what the README's opening says, the controls in short, and the credits
   below.
-- **Saves:** they stay in the browser that played (localStorage). Safari may keep a frame's
+- **Saves:** they stay in the browser that played (localStorage); Settings › Saves backs them
+  up to a file and loads one back, on either site. The itch build's title points to the GitHub
+  Pages copy. Safari may keep a frame's
   storage apart or clear it after a week without a visit; the page can say so, and point to the
   GitHub Pages site for an installable copy.
 

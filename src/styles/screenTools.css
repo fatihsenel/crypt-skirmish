@@ -1,0 +1,38 @@
+/* The settings' Saves, the corner's Full screen button and the itch.io build's title line
+   (ui/screenTools.js), loaded with the game, off the title's budget. */
+
+/* --- Saves: two buttons, then a card asking before a backup replaces this browser's ---- */
+#settings .save-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#settings .save-tools button {
+  padding: 8px 6px; font-size: 12.5px; border-radius: 7px;
+  border: 1px solid var(--panel-edge); background: rgba(255, 255, 255, 0.03);
+}
+#settings .save-tools button:hover { border-color: var(--gold); color: var(--gold); }
+#settings .save-tools button.primary { border-color: var(--gold); color: var(--gold); background: rgba(217, 180, 90, 0.14); }
+#settings .save-said { margin: 6px 0 0; font-size: 12px; color: var(--gold); }
+#settings .save-said:empty { display: none; }
+#settings .save-ask {
+  margin-top: 10px; padding: 10px 12px 12px;
+  border: 1px solid rgba(217, 180, 90, 0.45); border-radius: 9px;
+  background: linear-gradient(180deg, rgba(217, 180, 90, 0.10), rgba(217, 180, 90, 0.03));
+}
+#settings .save-ask[hidden] { display: none; }
+#settings .save-ask p { margin: 0 0 10px; font-size: 12.5px; line-height: 1.45; }
+@media (max-width: 640px) {
+  #settings .save-tools button { min-height: 40px; }
+}
+
+/* --- the Full screen button, among the corner's ---------------------------------------- */
+#full-toggle {
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  background: var(--panel); border-color: var(--panel-edge); font-size: 12px;
+}
+#full-toggle .in { display: none; }
+#full-toggle[aria-pressed='true'] .in { display: inline; }
+#full-toggle[aria-pressed='true'] .out { display: none; }
+#full-toggle[aria-pressed='true'] { border-color: var(--gold); color: var(--gold); }
+
+/* --- the itch.io build's line under the title's links ---------------------------------- */
+#title .title-itch { margin: 12px auto 0; max-width: 34em; font-size: 12px; line-height: 1.5; color: var(--muted); text-align: center; }
+#title .title-itch a { color: var(--gold); text-underline-offset: 3px; }
+#title .title-itch a:hover { color: #e6cf98; }

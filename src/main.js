@@ -48,6 +48,7 @@ import { sfx } from './audio/sfx.js';
 import { music } from './audio/music.js';
 import { loadSettings, saveSettings, SPEEDS } from './game/settings.js';
 import { SettingsPanel } from './ui/settings.js';
+import { mountSaveBackup, mountFullscreen, mountItchNote } from './ui/screenTools.js';
 import { voices } from './audio/voices.js';
 import { hush } from './render/speechBubble.js';
 import { banter, SPEECH } from './speech.js';
@@ -236,6 +237,8 @@ function saveFight() {
   writeSave({ ...campaign, fight });
 }
 
+mountFullscreen(); // before the Hud: it gives the corner's buttons their tip cards
+mountItchNote();
 const hud = new Hud({
   onEndTurn: () => endHeroTurn(),
   onUndo: () => undoMove(),
@@ -904,6 +907,7 @@ const applyGlow = () => {
   return stage.setEffects({ glow: glowOn() });
 };
 stage.setEffects({ glow: glowOn() }); // (the board, made later, takes its reflections from glowOn)
+mountSaveBackup(); // the settings' Saves: back up and load
 new SettingsPanel(settings, (key, value) => {
   settings[key] = value;
   saveSettings(settings);
