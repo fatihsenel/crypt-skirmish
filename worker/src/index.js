@@ -25,8 +25,12 @@ import { CoopRoom, CODE } from './room.js';
 
 export { CoopRoom }; // the co-op rooms' Durable Object class
 export const GAME = 'https://fatihsenel.github.io';
-/** Pages that may read the list (with the key): the game and its dev server. */
-const READERS = [GAME, 'http://localhost:5173'];
+/** Where itch.io serves the game's frame: it may send events, losses, scores and play together. */
+export const ITCH = ['https://html-classic.itch.zone', 'https://html.itch.zone'];
+/** Pages that play the game. */
+export const PLAYERS = [GAME, ...ITCH];
+/** Pages that may call the Worker from a browser: the game, on itch too, and its dev server. */
+const READERS = [...PLAYERS, 'http://localhost:5173'];
 export const MAX_CODE = 8000; // the game's MAX_LINK_CODE
 export const KEEP_DAYS = 60;
 /** Losses stored in 24 hours at most; past it, uploads are refused until the day moves on. */
@@ -236,7 +240,7 @@ export default {
     // A co-op room (room.js): a websocket to the room's Durable Object.
     const room = url.pathname.match(/^\/coop\/([A-Z0-9]+)$/);
     if (room) {
-      if (origin !== GAME) return json({ error: 'origin' }, 403, headers);
+      if (!PLAYERS.includes(origin)) return json({ error: 'origin' }, 403, headers);
       if (!CODE.test(room[1])) return json({ error: 'code' }, 400, headers);
       if (request.headers.get('Upgrade') !== 'websocket') return json({ error: 'websocket only' }, 426, headers);
       const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
@@ -245,7 +249,7 @@ export default {
     }
 
     if (url.pathname === '/event' && request.method === 'POST') {
-      if (origin !== GAME) return json({ error: 'origin' }, 403, headers);
+      if (!PLAYERS.includes(origin)) return json({ error: 'origin' }, 403, headers);
       const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
       if (env.EVENTS && !(await env.EVENTS.limit({ key: ip })).success) return json({ error: 'slow down' }, 429, headers);
       const text = await request.text();
@@ -263,7 +267,7 @@ export default {
     }
 
     if (url.pathname === '/loss' && request.method === 'POST') {
-      if (origin !== GAME) return json({ error: 'origin' }, 403, headers);
+      if (!PLAYERS.includes(origin)) return json({ error: 'origin' }, 403, headers);
       const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
       if (env.UPLOADS && !(await env.UPLOADS.limit({ key: ip })).success) return json({ error: 'slow down' }, 429, headers);
       const text = await request.text();
@@ -281,7 +285,7 @@ export default {
     }
 
     if (url.pathname === '/score' && request.method === 'POST') {
-      if (origin !== GAME) return json({ error: 'origin' }, 403, headers);
+      if (!PLAYERS.includes(origin)) return json({ error: 'origin' }, 403, headers);
       const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
       if (env.UPLOADS && !(await env.UPLOADS.limit({ key: ip })).success) return json({ error: 'slow down' }, 429, headers);
       const text = await request.text();
@@ -309,7 +313,7 @@ export default {
     }
 
     if (url.pathname === '/echo' && request.method === 'POST') {
-      if (origin !== GAME) return json({ error: 'origin' }, 403, headers);
+      if (!PLAYERS.includes(origin)) return json({ error: 'origin' }, 403, headers);
       const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
       if (env.EVENTS && !(await env.EVENTS.limit({ key: ip })).success) return json({ error: 'slow down' }, 429, headers);
       const text = await request.text();

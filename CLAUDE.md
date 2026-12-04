@@ -20,6 +20,8 @@ npm run stills         # re-render the 3D emblem's stills and README shots, afte
 npm run coop-relay     # the co-op relay on ws://localhost:8788: the dev server's Play together
                        # connects to it (the built game to the Worker's Durable Object)
 npm run build          # production bundle (base path /crypt-skirmish/ in vite.config.js)
+npm run build:itch     # the itch.io build: relative paths, no offline copy, zipped by
+                       # scripts/itch-zip.mjs as crypt-skirmish-itch.zip (docs/itch.md)
 npm run size-check     # after a build: the title's code and the skull, gzipped, within budget;
                        # the deploy runs it
 npm run digest         # the last 7 days of play stats and stored losses, as Markdown, from the
@@ -384,6 +386,10 @@ server on 5173.
   the run card), the app icons, `og-image.jpg` and the title and victory screenshots are stills
   of it: `npm run stills` re-renders them. The skull is `skull.glb` (from its OBJ scan by
   `scripts/skull-glb.mjs`), and the figures wait for it, up to 6 s, on the title.
+- The itch.io build is `--mode itch` (`import.meta.env.MODE === 'itch'`): base `./`, no service
+  worker, links and co-op invites point at the GitHub Pages site (`SITE` in `links.js` and
+  `ui/coop.js`), and its frame's hosts are allowed by `ITCH_HOSTS` in `stats.js` and `ITCH` in
+  the Worker (`PLAYERS`, which needs a Worker deploy). Check it in a frame on another origin.
 - Production builds register `public/sw.js` (`src/offline.js`), an offline copy: pages from the
   network first (4 s), hashed `assets/` from the cache, everything else from the cache and
   refreshed behind it. The page posts the files it loaded before the worker ran; the worker

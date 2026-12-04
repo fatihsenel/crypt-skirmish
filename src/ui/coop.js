@@ -15,6 +15,9 @@ import { newSeed } from '../game/replay.js';
 import { RULES } from '../game/elites.js';
 import '../styles/coop.css';
 
+// Invite links: the page itself, or on the itch.io build the game's own page (itch's frame can't be linked to).
+const site = () => (import.meta.env.MODE === 'itch' ? 'https://fatihsenel.github.io/crypt-skirmish/' : `${location.origin}${location.pathname}`);
+
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NAME_KEY = 'crypt-skirmish:coop-name';
 const RUN_KEY = 'crypt-skirmish:coop-run'; // the room of the last run together, to come back to
@@ -265,11 +268,11 @@ export class CoopLobby {
   }
 
   inviteLink() {
-    return `${location.origin}${location.pathname}#coop=${this.link.code}`;
+    return `${site()}#coop=${this.link.code}`;
   }
 
   watchLink() {
-    return `${location.origin}${location.pathname}#coop=${this.link.code}:watch`;
+    return `${site()}#coop=${this.link.code}:watch`;
   }
 
   /** The host's draft as the selects show it. */

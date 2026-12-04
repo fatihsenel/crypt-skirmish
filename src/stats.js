@@ -9,6 +9,8 @@
 // send nothing; the dev server logs the events to the console instead.
 
 const HOST = 'fatihsenel.github.io';
+/** Where itch.io serves the game's frame (the itch build). */
+export const ITCH_HOSTS = ['html-classic.itch.zone', 'html.itch.zone'];
 const SCRIPT = 'https://cloud.umami.is/script.js';
 export const WEBSITE = '90fc36a8-7d1b-4488-bbcd-2cba1311156d'; // Umami's id for the game
 const HEROES = ['F', 'W', 'R', 'C'];
@@ -18,7 +20,7 @@ export const LOSS_API = 'https://crypt-skirmish-losses.fatih-senel.workers.dev';
 /** Whether this page may send stats at all (the setting aside). */
 export function statsAllowed({ prod, host, search, dnt }) {
   const test = /[?&](level|victory)\b/.test(search);
-  return !!prod && host === HOST && dnt !== '1' && !test;
+  return !!prod && (host === HOST || ITCH_HOSTS.includes(host)) && dnt !== '1' && !test;
 }
 
 const env = () => ({
@@ -185,7 +187,7 @@ function load() {
   Object.assign(s.dataset, {
     websiteId: WEBSITE,
     autoTrack: 'false', // the page view is sent here, once
-    domains: HOST,
+    domains: [HOST, ...ITCH_HOSTS].join(','),
     doNotTrack: 'true',
     excludeSearch: 'true',
     excludeHash: 'true',

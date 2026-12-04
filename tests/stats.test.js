@@ -13,6 +13,9 @@ describe('play stats', () => {
     expect(statsAllowed({ ...live, search: '?foo=1' })).toBe(true);
     expect(statsAllowed({ ...live, prod: false })).toBe(false);
     expect(statsAllowed({ ...live, host: 'localhost' })).toBe(false);
+    expect(statsAllowed({ ...live, host: 'html-classic.itch.zone' })).toBe(true); // the itch.io build
+    expect(statsAllowed({ ...live, host: 'html.itch.zone' })).toBe(true);
+    expect(statsAllowed({ ...live, host: 'evil.itch.zone' })).toBe(false);
     expect(statsAllowed({ ...live, dnt: '1' })).toBe(false);
     expect(statsAllowed({ ...live, search: '?level=3&seed=2' })).toBe(false);
     expect(statsAllowed({ ...live, search: '?victory' })).toBe(false);

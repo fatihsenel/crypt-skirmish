@@ -6,6 +6,9 @@ import { sfx } from './audio/sfx.js';
 import { track, shareEvent } from './stats.js';
 import { copyText } from './ui/copyBox.js';
 
+// The itch.io build's links open the game's own page: itch's frame can't be linked to.
+const SITE = import.meta.env.MODE === 'itch' ? 'https://fatihsenel.github.io/crypt-skirmish/' : null;
+
 /**
  * `watch(rec, { link })` shows a fight's replay, `play(rec, theirs)` starts it as a challenge,
  * `touch()` says whether the last pointer was a finger and `idle()` whether a link pasted
@@ -26,7 +29,7 @@ export function createLinks({ hud, touch, watch, play, idle }) {
         hud.toast('This fight is too long to fit in a link.');
         return;
       }
-      const url = fightUrl(location.href, code, kind);
+      const url = fightUrl(SITE ?? location.href, code, kind);
       if (touch() && navigator.share) {
         await navigator.share({ url, title: kind === 'play' ? 'Crypt Skirmish challenge' : 'Crypt Skirmish replay' });
         track(...shareEvent(kind === 'play' ? 'challenge' : 'replay', 'share'));

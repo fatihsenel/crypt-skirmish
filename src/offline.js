@@ -4,7 +4,8 @@
 // that everything is saved. It also looks for a newer deploy than the one running.
 import { appStatus } from './ui/appStatus.js';
 
-const supported = import.meta.env.PROD && 'serviceWorker' in navigator;
+// Not in the itch.io build: there the game runs in itch's frame, which updates it.
+const supported = import.meta.env.PROD && import.meta.env.MODE !== 'itch' && 'serviceWorker' in navigator;
 const base = new URL(import.meta.env.BASE_URL, location.href);
 
 /** Sends the worker every file this page has fetched (its own and the fonts) to keep. */

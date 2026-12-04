@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import worker, {
   checkLoss, checkScore, checkEcho, checkCode, listQuery, tallyRows,
-  GAME, MAX_CODE, KEEP_DAYS, DAILY_CAP, EVENT_CAP, SCORE_CAP, ECHO_CAP,
+  GAME, ITCH, MAX_CODE, KEEP_DAYS, DAILY_CAP, EVENT_CAP, SCORE_CAP, ECHO_CAP,
 } from '../worker/src/index.js';
 import { encodeFight } from '../src/game/fightLink.js';
 import { newCampaign } from '../src/game/campaign.js';
@@ -68,6 +68,16 @@ describe('loss replay worker', () => {
     expect((await worker.fetch(post({ ...good, mode: 'x' }), env)).status).toBe(400);
     expect((await worker.fetch(post('x'.repeat(MAX_CODE + 600)), env)).status).toBe(413);
     expect(db.calls.filter((c) => c.sql.startsWith('INSERT'))).toHaveLength(1);
+  });
+
+  it('takes uploads from the game on itch.io too', async () => {
+    const code = await lostFight();
+    for (const origin of ITCH) {
+      const res = await worker.fetch(post({ ...good, code }, origin), { DB: fakeDB(), UPLOADS: limiter() });
+      expect(res.status, origin).toBe(204);
+      expect(res.headers.get('Access-Control-Allow-Origin')).toBe(origin);
+    }
+    expect((await worker.fetch(post({ ...good, code }, 'https://evil.itch.zone'), { DB: fakeDB(), UPLOADS: limiter() })).status).toBe(403);
   });
 
   it('only stores a lost fight in the room it claims', async () => {

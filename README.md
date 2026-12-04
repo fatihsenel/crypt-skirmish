@@ -1040,6 +1040,7 @@ npm run sim          # balance check: plays whole campaigns headlessly
 npm run touch-check  # headless Chrome on a phone: first tap previews, second acts; the layout fits
 npm run stills       # re-renders the icons, link preview, boot still and README shots of the 3D emblem
 npm run build        # production bundle in dist/
+npm run build:itch   # the itch.io build in dist-itch/, zipped as crypt-skirmish-itch.zip
 npm run size-check   # the first screen's download stays within its budget (after a build)
 npm run digest       # the week's play stats and stored losses as a short report (LOSS_READ_KEY set)
 npm run preview      # http://localhost:4173/crypt-skirmish/
@@ -1315,12 +1316,14 @@ scripts/
   compress-models.js meshopt-compresses every .glb (npm run models)
   skull-glb.mjs      converts the title skull's OBJ scan to public/models/skull/skull.glb
   size-check.mjs     gzipped size of the title's code and of the skull against a budget
+  itch-zip.mjs       checks the itch.io build and zips it for upload
   digest.mjs         the weekly digest: the Worker's event tallies and stored losses (npm run digest)
   crash-check.mjs    the daily crash check: yesterday's crashes from the tallies (GitHub Actions)
   coop-relay.mjs     the co-op relay on this machine, for the dev server (npm run coop-relay)
 public/sw.js         the offline copy: pages from the network first, everything else saved
 worker/              the Cloudflare Worker: loss replays and tallies (src/index.js, schema.sql), co-op rooms (src/room.js), wrangler.toml
 docs/stats.md        the play stats' events, and reading them in Umami
+docs/itch.md         publishing on itch.io: the upload, the page's settings and its words
 ```
 
 The rules engine resolves everything instantly and emits events (`attack`, `move`, `spell`,
@@ -1355,5 +1358,8 @@ an open title offers it.
 - License files are in `public/models`. If a model fails to load, the game falls back to a
   simple procedural figure.
 
-Rules content follows the SRD 5.1 (CC-BY-4.0). Credit it if you publish, and avoid non-SRD
-names and Wizards of the Coast trademarks.
+Rules content follows the SRD 5.1, and only its names are used. This work includes material
+taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and
+available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is
+licensed under the Creative Commons Attribution 4.0 International License available at
+https://creativecommons.org/licenses/by/4.0/legalcode.

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:itch": "vite build --mode itch --outDir dist-itch && node scripts/itch-zip.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "sim": "node scripts/sim.js",
