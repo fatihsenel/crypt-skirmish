@@ -70,14 +70,18 @@ describe('loss replay worker', () => {
     expect(db.calls.filter((c) => c.sql.startsWith('INSERT'))).toHaveLength(1);
   });
 
-  it('takes uploads from the game on itch.io too', async () => {
+  it('takes uploads only from the pages its PLAYERS var names: the itch Worker from itch alone', async () => {
     const code = await lostFight();
+    const itch = { PLAYERS: ITCH.join(','), UPLOADS: limiter() };
     for (const origin of ITCH) {
-      const res = await worker.fetch(post({ ...good, code }, origin), { DB: fakeDB(), UPLOADS: limiter() });
+      const res = await worker.fetch(post({ ...good, code }, origin), { ...itch, DB: fakeDB() });
       expect(res.status, origin).toBe(204);
       expect(res.headers.get('Access-Control-Allow-Origin')).toBe(origin);
+      // The GitHub Pages Worker (no PLAYERS) refuses itch's frame.
+      expect((await worker.fetch(post({ ...good, code }, origin), { DB: fakeDB(), UPLOADS: limiter() })).status).toBe(403);
     }
-    expect((await worker.fetch(post({ ...good, code }, 'https://evil.itch.zone'), { DB: fakeDB(), UPLOADS: limiter() })).status).toBe(403);
+    expect((await worker.fetch(post({ ...good, code }), { ...itch, DB: fakeDB() })).status).toBe(403);
+    expect((await worker.fetch(post({ ...good, code }, 'https://evil.itch.zone'), { ...itch, DB: fakeDB() })).status).toBe(403);
   });
 
   it('only stores a lost fight in the room it claims', async () => {

@@ -4,7 +4,9 @@
 // (coopRemoteTurn there). A dropped connection reconnects on its own and gets the whole log again.
 
 /** The relay: the Worker when built, the local one (npm run coop-relay) on the dev server. */
-export const COOP_URL = import.meta.env?.DEV ? 'ws://localhost:8788' : 'wss://crypt-skirmish-losses.fatih-senel.workers.dev';
+// The itch.io build plays together through its own Worker's rooms (wrangler.toml's env.itch).
+export const COOP_URL = import.meta.env?.DEV ? 'ws://localhost:8788'
+  : import.meta.env?.MODE === 'itch' ? 'wss://crypt-skirmish-itch.fatih-senel.workers.dev' : 'wss://crypt-skirmish-losses.fatih-senel.workers.dev';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 /** A new room's code: six letters and digits that are easy to read out (no I, O, 0 or 1). */

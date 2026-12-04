@@ -5,11 +5,27 @@ The game is the same as the GitHub Pages one; only the build differs (`npm run b
 - relative paths (`base: './'`), since itch serves the game from a folder of its own on
   `html-classic.itch.zone`;
 - no offline copy (`sw.js` is left out): itch's frame updates the game itself;
-- replay, challenge and co-op links open the GitHub Pages site, since itch's frame can't be
-  linked to;
-- play stats, lost-fight uploads, leaderboards and Play together work once the Worker allows
-  itch's origins (`ITCH` in `worker/src/index.js`; deploy it with `npx wrangler deploy` from
-  `worker/`). Until then itch players can play alone, and those calls are refused quietly.
+- replay and challenge links open the GitHub Pages site, since itch's frame can't be linked to
+  (they carry the whole fight, so no server is involved);
+- it has a Worker of its own, `crypt-skirmish-itch` (`[env.itch]` in `worker/wrangler.toml`):
+  its own D1 database (tallies, losses, leaderboards, echoes), its own co-op rooms (Durable
+  Objects) and rate limits, taking calls only from itch's frame (its `PLAYERS` var). The GitHub
+  Pages Worker still takes calls only from GitHub Pages. So itch players play together with
+  each other, by room code (an invite copies the code; there's no watch link), and their
+  leaderboards are their own.
+
+## The itch Worker, once
+
+From `worker/`:
+
+1. `npx wrangler d1 create crypt-skirmish-itch`, and put the id it prints in
+   `[[env.itch.d1_databases]]` in place of `REPLACE_WITH_ID_FROM_D1_CREATE`.
+2. `npx wrangler d1 execute crypt-skirmish-itch --env itch --remote --file schema.sql`
+3. `npx wrangler deploy --env itch` (it answers at `crypt-skirmish-itch.fatih-senel.workers.dev`,
+   the address the itch build calls).
+4. `npx wrangler secret put READ_KEY --env itch` if its losses and tallies are to be read.
+
+Until it's deployed, itch players can play alone, and those calls fail quietly.
 
 ## Upload
 

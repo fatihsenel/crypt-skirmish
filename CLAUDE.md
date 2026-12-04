@@ -387,9 +387,12 @@ server on 5173.
   of it: `npm run stills` re-renders them. The skull is `skull.glb` (from its OBJ scan by
   `scripts/skull-glb.mjs`), and the figures wait for it, up to 6 s, on the title.
 - The itch.io build is `--mode itch` (`import.meta.env.MODE === 'itch'`): base `./`, no service
-  worker, links and co-op invites point at the GitHub Pages site (`SITE` in `links.js` and
-  `ui/coop.js`), and its frame's hosts are allowed by `ITCH_HOSTS` in `stats.js` and `ITCH` in
-  the Worker (`PLAYERS`, which needs a Worker deploy). Check it in a frame on another origin.
+  worker, replay and challenge links point at the GitHub Pages site (`SITE` in `links.js`), co-op
+  invites copy a room code (`ITCH` in `ui/coop.js`), Umami takes its frame's hosts (`ITCH_HOSTS` in `stats.js`),
+  and `LOSS_API`/`COOP_URL` point at its own Worker, `crypt-skirmish-itch` (`[env.itch]` in
+  `worker/wrangler.toml`: its own D1, rooms and rate limits; `npx wrangler deploy --env itch`).
+  A Worker takes calls only from its `PLAYERS` var's pages (`playersOf`; none means GitHub
+  Pages). Check the build in a frame on another origin.
 - Production builds register `public/sw.js` (`src/offline.js`), an offline copy: pages from the
   network first (4 s), hashed `assets/` from the cache, everything else from the cache and
   refreshed behind it. The page posts the files it loaded before the worker ran; the worker

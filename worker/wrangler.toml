@@ -39,3 +39,44 @@ simple = { limit = 20, period = 60 }
 
 [triggers]
 crons = ["17 3 * * *"]
+
+# The itch.io Worker: the same code as its own Worker, crypt-skirmish-itch, with its own
+# database, co-op rooms and rate limits, taking calls only from itch's frame. From this folder:
+#   npx wrangler d1 create crypt-skirmish-itch             then put its id below
+#   npx wrangler d1 execute crypt-skirmish-itch --env itch --remote --file schema.sql
+#   npx wrangler deploy --env itch
+#   npx wrangler secret put READ_KEY --env itch
+[env.itch]
+name = "crypt-skirmish-itch"
+vars = { PLAYERS = "https://html-classic.itch.zone,https://html.itch.zone" }
+
+[[env.itch.d1_databases]]
+binding = "DB"
+database_name = "crypt-skirmish-itch"
+database_id = "REPLACE_WITH_ID_FROM_D1_CREATE"
+
+[[env.itch.ratelimits]]
+name = "UPLOADS"
+namespace_id = "2001"
+simple = { limit = 3, period = 60 }
+
+[[env.itch.ratelimits]]
+name = "EVENTS"
+namespace_id = "2002"
+simple = { limit = 30, period = 60 }
+
+[[env.itch.ratelimits]]
+name = "ROOMS"
+namespace_id = "2003"
+simple = { limit = 20, period = 60 }
+
+[[env.itch.durable_objects.bindings]]
+name = "COOP"
+class_name = "CoopRoom"
+
+[[env.itch.migrations]]
+tag = "v1"
+new_sqlite_classes = ["CoopRoom"]
+
+[env.itch.triggers]
+crons = ["17 3 * * *"]

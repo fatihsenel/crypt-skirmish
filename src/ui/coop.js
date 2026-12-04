@@ -15,8 +15,9 @@ import { newSeed } from '../game/replay.js';
 import { RULES } from '../game/elites.js';
 import '../styles/coop.css';
 
-// Invite links: the page itself, or on the itch.io build the game's own page (itch's frame can't be linked to).
-const site = () => (import.meta.env.MODE === 'itch' ? 'https://fatihsenel.github.io/crypt-skirmish/' : `${location.origin}${location.pathname}`);
+// The itch.io build's rooms are its own Worker's, and itch's frame can't be linked to, so there
+// an invite is the room's code to type in under Play together, and there's no watch link.
+const ITCH = import.meta.env.MODE === 'itch';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NAME_KEY = 'crypt-skirmish:coop-name';
@@ -245,7 +246,7 @@ export class CoopLobby {
     body.innerHTML = `<div class="coop-code-card">
         <div><span class="coop-label">Room code</span>${codeTiles(link.code)}</div>
         <button id="coop-copy" type="button" data-hint="${esc(invite)}">Copy invite</button>
-        <button id="coop-copy-watch" type="button" data-hint="${esc(watchLink)}">Copy watch link</button>
+        ${ITCH ? '' : `<button id="coop-copy-watch" type="button" data-hint="${esc(watchLink)}">Copy watch link</button>`}
       </div>
       ${status ? `<p class="coop-why" role="status">${esc(status)}</p>` : ''}
       <h3 class="sub">Players <span class="coop-count">${room.players.length} of 4${room.spectators ? ` · ${room.spectators} watching` : ''}</span></h3>
@@ -268,11 +269,12 @@ export class CoopLobby {
   }
 
   inviteLink() {
-    return `${site()}#coop=${this.link.code}`;
+    if (ITCH) return `Join my Crypt Skirmish room on itch.io: Play together, then room code ${this.link.code}`;
+    return `${location.origin}${location.pathname}#coop=${this.link.code}`;
   }
 
   watchLink() {
-    return `${site()}#coop=${this.link.code}:watch`;
+    return `${location.origin}${location.pathname}#coop=${this.link.code}:watch`;
   }
 
   /** The host's draft as the selects show it. */
@@ -302,7 +304,7 @@ export class CoopLobby {
     else if (b.id === 'coop-join') this.joinTyped(false);
     else if (b.id === 'coop-watch') this.joinTyped(true);
     else if (b.id === 'coop-rejoin') this.join(b.dataset.code, this.el.querySelector('#coop-name').value.trim());
-    else if (b.id === 'coop-copy') copyText(this.inviteLink(), { button: b, label: 'Copy invite', what: 'invite link' });
+    else if (b.id === 'coop-copy') copyText(this.inviteLink(), { button: b, label: 'Copy invite', what: ITCH ? 'invite' : 'invite link' });
     else if (b.id === 'coop-copy-watch') copyText(this.watchLink(), { button: b, label: 'Copy watch link', what: 'watch link' });
     else if (b.dataset.coop === 'leave') {
       this.leave();

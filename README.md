@@ -1321,7 +1321,7 @@ scripts/
   crash-check.mjs    the daily crash check: yesterday's crashes from the tallies (GitHub Actions)
   coop-relay.mjs     the co-op relay on this machine, for the dev server (npm run coop-relay)
 public/sw.js         the offline copy: pages from the network first, everything else saved
-worker/              the Cloudflare Worker: loss replays and tallies (src/index.js, schema.sql), co-op rooms (src/room.js), wrangler.toml
+worker/              the Cloudflare Worker: loss replays and tallies (src/index.js, schema.sql), co-op rooms (src/room.js), wrangler.toml (its itch.io twin is `--env itch`)
 docs/stats.md        the play stats' events, and reading them in Umami
 docs/itch.md         publishing on itch.io: the upload, the page's settings and its words
 ```

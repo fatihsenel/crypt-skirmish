@@ -15,7 +15,8 @@ const SCRIPT = 'https://cloud.umami.is/script.js';
 export const WEBSITE = '90fc36a8-7d1b-4488-bbcd-2cba1311156d'; // Umami's id for the game
 const HEROES = ['F', 'W', 'R', 'C'];
 /** The loss-replay Worker (worker/): lost fights go there to be watched on the ?losses page. */
-export const LOSS_API = 'https://crypt-skirmish-losses.fatih-senel.workers.dev';
+// The itch.io build has a Worker of its own (wrangler.toml's env.itch: its own database and rooms).
+export const LOSS_API = import.meta.env.MODE === 'itch' ? 'https://crypt-skirmish-itch.fatih-senel.workers.dev' : 'https://crypt-skirmish-losses.fatih-senel.workers.dev';
 
 /** Whether this page may send stats at all (the setting aside). */
 export function statsAllowed({ prod, host, search, dnt }) {

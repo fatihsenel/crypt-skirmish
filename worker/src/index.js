@@ -25,12 +25,13 @@ import { CoopRoom, CODE } from './room.js';
 
 export { CoopRoom }; // the co-op rooms' Durable Object class
 export const GAME = 'https://fatihsenel.github.io';
-/** Where itch.io serves the game's frame: it may send events, losses, scores and play together. */
+/** Where itch.io serves the game's frame: the itch Worker's PLAYERS (wrangler.toml's env.itch). */
 export const ITCH = ['https://html-classic.itch.zone', 'https://html.itch.zone'];
-/** Pages that play the game. */
-export const PLAYERS = [GAME, ...ITCH];
-/** Pages that may call the Worker from a browser: the game, on itch too, and its dev server. */
-const READERS = [...PLAYERS, 'http://localhost:5173'];
+/**
+ * The pages that play the game, from the Worker's `PLAYERS` var (comma-separated): GitHub Pages
+ * for this Worker, itch's frame for the itch one, each with its own database and rooms.
+ */
+export const playersOf = (env) => (env?.PLAYERS ? String(env.PLAYERS).split(',').map((s) => s.trim()).filter(Boolean) : [GAME]);
 export const MAX_CODE = 8000; // the game's MAX_LINK_CODE
 export const KEEP_DAYS = 60;
 /** Losses stored in 24 hours at most; past it, uploads are refused until the day moves on. */
@@ -220,7 +221,8 @@ function sameKey(a, b) {
   return diff === 0;
 }
 
-const cors = (origin) => (READERS.includes(origin) ? {
+/** Pages that may call the Worker from a browser: the game's pages and its dev server. */
+const cors = (origin, players) => ([...players, 'http://localhost:5173'].includes(origin) ? {
   'Access-Control-Allow-Origin': origin,
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type',
@@ -234,7 +236,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get('Origin') ?? '';
-    const headers = cors(origin);
+    const PLAYERS = playersOf(env);
+    const headers = cors(origin, PLAYERS);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
 
     // A co-op room (room.js): a websocket to the room's Durable Object.
