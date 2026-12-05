@@ -8,8 +8,8 @@
  */
 import { unitIcon } from './icons.js';
 
-const SHOW = 760; // ms on screen, its CSS animation's length
-const GAP = 1400;
+const SHOW = 1600; // ms on screen, its CSS animation's length: about 1.3 s held, long enough to read
+const GAP = 2400;
 let last = 0;
 let shown = null;
 
