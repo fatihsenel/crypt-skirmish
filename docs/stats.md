@@ -122,7 +122,8 @@ in the environment, `LOSS_READ_KEY`; without it, or if the Worker refuses it, th
 `npm run digest -- --out week.md` saves it too.
 
 With `UMAMI_API_KEY` (Umami Cloud › Settings › API keys) too, it adds Umami's visitors, visits,
-page views, top 5 referrers and visitors by site (GitHub Pages, itch.io).
+page views, top 5 referrers and visitors by site (GitHub Pages, itch.io), from both sites' Umami
+websites added together.
 
 With `ITCH_READ_KEY` (the itch.io build's Worker, docs/itch.md) its tallies and stored losses are
 added in, and a By site table shows each site's visits, runs, fights, campaigns won and crashes.
@@ -170,7 +171,8 @@ Change one thing at a time (a monster's HP, a room's map, a stop's price), run
 the next week's numbers can be read against it. Fight records from old saves and links stop
 replaying when the dice order changes (see CLAUDE.md).
 
-The itch.io build (docs/itch.md) sends to the same Umami website; filter by Hostname
-(`html-classic.itch.zone`, `html.itch.zone`) to see its players apart. Its tallies go to the
+The itch.io build (docs/itch.md) has an Umami website of its own, Crypt Skirmish (itch.io)
+(`ITCH_WEBSITE` in `stats.js`), since December 2026; its visits before that are in the GitHub
+Pages website, under the Hostname `html-classic.itch.zone`. Its tallies go to the
 itch Worker (`crypt-skirmish-itch`), which the digest and the crash check read with
 `ITCH_READ_KEY`. The scripts take both Workers' addresses from `WORKERS` in `src/tallies.js`.

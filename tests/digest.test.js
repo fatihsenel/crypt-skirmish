@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { buildDigest, readKeys } from '../scripts/digest.mjs';
 import { readFileSync } from 'node:fs';
-import { WORKERS, UMAMI_WEBSITE } from '../src/tallies.js';
-import { WEBSITE, LOSS_API } from '../src/stats.js';
+import { WORKERS, UMAMI_WEBSITES } from '../src/tallies.js';
+import { WEBSITE, ITCH_WEBSITE, LOSS_API } from '../src/stats.js';
 
 const NOW = Date.UTC(2026, 10, 23, 9); // Monday 23 Nov 2026, 09:00 UTC
 
@@ -40,8 +40,10 @@ function fakeFetch({ ok = true, tallies = WEEK, before = FORTNIGHT, umami = true
     if (u.host === 'api.umami.is') {
       if (umami !== true) return { ok: false, status: umami, json: async () => ({}) };
       if (headers?.['x-umami-api-key'] !== 'u-key') return { ok: false, status: 401, json: async () => ({}) };
-      const umamiBody = u.pathname.endsWith('/stats') ? { pageviews: 200, visitors: { value: 120, prev: 90 }, visits: 150 }
-        : u.pathname.endsWith('/metrics') ? [{ x: '', y: 60 }, { x: 'reddit.com', y: 40 }] : null;
+      // The itch.io build's own Umami website: a smaller week, with itch.io as its referrer.
+      const itch = u.pathname.includes(`/${UMAMI_WEBSITES.itch}/`);
+      const umamiBody = u.pathname.endsWith('/stats') ? (itch ? { pageviews: 50, visitors: 30, visits: 40 } : { pageviews: 200, visitors: { value: 120, prev: 90 }, visits: 150 })
+        : u.pathname.endsWith('/metrics') ? (itch ? [{ x: 'itch.io', y: 25 }] : [{ x: '', y: 60 }, { x: 'reddit.com', y: 40 }]) : null;
       return { ok: true, status: 200, json: async () => umamiBody };
     }
     const body = u.pathname === '/tallies' ? { tallies: u.searchParams.get('days') === '14' ? before : tallies }
@@ -79,16 +81,17 @@ describe('the weekly digest', () => {
     const { fetch, calls } = fakeFetch();
     const text = await buildDigest({ fetch, keys: { losses: 'l-key', umami: 'u-key' }, now: NOW });
     expect(text).toContain('## Visitors (Umami)');
-    expect(text).toContain('120 visitors, 150 visits, 200 page views.');
-    expect(text).toContain('Came from: (direct) 60, reddit.com 40.');
+    expect(text).toContain('150 visitors, 190 visits, 250 page views.'); // both websites
+    expect(text).toContain('Came from: (direct) 60, reddit.com 40, itch.io 25.');
     const umami = calls.filter((c) => c.url.host === 'api.umami.is');
     expect(umami.every((c) => c.umamiKey === 'u-key' && !c.auth)).toBe(true); // its own key, never the read key
-    expect(umami.every((c) => c.url.pathname.startsWith('/v1/websites/90fc36a8-7d1b-4488-bbcd-2cba1311156d/'))).toBe(true);
+    const sites = new Set(umami.map((c) => c.url.pathname.split('/')[3]));
+    expect([...sites].sort()).toEqual(['86178c23-f5e3-4976-964f-5461d2161589', '90fc36a8-7d1b-4488-bbcd-2cba1311156d']);
     expect(umami.every((c) => Number(c.url.searchParams.get('endAt')) === NOW && Number(c.url.searchParams.get('startAt')) === NOW - 7 * 86_400_000)).toBe(true);
     // Umami alone, without the Worker's key; and a refused Umami key is said.
     const alone = await buildDigest({ fetch, keys: { losses: null, umami: 'u-key' }, now: NOW });
     expect(alone).toContain('No read key (LOSS_READ_KEY)');
-    expect(alone).toContain('120 visitors');
+    expect(alone).toContain('150 visitors');
     const refused = await buildDigest({ fetch: fakeFetch({ umami: 401 }).fetch, keys: { losses: 'l-key', umami: 'u-key' }, now: NOW });
     expect(refused).toContain('Umami refused the key (401): left out.');
     expect(refused).toContain('7 losses stored');
@@ -158,17 +161,33 @@ describe('the weekly digest', () => {
   });
 
   it('splits Umami’s visitors by site', async () => {
+    // The GitHub Pages website still holds itch.io's visits from before it had its own.
     const umami = async (url, opts) => {
       const u = new URL(url);
-      if (u.host === 'api.umami.is' && u.searchParams.get('type') === 'hostname') return { ok: true, status: 200, json: async () => [{ x: 'fatihsenel.github.io', y: 90 }, { x: 'html-classic.itch.zone', y: 30 }] };
+      const itch = u.pathname.includes(`/${UMAMI_WEBSITES.itch}/`);
+      if (u.host === 'api.umami.is' && u.searchParams.get('type') === 'hostname') {
+        const rows = itch ? [{ x: 'html-classic.itch.zone', y: 20 }] : [{ x: 'fatihsenel.github.io', y: 90 }, { x: 'html-classic.itch.zone', y: 10 }];
+        return { ok: true, status: 200, json: async () => rows };
+      }
       return fakeFetch().fetch(url, opts);
     };
     const text = await buildDigest({ fetch: umami, keys: { losses: 'l-key', umami: 'u-key' }, now: NOW });
     expect(text).toContain('By site: GitHub Pages 90, itch.io 30.');
   });
 
+  it('keeps GitHub Pages’ visitors when the itch.io website fails', async () => {
+    const umami = async (url, opts) => {
+      if (new URL(url).pathname.includes(`/${UMAMI_WEBSITES.itch}/`)) return { ok: false, status: 404, json: async () => ({}) };
+      return fakeFetch().fetch(url, opts);
+    };
+    const text = await buildDigest({ fetch: umami, keys: { losses: 'l-key', umami: 'u-key' }, now: NOW });
+    expect(text).toContain('120 visitors, 150 visits, 200 page views.');
+    expect(text).toContain('itch.io: Umami refused the key (404), so its visitors are left out.');
+  });
+
   it('reads the same Workers and Umami site as the game', () => {
-    expect(UMAMI_WEBSITE).toBe(WEBSITE);
+    expect(UMAMI_WEBSITES.pages).toBe(WEBSITE);
+    expect(UMAMI_WEBSITES.itch).toBe(ITCH_WEBSITE);
     expect(LOSS_API).toBe(WORKERS.pages);
     expect(readFileSync(new URL('../src/stats.js', import.meta.url), 'utf8')).toContain(`'${WORKERS.itch}'`);
   });

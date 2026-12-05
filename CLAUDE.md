@@ -388,7 +388,7 @@ server on 5173.
   `scripts/skull-glb.mjs`), and the figures wait for it, up to 6 s, on the title.
 - The itch.io build is `--mode itch` (`import.meta.env.MODE === 'itch'`): base `./`, no service
   worker, replay and challenge links point at the GitHub Pages site (`SITE` in `links.js`), co-op
-  invites copy a room code (`ITCH` in `ui/coop.js`), Umami takes its frame's hosts (`ITCH_HOSTS` in `stats.js`),
+  invites copy a room code (`ITCH` in `ui/coop.js`), Umami takes its frame's hosts (`ITCH_HOSTS` in `stats.js`) into a website of its own (`ITCH_WEBSITE`),
   and `LOSS_API`/`COOP_URL` point at its own Worker, `crypt-skirmish-itch` (`[env.itch]` in
   `worker/wrangler.toml`: its own D1, rooms and rate limits; `npx wrangler deploy --env itch`).
   A Worker takes calls only from its `PLAYERS` var's pages (`playersOf`; none means GitHub
@@ -431,7 +431,7 @@ server on 5173.
   that page, the digest and the daily crash check (`scripts/crash-check.mjs`, `crash-check.yml`:
   yesterday's `/tallies?day=`, failing the run on any crash). The scripts run in plain Node, so
   they take the Workers' addresses (`WORKERS`, the itch build's read with `ITCH_READ_KEY`) and
-  Umami's id from `tallies.js`, never `stats.js`, whose `import.meta.env` only Vite fills.
+  Umami's two websites (`UMAMI_WEBSITES`) from `tallies.js`, never `stats.js`, whose `import.meta.env` only Vite fills.
   Uploads are limited per address (`UPLOADS` in `wrangler.toml`), unpacked to check they're a lost
   fight in the room they name (`checkCode`), and capped at `DAILY_CAP` a day.
   The Worker's tests (`tests/worker.test.js`) use a fake D1.

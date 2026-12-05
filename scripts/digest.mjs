@@ -9,7 +9,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { readTallies, roomName, pct, sum, ranked, shares, WORKERS, SITE_NAMES, UMAMI_WEBSITE } from '../src/tallies.js';
+import { readTallies, roomName, pct, sum, ranked, shares, WORKERS, SITE_NAMES, UMAMI_WEBSITES } from '../src/tallies.js';
 
 const DAY = 86_400_000;
 const UMAMI = 'https://api.umami.is/v1';
@@ -23,25 +23,37 @@ const siteOf = (host) => (host === 'fatihsenel.github.io' ? SITE_NAMES.pages : /
 /** A number from Umami's stats, which some versions give as { value, prev }. */
 const num = (v) => (typeof v === 'number' ? v : typeof v?.value === 'number' ? v.value : 0);
 
-/** Umami's side of the week (only with its key): visitors, page views and where they came from. */
+/** Umami's side of the week (only with its key): visitors, page views and where they came from,
+ * from both sites' websites. GitHub Pages' is needed; itch.io's is added when it answers. */
 async function umamiLines({ fetch, key, now }) {
   if (!key) return [];
-  const get = async (path, params = {}) => {
-    const query = new URLSearchParams({ startAt: String(now - 7 * DAY), endAt: String(now), ...params });
-    const res = await fetch(`${UMAMI}/websites/${UMAMI_WEBSITE}/${path}?${query}`, { headers: { 'x-umami-api-key': key, Accept: 'application/json' } }).catch(() => null);
-    if (!res?.ok) throw new Error(res ? `Umami refused the key (${res.status})` : 'Couldn’t reach Umami');
-    return res.json();
+  const read = async (site) => {
+    const get = async (path, params = {}) => {
+      const query = new URLSearchParams({ startAt: String(now - 7 * DAY), endAt: String(now), ...params });
+      const res = await fetch(`${UMAMI}/websites/${UMAMI_WEBSITES[site]}/${path}?${query}`, { headers: { 'x-umami-api-key': key, Accept: 'application/json' } }).catch(() => null);
+      if (!res?.ok) throw new Error(res ? `Umami refused the key (${res.status})` : 'Couldn’t reach Umami');
+      return res.json();
+    };
+    return {
+      stats: await get('stats'),
+      from: (await get('metrics', { type: 'referrer', limit: '5' })) ?? [],
+      hosts: (await get('metrics', { type: 'hostname', limit: '10' })) ?? [],
+    };
   };
   const lines = ['## Visitors (Umami)', ''];
   try {
-    const stats = await get('stats');
-    const from = (await get('metrics', { type: 'referrer', limit: '5' })) ?? [];
-    const v = num(stats.visitors);
-    lines.push(`${v} visitor${v === 1 ? '' : 's'}, ${num(stats.visits)} visits, ${num(stats.pageviews)} page views.`);
-    if (from.length) lines.push(`Came from: ${from.map((r) => `${r.x || '(direct)'} ${r.y}`).join(', ')}.`);
-    const hosts = (await get('metrics', { type: 'hostname', limit: '10' })) ?? [];
+    const sites = [await read('pages')];
+    const itch = await read('itch').catch((error) => error);
+    if (itch instanceof Error) lines.push(`itch.io: ${itch.message}, so its visitors are left out.`);
+    else sites.push(itch);
+    const total = (k) => sites.reduce((n, s) => n + num(s.stats[k]), 0);
+    const v = total('visitors');
+    lines.push(`${v} visitor${v === 1 ? '' : 's'}, ${total('visits')} visits, ${total('pageviews')} page views.`);
+    const from = {};
+    for (const r of sites.flatMap((s) => s.from)) from[r.x || '(direct)'] = (from[r.x || '(direct)'] ?? 0) + num(r.y);
+    if (Object.keys(from).length) lines.push(`Came from: ${ranked(Object.fromEntries(Object.entries(from).sort((a, b) => b[1] - a[1]).slice(0, 5)))}.`);
     const bySite = {};
-    for (const r of hosts) if (r?.x) bySite[siteOf(r.x)] = (bySite[siteOf(r.x)] ?? 0) + num(r.y);
+    for (const r of sites.flatMap((s) => s.hosts)) if (r?.x) bySite[siteOf(r.x)] = (bySite[siteOf(r.x)] ?? 0) + num(r.y);
     if (Object.keys(bySite).length) lines.push(`By site: ${ranked(bySite)}.`);
   } catch (error) {
     lines.push(`${error.message}: left out.`);

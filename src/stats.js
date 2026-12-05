@@ -13,6 +13,7 @@ const HOST = 'fatihsenel.github.io';
 export const ITCH_HOSTS = ['html-classic.itch.zone', 'html.itch.zone'];
 const SCRIPT = 'https://cloud.umami.is/script.js';
 export const WEBSITE = '90fc36a8-7d1b-4488-bbcd-2cba1311156d'; // Umami's id for the game
+export const ITCH_WEBSITE = '86178c23-f5e3-4976-964f-5461d2161589'; // the itch.io build's own
 const HEROES = ['F', 'W', 'R', 'C'];
 /** The loss-replay Worker (worker/): lost fights go there to be watched on the ?losses page. */
 // The itch.io build has a Worker of its own (wrangler.toml's env.itch: its own database and rooms).
@@ -186,7 +187,7 @@ function load() {
   s.src = SCRIPT;
   s.defer = true;
   Object.assign(s.dataset, {
-    websiteId: WEBSITE,
+    websiteId: import.meta.env.MODE === 'itch' ? ITCH_WEBSITE : WEBSITE,
     autoTrack: 'false', // the page view is sent here, once
     domains: [HOST, ...ITCH_HOSTS].join(','),
     doNotTrack: 'true',

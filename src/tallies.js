@@ -15,8 +15,9 @@ export const WORKERS = {
   itch: 'https://crypt-skirmish-itch.fatih-senel.workers.dev',
 };
 export const SITE_NAMES = { pages: 'GitHub Pages', itch: 'itch.io' };
-/** Umami's id for the game (stats.js's WEBSITE). */
-export const UMAMI_WEBSITE = '90fc36a8-7d1b-4488-bbcd-2cba1311156d';
+/** Umami's websites for the game (stats.js's WEBSITE and ITCH_WEBSITE): GitHub Pages', and
+ * itch.io's since December 2026 (its visits before that are in GitHub Pages'). */
+export const UMAMI_WEBSITES = { pages: '90fc36a8-7d1b-4488-bbcd-2cba1311156d', itch: '86178c23-f5e3-4976-964f-5461d2161589' };
 
 export const WORST_MIN = 5; // fights in a room before its loss rate counts
 export const roomName = (id) => (NODES[id]?.level ? levelById(NODES[id].level).name : id);

@@ -30,10 +30,11 @@ Until it's deployed, itch players can play alone, and those calls fail quietly.
 
 ## Umami
 
-The itch build sends to the same Umami website as GitHub Pages (`ITCH_HOSTS` in `stats.js`
-lets its frame's hosts send, and the script's `data-domains` lists them). Its page views and
-events carry the hostname `html-classic.itch.zone` (or `html.itch.zone`), so in Umami a
-Hostname filter splits itch players from GitHub Pages ones; the referrer is the itch page. The
+The itch build sends to an Umami website of its own, Crypt Skirmish (itch.io), domain
+`html-classic.itch.zone` (`ITCH_WEBSITE` in `stats.js`; `ITCH_HOSTS` lets its frame's hosts
+send). Its pages are the frame's `/html/<upload>/index.html`, a new number each upload, so read
+its events, not its pages; the referrer is the itch page. Visits before December 2026 are in the
+GitHub Pages website under that hostname. The
 itch Worker keeps its own tallies: with the repository secret `ITCH_READ_KEY` (the itch Worker's
 READ_KEY, `gh secret set ITCH_READ_KEY`) the weekly digest adds them in with a table by site, and
 the daily crash check counts its crashes too.
