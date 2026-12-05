@@ -164,7 +164,10 @@ The rates say which room; the replays say why. Open the game with `?losses`
 Where they fall counts each room's losses in the last 7 and 30 days by difficulty, the most
 first (set Mode to Campaign for runs only). Each loss's card already says who fell in which
 round and to what, and how many foes were left: click the room that stands out and watch a few
-for where the party stood and whether they used what they had. A fight recorded before a rules
+for where the party stood and whether they used what they had. Autopsy adds up the cards below
+it (so it follows the site and the filters): a foe high on Deadliest foes, a class that falls
+first again and again, or dots bunched on one spot of a room's map (a door, a choke, a trap)
+say what to tune. A fight recorded before a rules
 change says it no longer replays.
 
 ## Acting on it

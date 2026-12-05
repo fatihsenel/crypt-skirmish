@@ -6,13 +6,15 @@
 // cards, each replayed here (game/lossStory.js) to show its party, who fell when and to what,
 // and the foes left standing, with Watch opening the game's replay in a new tab. A fight
 // recorded before the rules changed no longer replays, and says so. A site, the days, a room,
-// a difficulty and a mode narrow what's shown; a room's name anywhere filters to it.
+// a difficulty and a mode narrow what's shown; a room's name anywhere filters to it. Between them
+// the autopsy adds up the replayed cards (lossStory.js's autopsy): the deadliest foes, the
+// classes that fall and how soon, and each room's map with a dot where heroes fell.
 
 import '../styles/losses.css'; // this page's styles, kept off the title's budget
 import { NODES } from '../game/campaign.js';
 import { levelById } from '../game/maps.js';
 import { decodeFight } from '../game/fightLink.js';
-import { lossStory } from '../game/lossStory.js';
+import { lossStory, autopsy } from '../game/lossStory.js';
 import { readTallies, sum, shares, ranked, WORKERS, SITE_NAMES } from '../tallies.js';
 import { unitIcon } from './icons.js';
 import { hints } from './hints.js';
@@ -163,6 +165,72 @@ export function lossCard(l, story, now = Date.now()) {
   return `<article class="loss d-${diff}${story === null ? ' old' : ''}">${head}${body}</article>`;
 }
 
+// A room's map for the autopsy: floor, water, chasms, props and stairs as one path each over the
+// walls' dark (the map as the room begins: nothing it breaks or opens).
+const TILE = { '~': 'water', _: 'chasm', '&': 'prop', '=': 'prop', '|': 'prop', '*': 'prop', '!': 'prop', '[': 'stair', ']': 'stair', '>': 'stair', '$': 'prop' };
+const MAP_KINDS = ['floor', 'water', 'chasm', 'prop', 'stair'];
+
+/** A room's map with a dot a tile where heroes fell (their count on it), '' for a room not known. */
+export function deathMap(room, falls) {
+  const node = NODES[room];
+  const rows = node && levelById(node.level)?.rows;
+  if (!rows) return '';
+  const w = rows[0].length;
+  const h = rows.length;
+  const paths = Object.fromEntries(MAP_KINDS.map((k) => [k, '']));
+  rows.forEach((row, z) => [...row].forEach((ch, x) => {
+    if (ch === '#') return;
+    const kind = TILE[ch] ?? 'floor';
+    if (kind === 'prop' || kind === 'stair') paths.floor += `M${x} ${z}h1v1h-1z`;
+    paths[kind] += kind === 'prop' ? `M${x + 0.22} ${z + 0.22}h0.56v0.56h-0.56z` : `M${x} ${z}h1v1h-1z`;
+  }));
+  const svg = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${MAP_KINDS.map((k) => paths[k] && `<path class="m-${k}" d="${paths[k]}"/>`).join('')}</svg>`;
+  const at = new Map();
+  for (const f of falls) {
+    if (!(f.x >= 0 && f.x < w && f.z >= 0 && f.z < h)) continue;
+    const k = `${f.x},${f.z}`;
+    at.set(k, [...(at.get(k) ?? []), f]);
+  }
+  const dots = [...at.values()].map((here) => {
+    const [f] = here;
+    const what = here.map((d) => `${d.cls}, round ${d.round}, to ${d.by}`).join('; ');
+    return `<i class="fall-dot${here.length > 1 ? ' many' : ''}" style="left:${((f.x + 0.5) / w * 100).toFixed(2)}%;top:${((f.z + 0.5) / h * 100).toFixed(2)}%;--c:${hex(f.color)}" data-hint="${esc(what)}">${here.length > 1 ? `<b>${here.length}</b>` : ''}</i>`;
+  }).join('');
+  return `<div class="death-map" style="aspect-ratio:${w} / ${h}">${svg}${dots}</div>`;
+}
+
+const MAPS = 6; // rooms drawn, the most falls first
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The autopsy panel's body from lossStory.js's `autopsy`. */
+export function autopsyHtml(a) {
+  if (!a?.losses) return '<p class="losses-quiet">The losses below are still being replayed.</p>';
+  const top = a.foes[0]?.n || 1;
+  const foes = a.foes.slice(0, 8).map((f) => `<li>
+      <span class="ap-icon">${unitIcon({ code: f.code })}</span>
+      <span class="ap-name">${esc(f.name)}</span>
+      <span class="ap-n">${plural(f.n, 'hero', 'heroes')} · ${plural(f.rooms.length, 'room')}</span>
+      <span class="ap-bar" aria-hidden="true"><i style="width:${(f.n / top * 100).toFixed(1)}%"></i></span>
+    </li>`).join('');
+  const classes = a.classes.map((c) => `<li style="--c:${hex(c.color)}">
+      <span class="ap-hero">${unitIcon({ code: c.code })}</span>
+      <span class="ap-name">${esc(c.cls)}</span>
+      <span class="ap-n">fell ${c.fell} of ${c.of}${c.first ? ` · fell first in ${c.first}` : ''}${c.round ? ` · round ${c.round}` : ''}</span>
+      <span class="ap-bar split" aria-hidden="true"><i class="first" style="width:${(c.first / c.of * 100).toFixed(1)}%"></i><i style="width:${((c.fell - c.first) / c.of * 100).toFixed(1)}%"></i></span>
+    </li>`).join('');
+  const maps = a.rooms.slice(0, MAPS).map((r) => `<figure>
+      <figcaption>${roomButton(r.room)}<span>${plural(r.falls.length, 'fall')} in ${plural(r.losses, 'loss', 'losses')}</span></figcaption>
+      ${deathMap(r.room, r.falls)}
+    </figure>`).join('');
+  return `<div class="autopsy">
+      <div class="ap-col"><h3>Deadliest foes</h3><ol class="ap-list">${foes || '<li class="losses-quiet">None yet.</li>'}</ol></div>
+      <div class="ap-col"><h3>Classes that fall</h3><ol class="ap-list">${classes}</ol>
+        <p class="losses-legend"><i class="key ap-first"></i>fell first <i class="key ap-later"></i>fell later · the average round they fell in</p></div>
+    </div>
+    ${maps ? `<h3 class="ap-maps-head">Where they fell</h3><div class="ap-maps">${maps}</div>` : ''}
+    <p class="losses-legend">From the ${plural(a.losses, 'loss', 'losses')} below that replayed. A dot is a hero down; touch one for who, when and to what.</p>`;
+}
+
 /** Each site's losses, newest first across them (each loss carries its `site`). */
 export const mergeLosses = (bySite) => bySite.flatMap(([site, list]) => (Array.isArray(list) ? list : []).map((l) => ({ ...l, site }))).sort((a, b) => b.at - a.at);
 
@@ -200,6 +268,10 @@ export function showLosses() {
       <ol class="falls"></ol>
       <p class="losses-legend"><i class="key d-story"></i>Story <i class="key d-normal"></i>Normal <i class="key d-hard"></i>Hard · losses in the last <b>7</b> / 30 days, for the mode chosen below.</p>
     </section>
+    <section class="losses-autopsy panel" hidden>
+      <h2>Autopsy</h2>
+      <div class="autopsy-body"></div>
+    </section>
     <section class="losses-list" hidden>
       <div class="list-head">
         <h2>The fallen</h2>
@@ -225,6 +297,12 @@ export function showLosses() {
   const more = $('.losses-more');
   const summary = $('.losses-summary');
   const stats = $('.losses-stats');
+  const post = $('.losses-autopsy');
+  let stories = []; // [{ room, story }] of the cards replayed, for the autopsy
+  const drawAutopsy = () => {
+    post.querySelector('.autopsy-body').innerHTML = autopsyHtml(autopsy(stories));
+    post.hidden = !stories.some((s) => s.story);
+  };
   const pick = { site: 'both', days: '7' };
   const problems = new Map(); // a site's trouble, said in the status line
   let oldest = {};
@@ -288,7 +366,7 @@ export function showLosses() {
   }
 
   async function loadLosses(append = false) {
-    const mine = ++run;
+    const mine = append ? run : ++run; // more of the same load keeps replaying what's above it
     const sites = active().filter((s) => !append || full[s.id]);
     const got = await Promise.all(sites.map(async (s) => {
       const q = new URLSearchParams({ limit: String(PAGE) });
@@ -302,7 +380,7 @@ export function showLosses() {
     }));
     if (mine !== run) return;
     const fresh = mergeLosses(got);
-    if (!append) { shown = []; cards.innerHTML = ''; }
+    if (!append) { shown = []; stories = []; cards.innerHTML = ''; drawAutopsy(); }
     const now = Date.now();
     const els = fresh.map((l) => {
       const holder = document.createElement('div');
@@ -319,12 +397,16 @@ export function showLosses() {
     // Replay each, one a moment, so the page stays responsive.
     for (const [l, el] of els) {
       await new Promise((r) => setTimeout(r, 0));
-      if (mine !== run && !append) return;
+      if (mine !== run) return;
       const f = typeof l.code === 'string' && /^[\w-]+$/.test(l.code) ? await decodeFight(l.code) : null;
       const holder = document.createElement('div');
-      holder.innerHTML = lossCard(l, f ? lossStory(f) : null, now);
+      const story = f ? lossStory(f) : null;
+      holder.innerHTML = lossCard(l, story, now);
       el.replaceWith(holder.firstElementChild);
+      stories.push({ room: l.room, story });
+      if (stories.length % 8 === 0) drawAutopsy();
     }
+    if (mine === run) drawAutopsy();
   }
 
   function loadAll() {
@@ -332,7 +414,7 @@ export function showLosses() {
     oldest = {};
     full = {};
     say();
-    if (!SITES.some(readKey)) { showKeys(true); stats.hidden = summary.hidden = list.hidden = true; return; }
+    if (!SITES.some(readKey)) { showKeys(true); stats.hidden = summary.hidden = post.hidden = list.hidden = true; return; }
     loadStats();
     loadSummary();
     loadLosses().then(say);

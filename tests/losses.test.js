@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { summaryRows, summaryHtml, statsHtml, mergeLosses, lossCard, ago } from '../src/ui/losses.js';
+import { summaryRows, summaryHtml, statsHtml, mergeLosses, lossCard, ago, deathMap, autopsyHtml } from '../src/ui/losses.js';
 
 describe('the ?losses summary', () => {
   it('puts each room on one row, by difficulty, the most losses first', () => {
@@ -136,5 +136,47 @@ describe('the ?losses page with both sites', () => {
     expect(old).toContain('no longer replays');
     expect(old).not.toContain('#watch=');
     expect(lossCard({ ...loss, code: 'bad code!' }, story)).not.toContain('#watch=');
+  });
+});
+
+describe('the autopsy', () => {
+  const fall = (x, z, cls = 'Wizard', round = 2) => ({ x, z, cls, code: cls[0], color: 0x3355aa, round, by: 'Ghoul' });
+
+  it('draws a room as its map, a dot where heroes fell, one a tile with their count', () => {
+    const html = deathMap('cistern', [fall(2, 3), fall(2, 3, 'Fighter', 4), fall(9, 1)]);
+    expect(html).toContain('viewBox="0 0 16 12"');
+    expect(html.match(/class="fall-dot/g)).toHaveLength(2);
+    expect(html).toContain('<b>2</b>');
+    expect(html).toContain('left:'); // placed by percentage over the map
+    expect(html).toMatch(/data-hint="[^"]*Wizard, round 2, to Ghoul/);
+    expect(deathMap('nowhere', [fall(1, 1)])).toBe('');
+  });
+
+  it('shows the deadliest foes, the classes that fall, and a map a room', () => {
+    const html = autopsyHtml({
+      losses: 3,
+      foes: [{ name: 'Ghoul', code: 'u', n: 5, rooms: ['cistern', 'crypt'] }, { name: 'Goblin', code: 'g', n: 2, rooms: ['crypt'] }],
+      classes: [{ cls: 'Wizard', code: 'W', color: 0x3355aa, fell: 3, of: 3, first: 2, round: 1.7 }],
+      rooms: [{ room: 'cistern', losses: 2, falls: [fall(2, 3)] }],
+    });
+    expect(html).toContain('Ghoul');
+    expect(html).toMatch(/Ghoul[\s\S]*Goblin/); // the deadliest first
+    expect(html).toContain('5 heroes');
+    expect(html).toContain('2 rooms');
+    expect(html).toContain('Wizard');
+    expect(html).toContain('3 of 3');
+    expect(html).toContain('first in 2');
+    expect(html).toContain('round 1.7');
+    expect(html).toContain('data-room="cistern"');
+    expect(html).toContain('3 losses');
+  });
+
+  it('says so when nothing has replayed', () => {
+    expect(autopsyHtml({ losses: 0, foes: [], classes: [], rooms: [] })).toContain('losses-quiet');
+  });
+
+  it('escapes what it shows', () => {
+    const html = autopsyHtml({ losses: 1, foes: [{ name: '<b>x</b>', code: null, n: 1, rooms: ['crypt'] }], classes: [], rooms: [] });
+    expect(html).not.toContain('<b>x</b>');
   });
 });

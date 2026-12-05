@@ -1122,7 +1122,10 @@ what felled them, the foes still standing, and Watch for the game's replay. At t
 stats shows the last 7 or 30 days as tiles (visits, runs, fights won and lost, loss rate,
 campaigns, crashes), each with its change from the days before, a line a site, each room's
 loss rate, and crashes, input and frame rate. Where they fall draws each room's losses in the
-last 7 and 30 days as a bar by difficulty; a room's name anywhere filters the cards to it. It
+last 7 and 30 days as a bar by difficulty; a room's name anywhere filters the cards to it.
+Autopsy adds up the cards shown: the foes that felled the most heroes, how often each class
+fell, fell first and in which round on average, and each room's map with a dot where heroes
+fell. It
 asks once for each Worker's read key. The Worker takes uploads
 only from the game's page, about 3 a minute from one address (Cloudflare's rate limiter,
 approximate, and the address is never stored), only a lost fight in the room it names, and at
@@ -1315,7 +1318,7 @@ src/
                      relics, rests, deaths, Endless, co-op, installs, tools used, settings), off the title's budget
   tallies.js         the Worker's event counts read into numbers (the digest, ?losses, the crash check)
   ui/losses.js       the unlisted ?losses page: both sites' play stats and lost fights to watch (with styles/losses.css)
-  game/lossStory.js  a lost fight replayed for that page: the party, who fell when and to what, the foes left
+  game/lossStory.js  a lost fight replayed for that page: the party, who fell when, where and to what, the foes left; the autopsy of many
   style.css          the game's styles: imports styles/*.css in cascade order, one file per part of the screen (shop, town, coop,
                      speechBubble, campMap and losses load with their own scripts)
   offline.js         registers the offline copy (public/sw.js), hands it the files already loaded, looks for a new deploy

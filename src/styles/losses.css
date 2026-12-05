@@ -156,6 +156,49 @@ i.d-story, i.d-normal, i.d-hard { background: var(--d); }
 .loss-wait, .loss-old { margin: 0; color: var(--muted); font-size: 13px; font-style: italic; }
 .losses-more { display: block; margin: 16px auto 0; }
 
+/* --- the autopsy: deadliest foes, classes that fall, maps of where ---------------------- */
+.autopsy { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 26px; }
+#losses .autopsy h3, #losses .ap-maps-head { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: #cdb68a; margin: 0 0 10px; }
+#losses .ap-maps-head { margin: 20px 0 10px; }
+.ap-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.ap-list li:not(.losses-quiet) { display: grid; grid-template-columns: 32px 1fr auto; grid-template-rows: auto 5px; column-gap: 10px; row-gap: 5px; align-items: center; }
+.ap-icon, .ap-hero { grid-row: 1 / 3; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; }
+.ap-icon { color: #f0c9bd; background: radial-gradient(circle at 35% 30%, #5a2a24, #2a1512); box-shadow: 0 0 0 1px rgba(207, 91, 69, 0.55); }
+.ap-hero {
+  color: #fffaf0; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 85%, white), var(--c) 60%, color-mix(in srgb, var(--c) 60%, black));
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5), 0 0 0 3px color-mix(in srgb, var(--c) 55%, transparent);
+}
+.ap-icon svg, .ap-hero svg { width: 60%; height: 60%; }
+.ap-name { font-weight: 600; color: #f1e6cc; }
+.ap-n { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.ap-bar { grid-column: 2 / 4; display: flex; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.ap-bar i { display: block; height: 100%; background: linear-gradient(90deg, #8f2d22, var(--hard)); }
+.ap-bar.split i { background: color-mix(in srgb, var(--hard) 45%, #3a2a2a); }
+.ap-bar.split i.first, .losses-legend .ap-first { background: var(--hard); }
+.losses-legend .ap-later { background: color-mix(in srgb, var(--hard) 45%, #3a2a2a); }
+.autopsy .losses-legend { margin-top: 12px; }
+
+.ap-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.ap-maps figure { margin: 0; padding: 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); }
+.ap-maps figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; font-size: 13px; }
+.ap-maps figcaption .link { font-family: var(--display); font-weight: 700; color: #f1e6cc; }
+.ap-maps figcaption span { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.death-map { position: relative; width: 100%; border-radius: 6px; overflow: hidden; background: #0b090c; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+.death-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.death-map .m-floor { fill: #2b2530; }
+.death-map .m-water { fill: #1f3a4d; }
+.death-map .m-chasm { fill: #050406; }
+.death-map .m-prop { fill: #4a3f37; }
+.death-map .m-stair { fill: #5b4a2e; }
+.fall-dot {
+  position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; cursor: default;
+  background: var(--c); box-shadow: 0 0 0 2px rgba(10, 6, 6, 0.85), 0 0 10px 2px rgba(207, 91, 69, 0.55);
+  display: grid; place-items: center;
+}
+.fall-dot.many { width: 18px; height: 18px; margin: -9px 0 0 -9px; box-shadow: 0 0 0 2px rgba(10, 6, 6, 0.85), 0 0 0 3px var(--hard), 0 0 14px 3px rgba(207, 91, 69, 0.6); }
+.fall-dot b { font: 700 10px/1 var(--body); color: #fff; text-shadow: 0 1px 2px #000; }
+.fall-dot:hover { z-index: 1; transform: scale(1.25); }
+
 @media (max-width: 640px) {
   #losses { padding: 18px 12px 40px; }
   #losses h1 { font-size: 27px; }
@@ -171,4 +214,7 @@ i.d-story, i.d-normal, i.d-hard { background: var(--d); }
   .losses-filters { width: 100%; }
   .losses-filters label { flex: 1 1 30%; }
   .loss-cards { grid-template-columns: 1fr; }
+  .autopsy { grid-template-columns: 1fr; }
+  .ap-maps { grid-template-columns: 1fr; }
+  .fall-dot { width: 14px; height: 14px; margin: -7px 0 0 -7px; }
 }

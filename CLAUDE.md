@@ -431,7 +431,9 @@ server on 5173.
   `READERS` var, `readersOf`, never upload): play stats from `/tallies` as tiles (`statsHtml`),
   where they fall from `/summary` (`summaryRows`, `summaryHtml`), and the losses merged newest
   first (`mergeLosses`) as cards (`lossCard`), each replayed by `game/lossStory.js` (`lossStory`:
-  the party, the round each hero fell and to what, the foes left). `src/tallies.js` (`readTallies`) reads the tallies for
+  the party, the round, tile and foe each hero fell to, the foes left), and between them the
+  Autopsy adding up the replayed cards (`autopsy` there, drawn by `autopsyHtml` and `deathMap`:
+  the deadliest foes, the classes that fall and how soon, a room's map with a dot a fall). `src/tallies.js` (`readTallies`) reads the tallies for
   that page, the digest and the daily crash check (`scripts/crash-check.mjs`, `crash-check.yml`:
   yesterday's `/tallies?day=`, failing the run on any crash). The scripts run in plain Node, so
   they take the Workers' addresses (`WORKERS`, the itch build's read with `ITCH_READ_KEY`) and
