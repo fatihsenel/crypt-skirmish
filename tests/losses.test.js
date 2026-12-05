@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { summaryRows, summaryHtml, statsHtml, mergeLosses, lossCard, ago, deathMap, autopsyHtml } from '../src/ui/losses.js';
+import { summaryRows, summaryHtml, statsHtml, mergeLosses, lossCard, ago, deathMap, autopsyHtml, dailyFights, trendHtml } from '../src/ui/losses.js';
 
 describe('the ?losses summary', () => {
   it('puts each room on one row, by difficulty, the most losses first', () => {
@@ -178,5 +178,46 @@ describe('the autopsy', () => {
   it('escapes what it shows', () => {
     const html = autopsyHtml({ losses: 1, foes: [{ name: '<b>x</b>', code: null, n: 1, rooms: ['crypt'] }], classes: [], rooms: [] });
     expect(html).not.toContain('<b>x</b>');
+  });
+});
+
+describe('losses over time', () => {
+  const rows = [
+    { day: '2026-12-05', event: 'fight-lost', prop: '', value: '', n: 3 },
+    { day: '2026-12-05', event: 'fight-won', prop: '', value: '', n: 9 },
+    { day: '2026-12-05', event: 'fight-lost', prop: 'room', value: 'crypt', n: 2 },
+    { day: '2026-12-03', event: 'fight-lost', prop: '', value: '', n: 1 },
+    { day: '2026-12-03', event: 'fight-lost', prop: '', value: '', n: 4 }, // a second site's
+    { day: '2026-11-01', event: 'fight-lost', prop: '', value: '', n: 50 }, // too long ago
+  ];
+
+  it('gives every day of the range, oldest first, the sites added up', () => {
+    const d = dailyFights(rows, 4, '', '2026-12-05');
+    expect(d.map((x) => x.day)).toEqual(['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']);
+    expect(d.map((x) => x.lost)).toEqual([0, 5, 0, 3]);
+    expect(d.map((x) => x.won)).toEqual([0, 0, 0, 9]);
+  });
+
+  it('counts one room alone when one is chosen', () => {
+    const d = dailyFights(rows, 2, 'crypt', '2026-12-05');
+    expect(d).toEqual([{ day: '2026-12-04', won: 0, lost: 0 }, { day: '2026-12-05', won: 0, lost: 2 }]);
+  });
+
+  it('copes with junk', () => {
+    expect(dailyFights(undefined, 2, '', '2026-12-05').every((x) => !x.won && !x.lost)).toBe(true);
+    expect(dailyFights([{ day: 'x', event: 'fight-lost', prop: '', value: '', n: 'many' }], 1, '', '2026-12-05')[0].lost).toBe(0);
+  });
+
+  it('draws a bar a day with what it holds, the totals and the loss rate', () => {
+    const html = trendHtml(dailyFights(rows, 4, '', '2026-12-05'));
+    expect(html.match(/class="trend-day/g)).toHaveLength(4);
+    expect(html).toContain('8 lost');
+    expect(html).toContain('47%'); // 8 of 17 fights
+    expect(html).toMatch(/data-hint="[^"]*3 lost, 9 won \(25%\)/);
+    expect(html).toContain('<polyline');
+  });
+
+  it('says so when no fight ended', () => {
+    expect(trendHtml(dailyFights([], 7, '', '2026-12-05'))).toContain('losses-quiet');
   });
 });

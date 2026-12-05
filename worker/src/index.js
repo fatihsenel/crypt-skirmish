@@ -12,6 +12,8 @@
 //                to the day's tallies (day, event, property, value → count). Nothing per player.
 // GET  /tallies  with the key: the tallies of the last `days` (7), summed: { tallies: [{ event,
 //                prop, value, n }] }; prop '' is the event's own count. scripts/digest.mjs reads it.
+// GET  /days     with the key: fights won and lost of the last `days` (30), a day at a time, in
+//                all and by room ({ days: [{ day, event, prop, value, n }] }), for ?losses' chart.
 // GET  /coop/<CODE>  from the game only: a websocket into that co-op room (room.js, a Durable
 //                Object a room), at most 20 a minute from one address (ROOMS).
 // Every day at 03:17 UTC, records older than 60 days and tallies older than 400 are deleted.
@@ -359,6 +361,15 @@ export default {
       const { results } = await env.DB.prepare("SELECT event, prop, value, SUM(n) AS n FROM tallies WHERE day >= ? AND day <= ? AND event != '' GROUP BY event, prop, value")
         .bind(from, to).all();
       return json({ tallies: results }, 200, headers);
+    }
+
+    if (url.pathname === '/days' && request.method === 'GET') {
+      if (!keyed()) return json({ error: 'key' }, 401, headers);
+      const n = Number(url.searchParams.get('days'));
+      const days = int(n, 1, TALLY_DAYS) ? n : 30;
+      const { results } = await env.DB.prepare("SELECT day, event, prop, value, SUM(n) AS n FROM tallies WHERE day >= ? AND day <= ? AND event IN ('fight-won', 'fight-lost') AND prop IN ('', 'room') GROUP BY day, event, prop, value")
+        .bind(day(Date.now() - (days - 1) * 86_400_000), day(Date.now())).all();
+      return json({ days: results }, 200, headers);
     }
 
     if (url.pathname === '/summary' && request.method === 'GET') {

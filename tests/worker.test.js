@@ -272,6 +272,23 @@ describe('loss replay worker', () => {
       await ask("?day=2026-11-20' OR 1=1", 'sekrit');
       expect(db.calls.at(-1).args).toEqual([weekAgo, today]); // not a date: a week
     });
+
+    it('reads fights won and lost by day, and by room, only with the key', async () => {
+      const rows = [{ day: '2026-12-01', event: 'fight-lost', prop: 'room', value: 'crypt', n: 2 }];
+      const db = fakeDB(rows);
+      const env = { DB: db, READ_KEY: 'sekrit' };
+      const ask = (q, key) => worker.fetch(new Request(`https://w.example/days${q}`, { headers: { ...(key && { Authorization: `Bearer ${key}` }) } }), env);
+      expect((await ask('?days=30', null)).status).toBe(401);
+      expect((await ask('?days=30', 'nope')).status).toBe(401);
+      const res = await ask('?days=30', 'sekrit');
+      expect(await res.json()).toEqual({ days: rows });
+      const { sql, args } = db.calls.at(-1);
+      expect(sql).toBe("SELECT day, event, prop, value, SUM(n) AS n FROM tallies WHERE day >= ? AND day <= ? AND event IN ('fight-won', 'fight-lost') AND prop IN ('', 'room') GROUP BY day, event, prop, value");
+      const today = new Date().toISOString().slice(0, 10);
+      expect(args).toEqual([new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10), today]);
+      await ask('?days=0', 'sekrit');
+      expect(db.calls.at(-1).args[0]).toBe(new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10)); // out of range: 30 days
+    });
   });
 
   describe('leaderboard and echoes', () => {

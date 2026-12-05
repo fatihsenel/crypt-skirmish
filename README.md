@@ -1119,9 +1119,10 @@ Lost fights go to a Cloudflare Worker (`worker/`, with a D1 database) and are ke
 The unlisted page `?losses` shows them from both sites (GitHub Pages and itch.io, or one), newest
 first, as cards: the room, difficulty, mode and rounds, the party with the round each hero fell,
 what felled them, the foes still standing, and Watch for the game's replay. At the top, Play
-stats shows the last 7 or 30 days as tiles (visits, runs, fights won and lost, loss rate,
+stats shows the last 7, 30 or 90 days as tiles (visits, runs, fights won and lost, loss rate,
 campaigns, crashes), each with its change from the days before, a line a site, each room's
-loss rate, and crashes, input and frame rate. Where they fall draws each room's losses in the
+loss rate, and crashes, input and frame rate. Losses over time draws those days a bar a day
+(lost under won) with the loss rate as a line, for every room or the one chosen. Where they fall draws each room's losses in the
 last 7 and 30 days as a bar by difficulty; a room's name anywhere filters the cards to it.
 Autopsy adds up the cards shown: the foes that felled the most heroes, how often each class
 fell, fell first and in which round on average, and each room's map with a dot where heroes
@@ -1131,7 +1132,7 @@ only from the game's page, about 3 a minute from one address (Cloudflare's rate 
 approximate, and the address is never stored), only a lost fight in the room it names, and at
 most 1000 a day. It also counts the play-stats events by day (`/event`, at most 30 a minute from
 one address and 20,000 a day, kept 400 days), which `npm run digest` reads with the same key
-(`/tallies`). From `worker/`:
+(`/tallies`, and `/days` for the chart). From `worker/`:
 `npx wrangler deploy` deploys it, `npx wrangler secret put READ_KEY` sets the key, and
 `npx wrangler d1 execute crypt-skirmish-losses --remote --file=schema.sql` makes the tables.
 

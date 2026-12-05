@@ -429,6 +429,8 @@ server on 5173.
   GitHub Pages' and itch.io's, each with its own read key, `crypt-skirmish:loss-key` and
   `loss-key-itch`, both kept out of backups; the itch Worker lets GitHub Pages read it through its
   `READERS` var, `readersOf`, never upload): play stats from `/tallies` as tiles (`statsHtml`),
+  losses over time from `/days` (fights won and lost a day, in all and by room: `dailyFights`,
+  `trendHtml`; left out quietly when a Worker hasn't got it),
   where they fall from `/summary` (`summaryRows`, `summaryHtml`), and the losses merged newest
   first (`mergeLosses`) as cards (`lossCard`), each replayed by `game/lossStory.js` (`lossStory`:
   the party, the round, tile and foe each hero fell to, the foes left), and between them the

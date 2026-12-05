@@ -1,7 +1,8 @@
 // The unlisted ?losses page: real players' lost fights, sent by the game (src/stats.js,
 // sendLoss) to the loss-replay Workers (worker/): GitHub Pages' and the itch.io build's, each
 // read with its own key (kept in this browser). At the top, the play stats from the Workers'
-// tallies (the weekly digest's numbers) as tiles and a table of rooms; then where players fall,
+// tallies (the weekly digest's numbers) as tiles and a table of rooms; losses over time, a bar a
+// day with the loss rate's line (the Workers' /days, for every room or the one chosen); where players fall,
 // a bar a room by difficulty (the Workers' /summary, 7 and 30 days); then the newest losses as
 // cards, each replayed here (game/lossStory.js) to show its party, who fell when and to what,
 // and the foes left standing, with Watch opening the game's replay in a new tab. A fight
@@ -122,6 +123,64 @@ export function statsHtml(rows, wider, sites = []) {
     ${roomRows ? `<table class="stats-rooms"><thead><tr><th>Room</th><th>Won</th><th>Lost</th><th>Left</th><th>Loss rate</th></tr></thead><tbody>${roomRows}</tbody></table>` : '<p class="losses-quiet">No fights ended.</p>'}
     ${also ? `<ul class="stats-also">${also}</ul>` : ''}
     ${wider ? '<p class="losses-legend">▲▼ the change from the same number of days before.</p>' : ''}`;
+}
+
+const DAY = 86_400_000;
+const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * The Workers' /days rows (every site's together) as one { day, won, lost } a day for the
+ * `days` up to `today` (UTC, as the Workers count), oldest first; `room` '' for every room.
+ */
+export function dailyFights(rows, days, room = '', today = isoDay(Date.now())) {
+  const end = Date.parse(`${today}T00:00:00Z`);
+  const out = Array.from({ length: days }, (_, i) => ({ day: isoDay(end - (days - 1 - i) * DAY), won: 0, lost: 0 }));
+  const at = new Map(out.map((d) => [d.day, d]));
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const d = at.get(r?.day);
+    if (!d || !count(r.n) || (room ? r.prop !== 'room' || r.value !== room : r.prop !== '')) continue;
+    if (r.event === 'fight-lost') d.lost += r.n;
+    else if (r.event === 'fight-won') d.won += r.n;
+  }
+  return out;
+}
+
+const shortDay = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const rateOf = (d) => (d.won + d.lost ? Math.round((100 * d.lost) / (d.won + d.lost)) : null);
+
+/** dailyFights' days as a chart: a bar a day (lost under won) and the loss rate as a line. */
+export function trendHtml(series) {
+  const lost = series.reduce((n, d) => n + d.lost, 0);
+  const won = series.reduce((n, d) => n + d.won, 0);
+  if (!lost && !won) return '<p class="losses-quiet">No fight ended in these days.</p>';
+  const top = Math.max(...series.map((d) => d.won + d.lost));
+  const n = series.length;
+  const bars = series.map((d) => {
+    const r = rateOf(d);
+    const what = `${shortDay(d.day)}: ${d.lost} lost, ${d.won} won${r == null ? '' : ` (${r}%)`}`;
+    return `<div class="trend-day" data-hint="${esc(what)}"><i class="lost" style="height:${(d.lost / top * 100).toFixed(1)}%"></i><i class="won" style="height:${(d.won / top * 100).toFixed(1)}%"></i></div>`;
+  }).join('');
+  // The rate's line, broken over days with no fights; a lone day gets a short dash.
+  const runs = [];
+  series.forEach((d, i) => {
+    const r = rateOf(d);
+    if (r == null) return void (runs.at(-1)?.length && runs.push([]));
+    if (!runs.length) runs.push([]);
+    runs.at(-1).push([(i + 0.5) / n * 100, 100 - r]);
+  });
+  const lines = runs.filter((p) => p.length).map((p) => {
+    const pts = p.length > 1 ? p : [[p[0][0] - 35 / n, p[0][1]], [p[0][0] + 35 / n, p[0][1]]];
+    return `<polyline points="${pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ')}"/>`;
+  }).join('');
+  const ticks = [...new Set([0, Math.floor((n - 1) / 2), n - 1])].map((i) => `<span style="left:${((i + 0.5) / n * 100).toFixed(2)}%">${esc(shortDay(series[i].day))}</span>`).join('');
+  return `<p class="trend-sum"><b>${lost} lost</b> · ${won} won · loss rate <b>${Math.round((100 * lost) / (lost + won))}%</b></p>
+    <div class="trend">
+      <div class="trend-bars">${bars}</div>
+      <svg class="trend-rate" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="50" x2="100" y2="50"/>${lines}</svg>
+      <span class="trend-axis" aria-hidden="true"><i>100%</i><i>50%</i><i>0%</i></span>
+    </div>
+    <div class="trend-ticks" aria-hidden="true">${ticks}</div>
+    <p class="losses-legend"><i class="key d-hard"></i>lost <i class="key trend-won-key"></i>won <i class="key trend-rate-key"></i>loss rate, a day at a time (UTC days).</p>`;
 }
 
 /** "just now", "12 min ago", "3 h ago", "2 days ago", else the date. */
@@ -249,7 +308,7 @@ export function showLosses() {
       </div>
       <div class="losses-tools">
         ${segment('site', [['both', 'Both sites'], ['pages', SITE_NAMES.pages], ['itch', SITE_NAMES.itch]], 'both')}
-        ${segment('days', [['7', '7 days'], ['30', '30 days']], '7')}
+        ${segment('days', [['7', '7 days'], ['30', '30 days'], ['90', '90 days']], '7')}
         <button type="button" class="keys-toggle" aria-expanded="false">Keys</button>
       </div>
     </header>
@@ -262,6 +321,10 @@ export function showLosses() {
     <section class="losses-stats panel" hidden>
       <h2>Play stats</h2>
       <div class="stats-body"></div>
+    </section>
+    <section class="losses-trend panel" hidden>
+      <h2>Losses over time</h2>
+      <div class="trend-body"></div>
     </section>
     <section class="losses-summary panel" hidden>
       <h2>Where they fall</h2>
@@ -298,6 +361,7 @@ export function showLosses() {
   const summary = $('.losses-summary');
   const stats = $('.losses-stats');
   const post = $('.losses-autopsy');
+  const trend = $('.losses-trend');
   let stories = []; // [{ room, story }] of the cards replayed, for the autopsy
   const drawAutopsy = () => {
     post.querySelector('.autopsy-body').innerHTML = autopsyHtml(autopsy(stories));
@@ -353,6 +417,23 @@ export function showLosses() {
     stats.querySelector('.stats-body').innerHTML = statsHtml(ok.flatMap((s) => s.tallies), wider, ok);
     stats.querySelector('h2').textContent = `Play stats · last ${days} days`;
     stats.hidden = false;
+  }
+
+  async function loadTrend() {
+    const days = Number(pick.days);
+    const room = filters.querySelector('[name=room]').value;
+    // Quietly: a Worker deployed before /days just leaves the chart out.
+    const got = await Promise.all(active().map(async (s) => {
+      try {
+        const res = await fetch(`${s.api}/days?days=${days}`, { headers: { Authorization: `Bearer ${readKey(s)}` } });
+        return res.ok ? (await res.json()).days ?? [] : null;
+      } catch { return null; }
+    }));
+    const ok = got.filter(Boolean);
+    if (!ok.length) return void (trend.hidden = true);
+    trend.querySelector('.trend-body').innerHTML = trendHtml(dailyFights(ok.flat(), days, room));
+    trend.querySelector('h2').textContent = `Losses over time · ${room ? `${roomName(room)} · ` : ''}last ${days} days`;
+    trend.hidden = false;
   }
 
   async function loadSummary() {
@@ -414,8 +495,9 @@ export function showLosses() {
     oldest = {};
     full = {};
     say();
-    if (!SITES.some(readKey)) { showKeys(true); stats.hidden = summary.hidden = post.hidden = list.hidden = true; return; }
+    if (!SITES.some(readKey)) { showKeys(true); stats.hidden = trend.hidden = summary.hidden = post.hidden = list.hidden = true; return; }
     loadStats();
+    loadTrend();
     loadSummary();
     loadLosses().then(say);
   }
@@ -441,12 +523,13 @@ export function showLosses() {
     const seg = b.parentElement;
     pick[seg.dataset.seg] = b.dataset.v;
     for (const x of seg.children) x.setAttribute('aria-checked', String(x === b));
-    if (seg.dataset.seg === 'days') { problems.clear(); loadStats().then(say); } else loadAll();
+    if (seg.dataset.seg === 'days') { problems.clear(); loadStats().then(say); loadTrend(); } else loadAll();
   });
   filters.addEventListener('change', (ev) => {
     problems.clear();
     loadLosses().then(say);
     if (ev.target.name === 'mode') loadSummary();
+    if (ev.target.name === 'room') loadTrend();
   });
   more.addEventListener('click', () => loadLosses(true));
   box.addEventListener('click', (ev) => {
@@ -455,6 +538,7 @@ export function showLosses() {
     filters.querySelector('[name=room]').value = room;
     problems.clear();
     loadLosses().then(say);
+    loadTrend();
     list.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   loadAll();

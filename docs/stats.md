@@ -161,7 +161,9 @@ The log only says how many; Play stats on `?losses` says in which browser and wh
 The rates say which room; the replays say why. Open the game with `?losses`
 (https://fatihsenel.github.io/crypt-skirmish/?losses) and give each site's read key once
 (Keys: GitHub Pages' Worker's, and the itch.io Worker's, the `ITCH_READ_KEY` secret's value).
-Where they fall counts each room's losses in the last 7 and 30 days by difficulty, the most
+Losses over time shows whether a change helped: a bar a day of fights lost and won, and the loss
+rate as a line (pick a room to see that room alone, 90 days for the long view). Where they fall
+counts each room's losses in the last 7 and 30 days by difficulty, the most
 first (set Mode to Campaign for runs only). Each loss's card already says who fell in which
 round and to what, and how many foes were left: click the room that stands out and watch a few
 for where the party stood and whether they used what they had. Autopsy adds up the cards below
