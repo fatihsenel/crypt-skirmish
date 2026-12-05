@@ -405,6 +405,10 @@ server on 5173.
   and a new deploy found by fetching the page with `no-store`, which the worker passes by).
   The dev server never registers it, so that line never shows there; test it on
   `npm run preview` in a throwaway headless Chrome, not the browser pane's profile.
+  A page left open across a deploy asks for files that are gone (Vite's `vite:preloadError`):
+  `staleFiles.js` (from `offline.js`, every build) reloads it once, and a failure straight after
+  that reload is reported. `vite preview` answers a missing file with the page, so test it on a
+  server that 404s (Python's `http.server`), like GitHub Pages.
 - Play stats (`src/stats.js`): Umami Cloud, loaded by `boot.js` after the page has loaded,
   only on fatihsenel.github.io, with the `stats` setting on and no Do Not Track. Events go
   through `track()`: `settleFight` (real runs, dailies and links, not `?level=` fights),

@@ -1314,6 +1314,7 @@ src/
   style.css          the game's styles: imports styles/*.css in cascade order, one file per part of the screen (shop, town, coop,
                      speechBubble, campMap and losses load with their own scripts)
   offline.js         registers the offline copy (public/sw.js), hands it the files already loaded, looks for a new deploy
+  staleFiles.js      a page left open across a deploy reloads once when a file it asks for is gone
 tests/               Vitest rules, replay and input tests, and a check that every spell animates
 scripts/
   sim.js             headless balance simulator

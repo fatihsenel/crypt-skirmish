@@ -3,6 +3,9 @@
 // it's ready, and again once every model is in (saveLoaded(true)), when the worker answers
 // that everything is saved. It also looks for a newer deploy than the one running.
 import { appStatus } from './ui/appStatus.js';
+import { reloadOnStaleFiles } from './staleFiles.js';
+
+reloadOnStaleFiles(); // every build: a deploy can rename a file this page hasn't loaded yet
 
 // Not in the itch.io build: there the game runs in itch's frame, which updates it.
 const supported = import.meta.env.PROD && import.meta.env.MODE !== 'itch' && 'serviceWorker' in navigator;
