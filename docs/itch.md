@@ -74,6 +74,9 @@ Without them it skips with a notice.
 - **Cover image:** `docs/itch/cover-630x500.png` (and its 1260 × 1000 double).
 - **Screenshots:** `docs/itch/screenshot-*.png`, 1920 × 1080, in page order: a fight with its odds, a
   Fireball's saves, the minotaur in photo mode, the camp map, the phone, the title.
+- **Theme (Edit theme):** banner `docs/itch/banner-960x300.png` with Hide title ticked;
+  background `#0d0b10`, background 2 `#16121a`, text `#ece4d4`, links and buttons `#d9b45a`,
+  border `#3a2f1f`; Cinzel headers, Inter body. The embed's background is `#0d0b10` too.
 - **Description:** what the README's opening says, the controls in short, and the credits
   below.
 - **Saves:** they stay in the browser that played (localStorage); Settings › Saves backs them
