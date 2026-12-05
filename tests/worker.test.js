@@ -84,6 +84,23 @@ describe('loss replay worker', () => {
     expect((await worker.fetch(post({ ...good, code }, 'https://evil.itch.zone'), { ...itch, DB: fakeDB() })).status).toBe(403);
   });
 
+  it('lets the pages its READERS var names read with the key, never upload', async () => {
+    const code = await lostFight();
+    const itch = { PLAYERS: ITCH.join(','), READERS: GAME, READ_KEY: 'sekrit', UPLOADS: limiter() };
+    // The ?losses page on GitHub Pages reads the itch Worker's losses, summary and tallies.
+    const res = await worker.fetch(get('', 'sekrit', GAME), { ...itch, DB: fakeDB() });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe(GAME);
+    const pre = await worker.fetch(new Request('https://w.example/summary', { method: 'OPTIONS', headers: { Origin: GAME } }), { ...itch, DB: fakeDB() });
+    expect(pre.headers.get('Access-Control-Allow-Origin')).toBe(GAME);
+    // Still the key, and still no uploads from a reader.
+    expect((await worker.fetch(get('', 'wrong', GAME), { ...itch, DB: fakeDB() })).status).toBe(401);
+    expect((await worker.fetch(post({ ...good, code }, GAME), { ...itch, DB: fakeDB() })).status).toBe(403);
+    // Without READERS, GitHub Pages gets no CORS answer from the itch Worker.
+    const plain = await worker.fetch(get('', 'sekrit', GAME), { PLAYERS: ITCH.join(','), READ_KEY: 'sekrit', DB: fakeDB() });
+    expect(plain.headers.get('Access-Control-Allow-Origin')).toBeNull();
+  });
+
   it('only stores a lost fight in the room it claims', async () => {
     const row = { room: 'throne', difficulty: 'hard' };
     expect(await checkCode(await lostFight(), row)).toBe(true);

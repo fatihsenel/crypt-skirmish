@@ -1,10 +1,10 @@
 // A backup of this browser's saves as a file (the settings' Saves, `ui/saveBackup.js`): every
 // `crypt-skirmish:*` key and the campaign's `crypt-skirmish.save`, but never the loss-replay
-// read key. Loading one replaces the game's keys here, so a run moves between browsers,
+// read keys. Loading one replaces the game's keys here, so a run moves between browsers,
 // devices and sites (itch.io and GitHub Pages keep their storage apart).
 
 const OURS = /^crypt-skirmish[:.]/;
-const KEPT = new Set(['crypt-skirmish:loss-key']); // a secret: never written out, never replaced
+const KEPT = new Set(['crypt-skirmish:loss-key', 'crypt-skirmish:loss-key-itch']); // secrets: never written out, never replaced
 export const MAX_BYTES = 5 * 1024 * 1024;
 
 const mine = (key) => OURS.test(key) && !KEPT.has(key);

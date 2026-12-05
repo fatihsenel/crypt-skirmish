@@ -32,6 +32,11 @@ export const ITCH = ['https://html-classic.itch.zone', 'https://html.itch.zone']
  * for this Worker, itch's frame for the itch one, each with its own database and rooms.
  */
 export const playersOf = (env) => (env?.PLAYERS ? String(env.PLAYERS).split(',').map((s) => s.trim()).filter(Boolean) : [GAME]);
+/**
+ * Pages that may only read, with the read key (the `READERS` var, comma-separated): the itch
+ * Worker lets the ?losses page on GitHub Pages read it. Uploads and rooms still need PLAYERS.
+ */
+export const readersOf = (env) => (env?.READERS ? String(env.READERS).split(',').map((s) => s.trim()).filter(Boolean) : []);
 export const MAX_CODE = 8000; // the game's MAX_LINK_CODE
 export const KEEP_DAYS = 60;
 /** Losses stored in 24 hours at most; past it, uploads are refused until the day moves on. */
@@ -221,7 +226,7 @@ function sameKey(a, b) {
   return diff === 0;
 }
 
-/** Pages that may call the Worker from a browser: the game's pages and its dev server. */
+/** Pages that may call the Worker from a browser: the game's pages, its readers and the dev server. */
 const cors = (origin, players) => ([...players, 'http://localhost:5173'].includes(origin) ? {
   'Access-Control-Allow-Origin': origin,
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -237,7 +242,7 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get('Origin') ?? '';
     const PLAYERS = playersOf(env);
-    const headers = cors(origin, PLAYERS);
+    const headers = cors(origin, [...PLAYERS, ...readersOf(env)]);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
 
     // A co-op room (room.js): a websocket to the room's Durable Object.

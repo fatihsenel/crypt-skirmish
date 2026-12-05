@@ -1,41 +1,174 @@
-/* --- the unlisted ?losses page (ui/losses.js) ------------------------------------ */
+/* --- the unlisted ?losses page (ui/losses.js): a war room in the game's panels and gold ---- */
 #losses {
+  --story: #7fb38a; --normal: #d9b45a; --hard: #cf5b45;
+  --line: rgba(255, 255, 255, 0.07);
   position: fixed; inset: 0; z-index: 50; overflow-y: auto;
-  padding: 24px max(16px, calc((100% - 900px) / 2)); box-sizing: border-box;
-  background: var(--bg); color: var(--ink); font: 14px var(--body);
+  padding: 28px max(18px, calc((100% - 1120px) / 2)) 60px; box-sizing: border-box;
+  color: var(--ink); font: 14px/1.45 var(--body);
+  background:
+    radial-gradient(ellipse 90% 50% at 50% -10%, rgba(217, 180, 90, 0.10), transparent 70%),
+    radial-gradient(ellipse 70% 60% at 100% 100%, rgba(140, 40, 30, 0.10), transparent 70%),
+    var(--bg);
 }
-#losses h1 { font: 700 26px var(--display); color: var(--gold); margin: 0 0 6px; }
-.losses-note, .losses-status { color: var(--muted); margin: 0 0 14px; }
-.losses-key, .losses-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
-.losses-key[hidden], .losses-filters[hidden], .losses-table[hidden], .losses-more[hidden] { display: none; }
-#losses label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+#losses [hidden] { display: none !important; }
+#losses h1, #losses h2, #losses h3 { font-family: var(--display); color: var(--gold); margin: 0; }
+#losses h1 { font-size: 34px; font-weight: 700; letter-spacing: 0.02em; text-shadow: 0 2px 18px rgba(217, 180, 90, 0.25); }
+#losses h2 {
+  font-size: 15px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  display: flex; align-items: center; gap: 12px; margin-bottom: 14px;
+}
+#losses h2::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--panel-edge), transparent); }
+#losses button { font: inherit; color: inherit; cursor: pointer; }
+#losses .link {
+  background: none; border: 0; padding: 0; color: var(--ink); text-align: left;
+  text-decoration: underline; text-decoration-color: rgba(217, 180, 90, 0.35); text-underline-offset: 3px;
+}
+#losses .link:hover { color: var(--gold); text-decoration-color: var(--gold); }
+
+/* --- head: title, the site and days switches, the keys ------------------------------- */
+.losses-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 22px; }
+.losses-note { color: var(--muted); margin: 6px 0 0; max-width: 46em; }
+.losses-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#losses .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--panel-edge); }
+#losses .seg button { border: 0; background: none; padding: 6px 13px; border-radius: 999px; font-size: 12.5px; color: var(--muted); }
+#losses .seg button:hover { color: var(--ink); }
+#losses .seg button[aria-checked='true'] { background: linear-gradient(180deg, rgba(217, 180, 90, 0.28), rgba(217, 180, 90, 0.14)); color: #f4e3b5; box-shadow: inset 0 0 0 1px rgba(217, 180, 90, 0.5); }
+#losses .keys-toggle, #losses .losses-more, #losses .key-buttons button {
+  padding: 7px 14px; border-radius: 999px; border: 1px solid var(--panel-edge); background: rgba(255, 255, 255, 0.03); font-size: 12.5px;
+}
+#losses .keys-toggle:hover, #losses .losses-more:hover, #losses .key-buttons button:hover { border-color: var(--gold); color: var(--gold); }
+#losses .key-buttons .primary { border-color: var(--gold); color: var(--gold); background: rgba(217, 180, 90, 0.14); }
+
+.losses-key {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 0 0 20px; padding: 16px 18px;
+  border: 1px solid var(--panel-edge); border-radius: 12px; background: var(--panel);
+}
+.losses-key p { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 13px; }
+.key-buttons { display: flex; gap: 8px; }
+#losses label { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; letter-spacing: 0.04em; color: var(--muted); }
 #losses input, #losses select {
-  font: inherit; font-size: 14px; color: var(--ink); background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px; padding: 7px 10px;
+  font: inherit; font-size: 14px; color: var(--ink); background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 8px; padding: 7px 10px;
 }
-.losses-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-.losses-table th { text-align: left; font: 600 11px var(--display); letter-spacing: 0.06em; color: var(--muted); padding: 6px 8px; }
-.losses-table td { padding: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
-.losses-table a { color: var(--gold); }
-.losses-watch { color: var(--muted); white-space: nowrap; }
-:is(.losses-summary, .losses-stats) { margin-bottom: 18px; }
-:is(.losses-summary, .losses-stats)[hidden] { display: none; }
-:is(.losses-summary, .losses-stats) h2 { font: 700 16px var(--display); color: var(--gold); margin: 0 0 6px; }
-:is(.losses-summary, .losses-stats) table { width: 100%; border-collapse: collapse; }
-:is(.losses-summary, .losses-stats) thead th { text-align: right; font: 600 11px var(--display); letter-spacing: 0.06em; color: var(--muted); padding: 6px 8px; }
-:is(.losses-summary, .losses-stats) thead th:first-child { text-align: left; }
-:is(.losses-summary, .losses-stats) tbody th { text-align: left; font-weight: 400; padding: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
-:is(.losses-summary, .losses-stats) td { text-align: right; padding: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-variant-numeric: tabular-nums; white-space: nowrap; }
-:is(.losses-summary, .losses-stats) td:last-child { font-weight: 600; }
-:is(.losses-summary, .losses-stats) button {
-  font: inherit; color: var(--gold); background: none; border: 0; padding: 8px; cursor: pointer;
-  text-align: left; text-decoration: underline; text-underline-offset: 3px;
+#losses input:focus, #losses select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(217, 180, 90, 0.15); }
+.losses-status { color: #e3a28f; margin: 0 0 14px; }
+.losses-status:empty { display: none; }
+
+/* --- panels ------------------------------------------------------------------------------ */
+#losses .panel, .losses-list {
+  margin-bottom: 22px; padding: 18px 20px 16px; border-radius: 14px;
+  border: 1px solid var(--panel-edge); background: linear-gradient(180deg, rgba(30, 24, 30, 0.92), rgba(18, 15, 20, 0.92));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
-.losses-stats h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-#losses .losses-stats h2 select { font-size: 13px; font-weight: 400; padding: 4px 6px; }
-.losses-stats p { margin: 0 0 6px; line-height: 1.45; overflow-wrap: anywhere; }
-.losses-stats p b { color: var(--muted); font-weight: 600; margin-right: 4px; }
-.losses-stats table { margin: 4px 0 10px; }
-.losses-legend { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+.losses-legend { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+.losses-legend .key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 5px 0 8px; vertical-align: -1px; }
+.losses-legend .key:first-child { margin-left: 0; }
+.losses-legend b { color: var(--ink); }
+.losses-quiet { color: var(--muted); margin: 4px 0; }
+.d-story { --d: var(--story); } .d-normal { --d: var(--normal); } .d-hard { --d: var(--hard); }
+i.d-story, i.d-normal, i.d-hard { background: var(--d); }
+
+/* --- play stats: tiles, sites, rooms --------------------------------------------------- */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px; }
+.tile {
+  display: grid; align-content: start; gap: 2px; padding: 12px 14px; border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28); border: 1px solid var(--line); position: relative; overflow: hidden;
+}
+.tile::before { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, rgba(217, 180, 90, 0.7), transparent); }
+.tile-label { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.tile-n { font: 700 28px/1.1 var(--display); color: #f3ead6; font-variant-numeric: tabular-nums; }
+.tile-d { font-size: 12px; color: var(--muted); }
+.tile-d.good { color: var(--story); }
+.tile-d.bad { color: var(--hard); }
+.tile-sub { font-size: 11.5px; color: var(--muted); }
+.by-site { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
+.by-site b { color: var(--ink); font-weight: 600; margin-right: 4px; }
+
+.stats-rooms { width: 100%; border-collapse: collapse; margin: 16px 0 4px; font-variant-numeric: tabular-nums; }
+.stats-rooms thead th { text-align: right; font: 600 11px var(--display); letter-spacing: 0.08em; color: var(--muted); padding: 6px 8px; }
+.stats-rooms thead th:first-child { text-align: left; }
+.stats-rooms tbody th { text-align: left; font-weight: 400; padding: 8px; border-top: 1px solid var(--line); }
+.stats-rooms td { text-align: right; padding: 8px; border-top: 1px solid var(--line); white-space: nowrap; }
+.stats-rooms tbody tr:hover { background: rgba(217, 180, 90, 0.04); }
+.stats-rooms td.rate { width: 34%; font-weight: 600; }
+.rate-bar { display: inline-block; vertical-align: middle; width: calc(100% - 52px); max-width: 220px; height: 6px; margin-right: 10px; border-radius: 3px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.rate-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--normal), var(--hard)); }
+.stats-also { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.stats-also b { color: var(--ink); font-weight: 600; margin-right: 6px; }
+
+/* --- where they fall: a bar a room ----------------------------------------------------- */
+.falls { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.falls li { display: grid; grid-template-columns: minmax(130px, 220px) 1fr 70px; gap: 12px; align-items: center; }
+.fall-bar { display: flex; height: 14px; border-radius: 4px; background: rgba(255, 255, 255, 0.04); overflow: hidden; }
+.fall-bar i { height: 100%; box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.4); }
+.fall-n { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fall-n b { color: var(--ink); }
+
+/* --- the fallen: a card a loss ---------------------------------------------------------- */
+.list-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 14px; }
+.list-head h2 { flex: 1; margin: 0; min-width: 160px; }
+.losses-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+.loss-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.loss {
+  display: grid; gap: 10px; align-content: start; padding: 14px 16px; border-radius: 12px;
+  background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); border-top: 2px solid var(--d);
+  transition: border-color 0.15s, transform 0.15s;
+}
+.loss:hover { border-color: rgba(217, 180, 90, 0.35); border-top-color: var(--d); transform: translateY(-1px); }
+.loss.old { opacity: 0.6; }
+.loss header { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+.loss h3 { font-size: 16px; font-weight: 700; line-height: 1.25; }
+.loss h3 .link { color: #f1e6cc; font-family: inherit; font-weight: inherit; }
+.site { flex: none; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid; }
+.site-pages { color: #9fc1e8; border-color: rgba(159, 193, 232, 0.35); }
+.site-itch { color: #f08a8a; border-color: rgba(240, 138, 138, 0.35); }
+.loss-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0; font-size: 12.5px; color: var(--muted); }
+.loss-meta span:nth-child(-n+2) { text-transform: capitalize; }
+.loss-meta time { margin-left: auto; }
+.pill { color: var(--d); border: 1px solid color-mix(in srgb, var(--d) 50%, transparent); background: color-mix(in srgb, var(--d) 12%, transparent); padding: 1px 8px; border-radius: 999px; font-weight: 600; }
+.loss-party { list-style: none; margin: 2px 0 0; padding: 0; display: flex; gap: 8px; }
+.loss-party li {
+  position: relative; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  color: #fffaf0; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 85%, white), var(--c) 60%, color-mix(in srgb, var(--c) 60%, black));
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5), 0 0 0 3px color-mix(in srgb, var(--c) 60%, transparent);
+}
+.loss-party li svg { width: 62%; height: 62%; }
+.loss-party li.fell { filter: grayscale(0.85) brightness(0.65); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5), 0 0 0 3px rgba(207, 91, 69, 0.85); }
+.loss-party li.fell::after {
+  content: ''; position: absolute; inset: 18% 46%; background: rgba(207, 91, 69, 0.95); transform: rotate(45deg); border-radius: 2px;
+}
+.loss-party small {
+  position: absolute; bottom: -6px; right: -6px; z-index: 1; font: 700 9.5px/1 var(--body); padding: 2px 4px; border-radius: 5px;
+  background: #2a1512; color: #ffb4a3; border: 1px solid rgba(207, 91, 69, 0.7); filter: none;
+}
+.loss-killers { margin: 0; font-size: 13px; color: var(--muted); }
+.loss-killers b { color: #f0c9bd; font-weight: 600; }
+.loss-foes { display: grid; gap: 5px; font-size: 12.5px; color: var(--muted); }
+.foe-bar { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.foe-bar i { display: block; height: 100%; background: linear-gradient(90deg, #8f2d22, var(--hard)); }
+.loss footer { margin-top: 2px; }
+.loss .watch {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; font-size: 12.5px;
+  color: var(--gold); text-decoration: none; border: 1px solid rgba(217, 180, 90, 0.4); background: rgba(217, 180, 90, 0.08);
+}
+.loss .watch::before { content: '▶'; font-size: 9px; }
+.loss .watch:hover { background: rgba(217, 180, 90, 0.18); border-color: var(--gold); }
+.loss-wait, .loss-old { margin: 0; color: var(--muted); font-size: 13px; font-style: italic; }
+.losses-more { display: block; margin: 16px auto 0; }
+
 @media (max-width: 640px) {
-  .losses-table th:nth-child(4), .losses-table td:nth-child(4) { display: none; } /* mode */
+  #losses { padding: 18px 12px 40px; }
+  #losses h1 { font-size: 27px; }
+  .losses-tools { width: 100%; }
+  #losses .seg { flex: 1 1 auto; }
+  #losses .seg button { flex: 1; padding: 7px 8px; }
+  #losses .panel, .losses-list { padding: 14px 12px; }
+  .falls li { grid-template-columns: 1fr 64px; }
+  .fall-bar { grid-column: 1 / -1; grid-row: 2; }
+  .stats-rooms td.rate { width: auto; }
+  .rate-bar { display: none; }
+  .stats-rooms th:nth-child(4), .stats-rooms td:nth-child(4) { display: none; } /* left */
+  .losses-filters { width: 100%; }
+  .losses-filters label { flex: 1 1 30%; }
+  .loss-cards { grid-template-columns: 1fr; }
+}

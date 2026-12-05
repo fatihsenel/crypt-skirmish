@@ -48,7 +48,8 @@ crons = ["17 3 * * *"]
 #   npx wrangler secret put READ_KEY --env itch
 [env.itch]
 name = "crypt-skirmish-itch"
-vars = { PLAYERS = "https://html-classic.itch.zone,https://html.itch.zone" }
+# READERS: the ?losses page on GitHub Pages reads this Worker with its read key.
+vars = { PLAYERS = "https://html-classic.itch.zone,https://html.itch.zone", READERS = "https://fatihsenel.github.io" }
 
 [[env.itch.d1_databases]]
 binding = "DB"

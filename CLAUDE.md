@@ -425,9 +425,13 @@ server on 5173.
   in `worker/src/index.js`, or the Worker refuses or drops it.
   A lost run or daily also sends its record, names stripped (`withoutNames`, `sendLoss`), to the
   loss-replay Worker in `worker/` (Cloudflare, D1, deployed with `npx wrangler deploy` from there);
-  `?losses` (`ui/losses.js`, loaded by `boot.js` instead of the game) lists them with a read key,
-  under the week's play stats from `/tallies` (`statsHtml`) and a per-room count from the
-  Worker's `/summary` (`summaryRows`). `src/tallies.js` (`readTallies`) reads the tallies for
+  `?losses` (`ui/losses.js`, loaded by `boot.js` instead of the game) reads both Workers (`SITES`:
+  GitHub Pages' and itch.io's, each with its own read key, `crypt-skirmish:loss-key` and
+  `loss-key-itch`, both kept out of backups; the itch Worker lets GitHub Pages read it through its
+  `READERS` var, `readersOf`, never upload): play stats from `/tallies` as tiles (`statsHtml`),
+  where they fall from `/summary` (`summaryRows`, `summaryHtml`), and the losses merged newest
+  first (`mergeLosses`) as cards (`lossCard`), each replayed by `game/lossStory.js` (`lossStory`:
+  the party, the round each hero fell and to what, the foes left). `src/tallies.js` (`readTallies`) reads the tallies for
   that page, the digest and the daily crash check (`scripts/crash-check.mjs`, `crash-check.yml`:
   yesterday's `/tallies?day=`, failing the run on any crash). The scripts run in plain Node, so
   they take the Workers' addresses (`WORKERS`, the itch build's read with `ITCH_READ_KEY`) and
@@ -662,8 +666,8 @@ server on 5173.
 - `?level=N` jumps into a room with a fresh party and never touches the save. Add
   `&party=5`, `&difficulty=hard|story`, `&tier=N` (New Game+; elites from 2), `&relics=veil,horn`, `&paladin`, `&ranger`, `&warlock`, `&bard`, `&barbarian`, `&sorcerer`, `&monk`, `&druid`, `&paths` (every hero on its second path),
   `&seed=S` (the same dice every time; `SEED=S npm run touch-check` uses it).
-- `?losses` lists real players' lost fights (needs the Worker's read key, kept under
-  `crypt-skirmish:loss-key`).
+- `?losses` lists real players' lost fights from both sites (needs each Worker's read key, kept
+  under `crypt-skirmish:loss-key` and `crypt-skirmish:loss-key-itch`).
 - `?victory` shows the won-campaign screen for a sample run (Copy result, Save image);
   `&tier=2` makes it a New Game+ run with elites slain.
 - `#watch=…` (from Copy replay link) opens a fight's replay, with Play it yourself on its bar.

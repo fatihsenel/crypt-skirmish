@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { summaryRows, statsHtml } from '../src/ui/losses.js';
+import { summaryRows, summaryHtml, statsHtml, mergeLosses, lossCard, ago } from '../src/ui/losses.js';
 
 describe('the ?losses summary', () => {
   it('puts each room on one row, by difficulty, the most losses first', () => {
@@ -47,29 +47,94 @@ describe('the ?losses play stats', () => {
     { event: 'perf', prop: 'fps', value: '50+', n: 3 },
   ];
 
-  it('shows the totals, each room with its loss rate, crashes and how they play', () => {
+  it('shows the totals as tiles, each room with its loss rate, crashes and how they play', () => {
     const html = statsHtml(rows);
-    expect(html).toContain('12 visits (0 had played before), 4 runs started');
-    expect(html).not.toContain('In brackets'); // nothing to compare with
-    const vs = statsHtml(rows, [...rows, { event: 'visit', prop: '', value: '', n: 20 }, { event: 'fight-lost', prop: '', value: '', n: 5 }]);
-    expect(vs).toContain('12 (−8) visits');
-    expect(vs).toContain('6 (+6) won, 2 (−3) lost');
-    expect(vs).toContain('In brackets: the change from the same number of days before.');
-    expect(html).toContain('8 ended: 6 won, 2 lost; 0 left half-way.');
-    expect(html).toMatch(/data-room="throne">The Weeping Throne<\/button><\/th><td>0<\/td><td>2<\/td><td>0<\/td><td>100%/);
+    expect(html).toMatch(/Visits<\/span><b class="tile-n">12<\/b>/);
+    expect(html).toMatch(/Loss rate<\/span><b class="tile-n">25%<\/b>/);
+    expect(html).not.toContain('tile-d'); // nothing to compare with
+    expect(html).toMatch(/data-room="throne">The Weeping Throne<\/button><\/th><td>0<\/td><td>2<\/td><td>0<\/td><td class="rate">.*100%/);
     expect(html.indexOf('data-room="throne"')).toBeLessThan(html.indexOf('data-room="crypt"')); // the worst first
-    expect(html).toContain('1: safari 1. Where: main-x.js:2:5 1.');
-    expect(html).toContain('touch 75%, mouse 25%.');
-    expect(html).toContain('50+ 100% (3 visits).');
+    expect(html).toContain('<b>Crashes</b> safari 1; at main-x.js:2:5 1');
+    expect(html).toContain('touch 75%, mouse 25%');
+    expect(html).toContain('50+ 100% (3 visits)');
+  });
+
+  it('marks each change from the days before, more losses as worse', () => {
+    const vs = statsHtml(rows, [...rows, { event: 'visit', prop: '', value: '', n: 20 }, { event: 'fight-lost', prop: '', value: '', n: 5 }]);
+    expect(vs).toMatch(/Visits<\/span><b class="tile-n">12<\/b><span class="tile-d bad">▼ 8<\/span>/);
+    expect(vs).toMatch(/Fights lost<\/span><b class="tile-n">2<\/b><span class="tile-d good">▼ 3<\/span>/);
+    expect(vs).toMatch(/Fights won<\/span><b class="tile-n">6<\/b><span class="tile-d good">▲ 6<\/span>/);
+    expect(vs).toContain('the change from the same number of days before');
+  });
+
+  it('splits the visits by site when both are read', () => {
+    const html = statsHtml(rows, undefined, [{ name: 'GitHub Pages', tallies: rows }, { name: 'itch.io', tallies: [{ event: 'visit', prop: '', value: '', n: 3 }] }]);
+    expect(html).toContain('<b>GitHub Pages</b> 12 visits · 8 fights');
+    expect(html).toContain('<b>itch.io</b> 3 visits · 0 fights');
+    expect(statsHtml(rows, undefined, [{ name: 'GitHub Pages', tallies: rows }])).not.toContain('by-site');
   });
 
   it('says so when nothing happened, and escapes what the Worker sends', () => {
     const empty = statsHtml([]);
-    expect(empty).toContain('none ended.');
-    expect(empty).toContain('<b>Crashes</b> none.');
+    expect(empty).toContain('No fights ended.');
     expect(empty).not.toContain('Input');
-    expect(statsHtml(undefined)).toContain('0 visits');
+    expect(statsHtml(undefined)).toMatch(/Visits<\/span><b class="tile-n">0<\/b>/);
     const odd = statsHtml([{ event: 'error', prop: '', value: '', n: 1 }, { event: 'error', prop: 'at', value: '<img src=x>', n: 1 }]);
     expect(odd).not.toContain('<img');
+  });
+});
+
+describe('the ?losses page with both sites', () => {
+  it('adds up a room’s losses from both Workers, difficulty by difficulty', () => {
+    const rows = summaryRows([
+      { room: 'crypt', difficulty: 'hard', week: 1, month: 2 },
+      { room: 'crypt', difficulty: 'hard', week: 2, month: 3 }, // the itch Worker's
+    ]);
+    expect(rows[0]).toMatchObject({ week: 3, month: 5, by: { hard: { week: 3, month: 5 } } });
+    expect(summaryHtml(rows)).toContain('<b>3</b> / 5');
+    expect(summaryHtml(rows)).toContain('class="d-hard" style="width:100%"');
+  });
+
+  it('merges both sites’ losses, newest first, each with its site', () => {
+    const list = mergeLosses([['pages', [{ id: 9, at: 100 }, { id: 8, at: 40 }]], ['itch', [{ id: 3, at: 70 }]], ['itch', null]]);
+    expect(list.map((l) => [l.site, l.id])).toEqual([['pages', 9], ['itch', 3], ['pages', 8]]);
+  });
+
+  it('says how long ago', () => {
+    const now = Date.UTC(2026, 11, 5, 12);
+    expect(ago(now - 20_000, now)).toBe('just now');
+    expect(ago(now - 12 * 60_000, now)).toBe('12 min ago');
+    expect(ago(now - 3 * 3_600_000, now)).toBe('3 h ago');
+    expect(ago(now - 86_400_000, now)).toBe('1 day ago');
+  });
+
+  const loss = { id: 1, at: Date.UTC(2026, 11, 5, 9), room: 'throne', difficulty: 'hard', tier: 1, mode: 'campaign', rounds: 9, code: 'abc_DEF-1', site: 'itch' };
+  const story = {
+    rounds: 9,
+    party: [{ code: 'F', cls: 'Fighter', level: 4, color: 0x3b6fd8, fell: 5 }, { code: 'W', cls: 'Wizard', level: 4, color: 0x8b4fd6, fell: null }],
+    killers: { Ghoul: 1, '<Bad>': 2 },
+    foes: { total: 6, left: 2, hp: 0.25 },
+  };
+
+  it('draws a replayed loss as a card: party, falls, killers, foes and the replay', () => {
+    const html = lossCard(loss, story, loss.at + 3_600_000);
+    expect(html).toContain('The Weeping Throne');
+    expect(html).toContain('itch.io');
+    expect(html).toContain('hard +1');
+    expect(html).toContain('1 h ago');
+    expect(html).toContain('data-hint="Fighter 4, fell in round 5"');
+    expect(html).toContain('<small>R5</small>');
+    expect(html).toContain('data-hint="Wizard 4, still standing"');
+    expect(html).toContain('Fell to <b>&#60;Bad&#62;</b> ×2, <b>Ghoul</b>'); // the most first, escaped
+    expect(html).toContain('2 of 6 foes standing, 25% of their HP');
+    expect(html).toContain('href="./#watch=abc_DEF-1"');
+  });
+
+  it('says when a loss is still replaying or no longer replays', () => {
+    expect(lossCard(loss, undefined)).toContain('Replaying…');
+    const old = lossCard(loss, null);
+    expect(old).toContain('no longer replays');
+    expect(old).not.toContain('#watch=');
+    expect(lossCard({ ...loss, code: 'bad code!' }, story)).not.toContain('#watch=');
   });
 });

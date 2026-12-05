@@ -31,8 +31,10 @@ describe('save backup', () => {
   });
 
   it('never puts the loss-replay read key in a backup', () => {
-    const b = makeBackup(store({ 'crypt-skirmish:loss-key': 'secret', 'crypt-skirmish:tips': '{}' }), NOW);
+    const b = makeBackup(store({ 'crypt-skirmish:loss-key': 'secret', 'crypt-skirmish:loss-key-itch': 'secret2', 'crypt-skirmish:tips': '{}' }), NOW);
     expect(b.keys).not.toHaveProperty('crypt-skirmish:loss-key');
+    expect(b.keys).not.toHaveProperty('crypt-skirmish:loss-key-itch');
+    expect(JSON.stringify(b)).not.toContain('secret2');
     expect(JSON.stringify(b)).not.toContain('secret');
   });
 

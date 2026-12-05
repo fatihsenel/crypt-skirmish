@@ -1116,10 +1116,14 @@ and loss rates in Umami against these numbers.
 ### Loss replays
 
 Lost fights go to a Cloudflare Worker (`worker/`, with a D1 database) and are kept for 60 days.
-The unlisted page `?losses` lists them, newest first, by room, difficulty and mode, and opens
-each in the game's replay. At the top, Play stats shows the last 7 or 30 days of the play-stats
-counts (players, each room's fights and loss rate, crashes and where, input and frame rate), each with its change from the days before. Above the list, Where they fall counts each room's losses by
-difficulty in the last 7 and 30 days, the most first; a room's name filters the list to it. It asks once for the Worker's read key. The Worker takes uploads
+The unlisted page `?losses` shows them from both sites (GitHub Pages and itch.io, or one), newest
+first, as cards: the room, difficulty, mode and rounds, the party with the round each hero fell,
+what felled them, the foes still standing, and Watch for the game's replay. At the top, Play
+stats shows the last 7 or 30 days as tiles (visits, runs, fights won and lost, loss rate,
+campaigns, crashes), each with its change from the days before, a line a site, each room's
+loss rate, and crashes, input and frame rate. Where they fall draws each room's losses in the
+last 7 and 30 days as a bar by difficulty; a room's name anywhere filters the cards to it. It
+asks once for each Worker's read key. The Worker takes uploads
 only from the game's page, about 3 a minute from one address (Cloudflare's rate limiter,
 approximate, and the address is never stored), only a lost fight in the room it names, and at
 most 1000 a day. It also counts the play-stats events by day (`/event`, at most 30 a minute from
@@ -1310,7 +1314,8 @@ src/
   statsEvents.js     the later events (builds, trades, village, scouting, bounties, achievements, level-ups,
                      relics, rests, deaths, Endless, co-op, installs, tools used, settings), off the title's budget
   tallies.js         the Worker's event counts read into numbers (the digest, ?losses, the crash check)
-  ui/losses.js       the unlisted ?losses page: play stats and players' lost fights to watch (with styles/losses.css)
+  ui/losses.js       the unlisted ?losses page: both sites' play stats and lost fights to watch (with styles/losses.css)
+  game/lossStory.js  a lost fight replayed for that page: the party, who fell when and to what, the foes left
   style.css          the game's styles: imports styles/*.css in cascade order, one file per part of the screen (shop, town, coop,
                      speechBubble, campMap and losses load with their own scripts)
   offline.js         registers the offline copy (public/sw.js), hands it the files already loaded, looks for a new deploy

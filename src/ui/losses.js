@@ -1,33 +1,47 @@
 // The unlisted ?losses page: real players' lost fights, sent by the game (src/stats.js,
-// sendLoss) to the loss-replay Worker (worker/). It asks once for the Worker's read key (kept
-// in this browser), lists the newest losses with room, difficulty and mode filters, and opens
-// each in the game's own replay (#watch=, in a new tab). A fight recorded before the rules
-// changed no longer replays, and says so. Above the list, a summary counts the losses per room
-// and difficulty in the last 7 and 30 days (the Worker's /summary), the most first; a room's
-// name there filters the list to it. At the top, Play stats reads the Worker's event tallies
-// (/tallies, the same numbers as the weekly digest) for the last 7 or 30 days.
+// sendLoss) to the loss-replay Workers (worker/): GitHub Pages' and the itch.io build's, each
+// read with its own key (kept in this browser). At the top, the play stats from the Workers'
+// tallies (the weekly digest's numbers) as tiles and a table of rooms; then where players fall,
+// a bar a room by difficulty (the Workers' /summary, 7 and 30 days); then the newest losses as
+// cards, each replayed here (game/lossStory.js) to show its party, who fell when and to what,
+// and the foes left standing, with Watch opening the game's replay in a new tab. A fight
+// recorded before the rules changed no longer replays, and says so. A site, the days, a room,
+// a difficulty and a mode narrow what's shown; a room's name anywhere filters to it.
 
 import '../styles/losses.css'; // this page's styles, kept off the title's budget
 import { NODES } from '../game/campaign.js';
 import { levelById } from '../game/maps.js';
-import { decodeFight, replayOutcome } from '../game/fightLink.js';
-import { LOSS_API } from '../stats.js';
-import { readTallies, pct, sum, ranked, shares } from '../tallies.js';
+import { decodeFight } from '../game/fightLink.js';
+import { lossStory } from '../game/lossStory.js';
+import { readTallies, sum, shares, ranked, WORKERS, SITE_NAMES } from '../tallies.js';
+import { unitIcon } from './icons.js';
+import { hints } from './hints.js';
 
 export const KEY_STORE = 'crypt-skirmish:loss-key';
+export const ITCH_KEY_STORE = 'crypt-skirmish:loss-key-itch';
+/** The two Workers, each with the key it's read with. */
+export const SITES = [
+  { id: 'pages', name: SITE_NAMES.pages, api: WORKERS.pages, store: KEY_STORE },
+  { id: 'itch', name: SITE_NAMES.itch, api: WORKERS.itch, store: ITCH_KEY_STORE },
+];
+const siteName = (id) => SITES.find((s) => s.id === id)?.name ?? id;
+
 const rooms = Object.entries(NODES).filter(([, n]) => n.kind === 'fight').map(([id, n]) => [id, levelById(n.level).name]);
 const roomName = (id) => rooms.find(([r]) => r === id)?.[1] ?? id;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const readKey = () => { try { return localStorage.getItem(KEY_STORE) ?? ''; } catch { return ''; } };
-const writeKey = (k) => { try { if (k) localStorage.setItem(KEY_STORE, k); else localStorage.removeItem(KEY_STORE); } catch { /* this visit only */ } };
+const readKey = (site) => { try { return localStorage.getItem(site.store) ?? ''; } catch { return ''; } };
+const writeKey = (site, k) => { try { if (k) localStorage.setItem(site.store, k); else localStorage.removeItem(site.store); } catch { /* this visit only */ } };
 
 const DIFFICULTIES = [['story', 'Story'], ['normal', 'Normal'], ['hard', 'Hard']];
+const MODES = [['campaign', 'Campaign'], ['daily', 'Daily'], ['weekly', 'Weekly']];
 const order = (id) => { const i = rooms.findIndex(([r]) => r === id); return i < 0 ? rooms.length : i; };
 const count = (n) => Number.isInteger(n) && n >= 0;
+const PAGE = 30; // losses a site, a page
+const roomButton = (id) => `<button type="button" class="link" data-room="${esc(id)}">${esc(roomName(id))}</button>`;
 
 /**
- * The Worker's per-room, per-difficulty counts as one row a room:
+ * The Workers' per-room, per-difficulty counts (from either site) as one row a room:
  * { room, week, month, by: { hard: { week, month }, … } }, the most losses in 30 days first,
  * then in 7 days, then in campaign order. Rows with no losses are left out.
  */
@@ -38,190 +52,328 @@ export function summaryRows(list) {
     const row = byRoom.get(r.room) ?? { room: r.room, week: 0, month: 0, by: {} };
     row.week += r.week;
     row.month += r.month;
-    row.by[r.difficulty] = { week: r.week, month: r.month };
+    const d = row.by[r.difficulty] ?? { week: 0, month: 0 };
+    row.by[r.difficulty] = { week: d.week + r.week, month: d.month + r.month };
     byRoom.set(r.room, row);
   }
   return [...byRoom.values()].sort((a, b) => b.month - a.month || b.week - a.week || order(a.room) - order(b.room));
 }
 
-/** Play stats from the Worker's tally rows, as HTML: the totals, each room's fights, crashes and play. */
-export function statsHtml(rows, wider) {
-  const t = readTallies(rows, wider);
-  const n = t.count;
-  const c = t.change;
-  const fights = n('fight-won') + n('fight-lost');
-  const line = (label, text) => `<p><b>${label}</b> ${esc(text)}</p>`;
-  const roomRows = t.rooms.map((r) => `<tr><th scope="row"><button type="button" class="link" data-room="${esc(r.id)}">${esc(roomName(r.id))}</button></th><td>${r.won}</td><td>${r.lost}</td><td>${r.left}</td><td>${r.won + r.lost ? pct(r.lost, r.won + r.lost) : '–'}</td></tr>`).join('');
-  return [
-    line('Players', `${c('visit')} visits (${t.returning} had played before), ${c('run-start')} runs started, ${c('run-continue')} continued, ${c('campaign-won')} campaigns won, ${c('daily-start')} dailies started.`),
-    fights
-      ? `${line('Fights', `${fights} ended: ${c('fight-won')} won, ${c('fight-lost')} lost; ${c('fight-left')} left half-way.`)}
-        <table class="stats-rooms"><thead><tr><th>Room</th><th>Won</th><th>Lost</th><th>Left</th><th>Loss rate</th></tr></thead><tbody>${roomRows}</tbody></table>`
-      : line('Fights', 'none ended.'),
-    line('Crashes', n('error') ? `${c('error')}: ${ranked(t.values('error', 'browser'))}. Where: ${ranked(t.values('error', 'at'))}.` : 'none.'),
-    sum(t.inputs) ? line('Input', `${shares(t.inputs)}.`) : '',
-    t.falls.heroes + t.falls.foes ? line('Chasms', `${t.falls.heroes} heroes fell, ${t.falls.foes} foes were sent over.`) : '',
-    t.tumbles.heroes + t.tumbles.foes ? line('Stairs', `${t.tumbles.foes} foes pushed down, ${t.tumbles.heroes} heroes thrown down.`) : '',
-    sum(t.perf) ? line('Frame rate', `${shares(t.perf)} (${sum(t.perf)} visits).`) : '',
-    wider ? '<p class="losses-legend">In brackets: the change from the same number of days before.</p>' : '',
-  ].join('');
+/** Where they fall: a bar a room, split by difficulty, as long as its 30 days' losses. */
+export function summaryHtml(rows) {
+  const most = Math.max(1, ...rows.map((r) => r.month));
+  return rows.map((r) => {
+    const parts = DIFFICULTIES.filter(([d]) => r.by[d]?.month).map(([d, label]) => `<i class="d-${d}" style="width:${(100 * r.by[d].month) / most}%" data-hint="${label}: ${r.by[d].week} in 7 days, ${r.by[d].month} in 30"></i>`).join('');
+    return `<li><span class="fall-room">${roomButton(r.room)}</span><span class="fall-bar" aria-hidden="true">${parts}</span><span class="fall-n"><b>${r.week}</b> / ${r.month}</span></li>`;
+  }).join('');
 }
 
+/** A tile's change from the period before: "▲ 12", "▼ 3" or "even"; `worse` when up is bad. */
+function delta(n, before, worse = false) {
+  if (before == null) return '';
+  const d = n - before;
+  if (!d) return '<span class="tile-d">even</span>';
+  const bad = (d > 0) === worse;
+  return `<span class="tile-d ${bad ? 'bad' : 'good'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d)}</span>`;
+}
+
+/**
+ * Play stats from the Workers' tally rows, as HTML: tiles for the totals (with the change from
+ * the same days before when `wider` is given), each room's fights, and a line a site when
+ * `sites` ([{ name, tallies }]) holds more than one.
+ */
+export function statsHtml(rows, wider, sites = []) {
+  const t = readTallies(rows, wider);
+  const was = wider ? readTallies(wider) : null;
+  const n = t.count;
+  const prev = (e) => (was ? was.count(e) - n(e) : null);
+  const won = n('fight-won'); const lost = n('fight-lost');
+  const rate = won + lost ? Math.round((100 * lost) / (won + lost)) : null;
+  const prevRate = was && prev('fight-won') + prev('fight-lost') ? Math.round((100 * prev('fight-lost')) / (prev('fight-won') + prev('fight-lost'))) : null;
+  const tile = (label, value, d, sub = '') => `<div class="tile"><span class="tile-label">${label}</span><b class="tile-n">${value}</b>${d}${sub ? `<span class="tile-sub">${sub}</span>` : ''}</div>`;
+  const tiles = [
+    tile('Visits', n('visit'), delta(n('visit'), prev('visit')), `${t.returning} returning`),
+    tile('Runs started', n('run-start'), delta(n('run-start'), prev('run-start')), `${n('run-continue')} continued`),
+    tile('Fights won', won, delta(won, prev('fight-won'))),
+    tile('Fights lost', lost, delta(lost, prev('fight-lost'), true), `${n('fight-left')} left half-way`),
+    tile('Loss rate', rate == null ? '–' : `${rate}%`, rate == null ? '' : delta(rate, prevRate, true)),
+    tile('Campaigns won', n('campaign-won'), delta(n('campaign-won'), prev('campaign-won')), `${n('daily-start')} dailies started`),
+    tile('Crashes', n('error'), delta(n('error'), prev('error'), true)),
+  ].join('');
+  const split = sites.length > 1 ? `<p class="by-site">${sites.map((s) => {
+    const st = readTallies(s.tallies);
+    return `<span><b>${esc(s.name)}</b> ${st.count('visit')} visits · ${st.count('fight-won') + st.count('fight-lost')} fights</span>`;
+  }).join('')}</p>` : '';
+  const roomRows = t.rooms.map((r) => {
+    const fought = r.won + r.lost;
+    const p = fought ? Math.round((100 * r.lost) / fought) : 0;
+    return `<tr><th scope="row">${roomButton(r.id)}</th><td>${r.won}</td><td>${r.lost}</td><td>${r.left}</td><td class="rate">${fought ? `<span class="rate-bar" aria-hidden="true"><i style="width:${p}%"></i></span>${p}%` : '–'}</td></tr>`;
+  }).join('');
+  const also = [
+    n('error') ? `<li><b>Crashes</b> ${esc(ranked(t.values('error', 'browser')))}; at ${esc(ranked(t.values('error', 'at')))}</li>` : '',
+    sum(t.inputs) ? `<li><b>Input</b> ${esc(shares(t.inputs))}</li>` : '',
+    sum(t.perf) ? `<li><b>Frame rate</b> ${esc(shares(t.perf))} (${sum(t.perf)} visits)</li>` : '',
+    t.falls.heroes + t.falls.foes ? `<li><b>Chasms</b> ${t.falls.heroes} heroes fell, ${t.falls.foes} foes sent over</li>` : '',
+    t.tumbles.heroes + t.tumbles.foes ? `<li><b>Stairs</b> ${t.tumbles.foes} foes pushed down, ${t.tumbles.heroes} heroes thrown down</li>` : '',
+  ].join('');
+  return `<div class="tiles">${tiles}</div>${split}
+    ${roomRows ? `<table class="stats-rooms"><thead><tr><th>Room</th><th>Won</th><th>Lost</th><th>Left</th><th>Loss rate</th></tr></thead><tbody>${roomRows}</tbody></table>` : '<p class="losses-quiet">No fights ended.</p>'}
+    ${also ? `<ul class="stats-also">${also}</ul>` : ''}
+    ${wider ? '<p class="losses-legend">▲▼ the change from the same number of days before.</p>' : ''}`;
+}
+
+/** "just now", "12 min ago", "3 h ago", "2 days ago", else the date. */
+export function ago(at, now = Date.now()) {
+  const m = Math.round((now - at) / 60_000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  if (m < 24 * 60) return `${Math.round(m / 60)} h ago`;
+  if (m < 7 * 24 * 60) { const d = Math.round(m / 1440); return `${d} day${d === 1 ? '' : 's'} ago`; }
+  return new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+const hex = (c) => `#${(c ?? 0x888888).toString(16).padStart(6, '0')}`;
+
+/**
+ * A lost fight as a card. `story` is lossStory's (the party, falls, killers, foes), null when
+ * the record no longer replays, undefined while it's being replayed.
+ */
+export function lossCard(l, story, now = Date.now()) {
+  const tier = l.tier ? ` +${esc(l.tier)}` : '';
+  const diff = DIFFICULTIES.some(([d]) => d === l.difficulty) ? l.difficulty : 'normal';
+  const code = typeof l.code === 'string' && /^[\w-]+$/.test(l.code) ? l.code : null;
+  const when = new Date(l.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const head = `<header><h3>${roomButton(l.room)}</h3><span class="site site-${esc(l.site)}">${esc(siteName(l.site))}</span></header>
+    <p class="loss-meta"><span class="pill d-${diff}">${esc(l.difficulty)}${tier}</span><span>${esc(l.mode)}</span><span>${esc(l.rounds)} rounds</span><time datetime="${new Date(l.at).toISOString()}" data-hint="${esc(when)}">${esc(ago(l.at, now))}</time></p>`;
+  let body;
+  if (story === undefined) body = '<p class="loss-wait">Replaying…</p>';
+  else if (!story || !code) body = '<p class="loss-old">Recorded under older rules: it no longer replays.</p>';
+  else {
+    const party = story.party.map((h) => {
+      const what = `${h.cls} ${h.level}${h.fell ? `, fell in round ${h.fell}` : ', still standing'}`;
+      return `<li class="${h.fell ? 'fell' : 'up'}" style="--c:${hex(h.color)}" data-hint="${esc(what)}">${unitIcon({ code: h.code })}${h.fell ? `<small>R${h.fell}</small>` : ''}</li>`;
+    }).join('');
+    const killers = Object.entries(story.killers).sort((a, b) => b[1] - a[1]).map(([k, c]) => `<b>${esc(k)}</b>${c > 1 ? ` ×${c}` : ''}`).join(', ');
+    const hp = Math.round(story.foes.hp * 100);
+    body = `<ul class="loss-party">${party}</ul>
+      ${killers ? `<p class="loss-killers">Fell to ${killers}</p>` : ''}
+      <div class="loss-foes"><span>${story.foes.left} of ${story.foes.total} foes standing, ${hp}% of their HP</span><span class="foe-bar" aria-hidden="true"><i style="width:${hp}%"></i></span></div>
+      <footer><a class="watch" href="./#watch=${code}" target="_blank" rel="noopener">Watch the replay</a></footer>`;
+  }
+  return `<article class="loss d-${diff}${story === null ? ' old' : ''}">${head}${body}</article>`;
+}
+
+/** Each site's losses, newest first across them (each loss carries its `site`). */
+export const mergeLosses = (bySite) => bySite.flatMap(([site, list]) => (Array.isArray(list) ? list : []).map((l) => ({ ...l, site }))).sort((a, b) => b.at - a.at);
+
 const options = (list, all) => `<option value="">${all}</option>${list.map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join('')}`;
+const segment = (name, list, value) => `<div class="seg" role="radiogroup" data-seg="${name}">${list.map(([v, label]) => `<button type="button" role="radio" aria-checked="${v === value}" data-v="${v}">${label}</button>`).join('')}</div>`;
 
 export function showLosses() {
   document.title = 'Lost fights · Crypt Skirmish';
   const box = document.createElement('main');
   box.id = 'losses';
   box.innerHTML = `
-    <h1>Lost fights</h1>
-    <p class="losses-note">Real players’ defeats from the last 60 days, newest first, without names. Watch opens the game’s replay in a new tab.</p>
-    <form class="losses-key" ${readKey() ? 'hidden' : ''}>
-      <label>Read key <input type="password" name="key" autocomplete="off" required /></label>
-      <button type="submit" class="primary">Show</button>
+    <header class="losses-head">
+      <div>
+        <h1>Lost fights</h1>
+        <p class="losses-note">Real players’ defeats from the last 60 days, on GitHub Pages and itch.io, without names.</p>
+      </div>
+      <div class="losses-tools">
+        ${segment('site', [['both', 'Both sites'], ['pages', SITE_NAMES.pages], ['itch', SITE_NAMES.itch]], 'both')}
+        ${segment('days', [['7', '7 days'], ['30', '30 days']], '7')}
+        <button type="button" class="keys-toggle" aria-expanded="false">Keys</button>
+      </div>
+    </header>
+    <form class="losses-key" hidden>
+      <p>Each site’s Worker has its own read key. They stay in this browser.</p>
+      ${SITES.map((s) => `<label>${esc(s.name)} <input type="password" name="${s.id}" autocomplete="off" placeholder="${readKey(s) ? 'saved' : 'read key'}" /></label>`).join('')}
+      <div class="key-buttons"><button type="submit" class="primary">Save</button><button type="button" class="losses-forget">Forget both</button></div>
     </form>
-    <div class="losses-filters" hidden>
-      <label>Room <select name="room">${options(rooms, 'Every room')}</select></label>
-      <label>Difficulty <select name="difficulty">${options(DIFFICULTIES, 'Any')}</select></label>
-      <label>Mode <select name="mode">${options([['campaign', 'Campaign'], ['daily', 'Daily'], ['weekly', 'Weekly']], 'Any')}</select></label>
-      <button type="button" class="losses-forget">Forget key</button>
-    </div>
-    <section class="losses-stats" hidden>
-      <h2>Play stats <select name="days" aria-label="Days"><option value="7">last 7 days</option><option value="30">last 30 days</option></select></h2>
+    <p class="losses-status" role="status"></p>
+    <section class="losses-stats panel" hidden>
+      <h2>Play stats</h2>
       <div class="stats-body"></div>
     </section>
-    <section class="losses-summary" hidden>
+    <section class="losses-summary panel" hidden>
       <h2>Where they fall</h2>
-      <table>
-        <thead><tr><th>Room</th>${DIFFICULTIES.map(([, d]) => `<th>${d}</th>`).join('')}<th>All</th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <p class="losses-legend">Losses in the last 7 days / last 30 days, for the mode chosen above.</p>
+      <ol class="falls"></ol>
+      <p class="losses-legend"><i class="key d-story"></i>Story <i class="key d-normal"></i>Normal <i class="key d-hard"></i>Hard · losses in the last <b>7</b> / 30 days, for the mode chosen below.</p>
     </section>
-    <p class="losses-status" role="status"></p>
-    <table class="losses-table" hidden>
-      <thead><tr><th>When</th><th>Room</th><th>Difficulty</th><th>Mode</th><th>Rounds</th><th></th></tr></thead>
-      <tbody></tbody>
-    </table>
-    <button type="button" class="losses-more" hidden>Older</button>`;
+    <section class="losses-list" hidden>
+      <div class="list-head">
+        <h2>The fallen</h2>
+        <div class="losses-filters">
+          <label>Room <select name="room">${options(rooms, 'Every room')}</select></label>
+          <label>Difficulty <select name="difficulty">${options(DIFFICULTIES, 'Any')}</select></label>
+          <label>Mode <select name="mode">${options(MODES, 'Any')}</select></label>
+        </div>
+      </div>
+      <div class="loss-cards"></div>
+      <button type="button" class="losses-more" hidden>Older losses</button>
+    </section>`;
   document.body.append(box);
+  hints(); // the data-hint cards: a hero's class and fall, a bar's counts, a loss's date
 
   const $ = (s) => box.querySelector(s);
   const form = $('.losses-key');
+  const keysToggle = $('.keys-toggle');
   const filters = $('.losses-filters');
   const status = $('.losses-status');
-  const table = $('.losses-table');
-  const body = $('tbody');
+  const list = $('.losses-list');
+  const cards = $('.loss-cards');
   const more = $('.losses-more');
   const summary = $('.losses-summary');
   const stats = $('.losses-stats');
-  let oldest = null;
+  const pick = { site: 'both', days: '7' };
+  const problems = new Map(); // a site's trouble, said in the status line
+  let oldest = {};
+  let full = {};
+  let shown = [];
+  let run = 0; // a newer load drops an older one's replays
+
+  const active = () => SITES.filter((s) => readKey(s) && (pick.site === 'both' || pick.site === s.id));
+  const say = () => {
+    const out = [...problems.values()];
+    if (!SITES.some(readKey)) out.unshift('Add a read key to see the losses.');
+    status.textContent = out.join(' ');
+  };
+  async function call(site, path) {
+    try {
+      const res = await fetch(`${site.api}${path}`, { headers: { Authorization: `Bearer ${readKey(site)}` } });
+      if (res.status === 401) {
+        writeKey(site, '');
+        problems.set(site.id, `${site.name}: that key wasn’t accepted.`);
+        showKeys(true);
+        return null;
+      }
+      if (!res.ok) { problems.set(site.id, `${site.name}: the Worker answered ${res.status}.`); return null; }
+      return await res.json();
+    } catch {
+      problems.set(site.id, `${site.name}: couldn’t reach the Worker.`);
+      return null;
+    }
+  }
+
+  function showKeys(open) {
+    form.hidden = !open;
+    keysToggle.setAttribute('aria-expanded', String(open));
+    for (const s of SITES) form.elements[s.id].placeholder = readKey(s) ? 'saved' : 'read key';
+    if (open) form.querySelector('input').focus();
+  }
 
   async function loadStats() {
-    const days = stats.querySelector('[name=days]').value;
-    try {
-      const get = (n) => fetch(`${LOSS_API}/tallies?days=${n}`, { headers: { Authorization: `Bearer ${readKey()}` } });
-      const [res, before] = await Promise.all([get(days), get(days * 2)]);
-      if (!res.ok) return void (stats.hidden = true);
-      const wider = before.ok ? (await before.json()).tallies : undefined;
-      stats.querySelector('.stats-body').innerHTML = statsHtml((await res.json()).tallies, wider);
-      stats.hidden = false;
-    } catch { stats.hidden = true; }
+    const sites = active();
+    const days = Number(pick.days);
+    const got = await Promise.all(sites.map(async (s) => {
+      const [now, wide] = await Promise.all([call(s, `/tallies?days=${days}`), call(s, `/tallies?days=${days * 2}`)]);
+      return now && { name: s.name, tallies: now.tallies ?? [], wider: wide?.tallies };
+    }));
+    const ok = got.filter(Boolean);
+    if (!ok.length) return void (stats.hidden = true);
+    const wider = ok.every((s) => s.wider) ? ok.flatMap((s) => s.wider) : undefined;
+    stats.querySelector('.stats-body').innerHTML = statsHtml(ok.flatMap((s) => s.tallies), wider, ok);
+    stats.querySelector('h2').textContent = `Play stats · last ${days} days`;
+    stats.hidden = false;
   }
 
   async function loadSummary() {
     const q = new URLSearchParams();
     const mode = filters.querySelector('[name=mode]').value;
     if (mode) q.set('mode', mode);
-    let rooms = [];
-    try {
-      const res = await fetch(`${LOSS_API}/summary?${q}`, { headers: { Authorization: `Bearer ${readKey()}` } });
-      if (res.ok) rooms = summaryRows((await res.json()).rooms);
-    } catch { /* the list says if the Worker is out of reach */ }
-    const cell = (c) => (c ? `${esc(c.week)} / ${esc(c.month)}` : '–');
-    summary.querySelector('tbody').innerHTML = rooms.map((r) => `<tr><th scope="row"><button type="button" class="link" data-room="${esc(r.room)}">${esc(roomName(r.room))}</button></th>${DIFFICULTIES.map(([d]) => `<td>${cell(r.by[d])}</td>`).join('')}<td>${cell(r)}</td></tr>`).join('');
-    summary.hidden = !rooms.length;
+    const got = await Promise.all(active().map((s) => call(s, `/summary?${q}`)));
+    const rows = summaryRows(got.flatMap((g) => g?.rooms ?? []));
+    summary.querySelector('.falls').innerHTML = summaryHtml(rows);
+    summary.hidden = !rows.length;
   }
 
-  async function load(append = false) {
-    if (!LOSS_API) return void (status.textContent = 'The loss-replay Worker isn’t set up (LOSS_API in src/stats.js).');
-    const q = new URLSearchParams({ limit: '50' });
-    for (const sel of filters.querySelectorAll('select')) if (sel.value) q.set(sel.name, sel.value);
-    if (append && oldest) q.set('before', String(oldest));
-    status.textContent = 'Loading…';
-    let res;
-    try {
-      res = await fetch(`${LOSS_API}/losses?${q}`, { headers: { Authorization: `Bearer ${readKey()}` } });
-    } catch {
-      status.textContent = 'Couldn’t reach the Worker.';
-      return;
-    }
-    if (res.status === 401) {
-      writeKey('');
-      form.hidden = false;
-      filters.hidden = true;
-      table.hidden = true;
-      more.hidden = true;
-      summary.hidden = true;
-      stats.hidden = true;
-      status.textContent = 'That key wasn’t accepted.';
-      return;
-    }
-    const { losses = [] } = await res.json().catch(() => ({}));
-    form.hidden = true;
-    filters.hidden = false;
-    if (!append) {
-      body.innerHTML = '';
-      loadSummary();
-      if (stats.hidden) loadStats(); // not the filters' business: once a visit, or on its own select
-    }
-    for (const l of losses) body.append(row(l));
-    oldest = losses.at(-1)?.id ?? oldest;
-    table.hidden = !body.children.length;
-    more.hidden = losses.length < 50;
-    status.textContent = body.children.length ? `${body.children.length} shown.` : 'No lost fights yet.';
-  }
-
-  function row(l) {
-    const tr = document.createElement('tr');
-    const when = new Date(l.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-    const tier = l.tier ? ` +${esc(l.tier)}` : '';
-    tr.innerHTML = `<td>${esc(when)}</td><td>${esc(roomName(l.room))}</td><td>${esc(l.difficulty)}${tier}</td><td>${esc(l.mode)}</td><td>${esc(l.rounds)}</td><td class="losses-watch">…</td>`;
-    const cell = tr.querySelector('.losses-watch');
-    // Does it still replay with this version of the rules?
-    const code = typeof l.code === 'string' && /^[\w-]+$/.test(l.code) ? l.code : null;
-    (code ? decodeFight(code) : Promise.resolve(null)).then((f) => {
-      if (f && replayOutcome(f)) cell.innerHTML = `<a href="./#watch=${code}" target="_blank" rel="noopener">Watch</a>`;
-      else cell.textContent = 'Older version';
+  async function loadLosses(append = false) {
+    const mine = ++run;
+    const sites = active().filter((s) => !append || full[s.id]);
+    const got = await Promise.all(sites.map(async (s) => {
+      const q = new URLSearchParams({ limit: String(PAGE) });
+      for (const sel of filters.querySelectorAll('select')) if (sel.value) q.set(sel.name, sel.value);
+      if (append && oldest[s.id]) q.set('before', String(oldest[s.id]));
+      const body = await call(s, `/losses?${q}`);
+      const losses = body?.losses ?? [];
+      oldest[s.id] = losses.at(-1)?.id ?? oldest[s.id];
+      full[s.id] = losses.length >= PAGE;
+      return [s.id, losses];
+    }));
+    if (mine !== run) return;
+    const fresh = mergeLosses(got);
+    if (!append) { shown = []; cards.innerHTML = ''; }
+    const now = Date.now();
+    const els = fresh.map((l) => {
+      const holder = document.createElement('div');
+      holder.innerHTML = lossCard(l, undefined, now);
+      const el = holder.firstElementChild;
+      cards.append(el);
+      return [l, el];
     });
-    return tr;
+    shown.push(...fresh);
+    list.hidden = !SITES.some(readKey);
+    more.hidden = !Object.values(full).some(Boolean);
+    if (!shown.length) cards.innerHTML = '<p class="losses-quiet">No lost fights here yet.</p>';
+    say();
+    // Replay each, one a moment, so the page stays responsive.
+    for (const [l, el] of els) {
+      await new Promise((r) => setTimeout(r, 0));
+      if (mine !== run && !append) return;
+      const f = typeof l.code === 'string' && /^[\w-]+$/.test(l.code) ? await decodeFight(l.code) : null;
+      const holder = document.createElement('div');
+      holder.innerHTML = lossCard(l, f ? lossStory(f) : null, now);
+      el.replaceWith(holder.firstElementChild);
+    }
+  }
+
+  function loadAll() {
+    problems.clear();
+    oldest = {};
+    full = {};
+    say();
+    if (!SITES.some(readKey)) { showKeys(true); stats.hidden = summary.hidden = list.hidden = true; return; }
+    loadStats();
+    loadSummary();
+    loadLosses().then(say);
   }
 
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
-    writeKey(form.elements.key.value.trim());
+    for (const s of SITES) {
+      const v = form.elements[s.id].value.trim();
+      if (v) writeKey(s, v);
+    }
     form.reset();
-    load();
-  });
-  filters.addEventListener('change', () => load());
-  stats.querySelector('[name=days]').addEventListener('change', loadStats);
-  more.addEventListener('click', () => load(true));
-  stats.addEventListener('click', (ev) => {
-    const room = ev.target.closest('[data-room]')?.dataset.room;
-    if (!room) return;
-    filters.querySelector('[name=room]').value = room;
-    load();
-  });
-  summary.addEventListener('click', (ev) => {
-    const room = ev.target.closest('[data-room]')?.dataset.room;
-    if (!room) return;
-    filters.querySelector('[name=room]').value = room;
-    load();
+    showKeys(false);
+    loadAll();
   });
   $('.losses-forget').addEventListener('click', () => {
-    writeKey('');
+    for (const s of SITES) writeKey(s, '');
     location.reload();
   });
-  if (readKey()) load();
-  else form.elements.key.focus();
+  keysToggle.addEventListener('click', () => showKeys(form.hidden));
+  box.querySelector('.losses-tools').addEventListener('click', (ev) => {
+    const b = ev.target.closest('.seg button');
+    if (!b) return;
+    const seg = b.parentElement;
+    pick[seg.dataset.seg] = b.dataset.v;
+    for (const x of seg.children) x.setAttribute('aria-checked', String(x === b));
+    if (seg.dataset.seg === 'days') { problems.clear(); loadStats().then(say); } else loadAll();
+  });
+  filters.addEventListener('change', (ev) => {
+    problems.clear();
+    loadLosses().then(say);
+    if (ev.target.name === 'mode') loadSummary();
+  });
+  more.addEventListener('click', () => loadLosses(true));
+  box.addEventListener('click', (ev) => {
+    const room = ev.target.closest('[data-room]')?.dataset.room;
+    if (!room) return;
+    filters.querySelector('[name=room]').value = room;
+    problems.clear();
+    loadLosses().then(say);
+    list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  loadAll();
 }

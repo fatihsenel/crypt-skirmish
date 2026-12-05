@@ -12,7 +12,8 @@ The game is the same as the GitHub Pages one; only the build differs (`npm run b
   Objects) and rate limits, taking calls only from itch's frame (its `PLAYERS` var). The GitHub
   Pages Worker still takes calls only from GitHub Pages. So itch players play together with
   each other, by room code (an invite copies the code; there's no watch link), and their
-  leaderboards are their own.
+  leaderboards are their own. Its `READERS` var lets the `?losses` page on GitHub Pages read it
+  with its read key (never upload), so that page shows both sites' losses and stats.
 
 ## The itch Worker
 
