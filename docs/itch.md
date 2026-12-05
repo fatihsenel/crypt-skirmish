@@ -74,6 +74,9 @@ Without them it skips with a notice.
 - **Cover image:** `docs/itch/cover-630x500.png` (and its 1260 × 1000 double).
 - **Screenshots:** `docs/itch/screenshot-*.png`, 1920 × 1080, in page order: a fight with its odds, a
   Fireball's saves, the minotaur in photo mode, the camp map, the phone, the title.
+- **GIF:** `docs/itch/fight-480x270.gif`, 8 s of the mummy's room (autoplay, the canvas recorded
+  with MediaRecorder, cropped and cut by ffmpeg), at the top of the description and the
+  launch devlog (`docs/itch-devlog-launch.md`).
 - **Theme (Edit theme):** banner `docs/itch/banner-960x300.png` with Hide title ticked;
   background `#0d0b10`, background 2 `#16121a`, text `#ece4d4`, links and buttons `#d9b45a`,
   border `#3a2f1f`; Cinzel headers, Inter body. The embed's background is `#0d0b10` too.
