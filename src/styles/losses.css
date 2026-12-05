@@ -46,11 +46,34 @@
 .losses-key p { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 13px; }
 .key-buttons { display: flex; gap: 8px; }
 #losses label { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; letter-spacing: 0.04em; color: var(--muted); }
+#losses label { text-transform: uppercase; font: 600 10.5px var(--display); letter-spacing: 0.1em; color: #a99c86; }
 #losses input, #losses select {
-  font: inherit; font-size: 14px; color: var(--ink); background: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 8px; padding: 7px 10px;
+  -webkit-appearance: none; appearance: none; box-sizing: border-box; min-height: 38px; padding: 0 12px;
+  font: 600 13.5px var(--body); color: var(--ink); letter-spacing: 0; text-transform: none;
+  border: 1px solid rgba(217, 180, 90, 0.28); border-radius: 8px;
+  background: linear-gradient(180deg, rgba(255, 236, 190, 0.05), transparent 60%), #15111a;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 240, 200, 0.05);
+  transition: border-color 0.15s, box-shadow 0.15s, color 0.15s;
 }
-#losses input:focus, #losses select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(217, 180, 90, 0.15); }
+/* A select: a gold chevron behind a thin rule, and gold once it's set to anything but "all". */
+#losses select {
+  min-width: 128px; padding-right: 44px; cursor: pointer; text-overflow: ellipsis; white-space: nowrap;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23d9b45a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 12px center / 11px 8px no-repeat,
+    linear-gradient(rgba(217, 180, 90, 0.22), rgba(217, 180, 90, 0.22)) right 33px center / 1px 55% no-repeat,
+    linear-gradient(180deg, rgba(255, 236, 190, 0.05), transparent 60%), #15111a;
+}
+#losses select:not(:has(option[value='']:checked)) {
+  color: #f4e3b5; border-color: rgba(217, 180, 90, 0.7);
+  background-color: #221a14;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 12px rgba(217, 180, 90, 0.14);
+}
+#losses select option { background: #1b1620; color: var(--ink); font-weight: 400; }
+#losses input::placeholder { color: #7d7486; font-weight: 400; font-style: italic; }
+#losses input:hover, #losses select:hover { border-color: rgba(217, 180, 90, 0.6); }
+#losses input:focus-visible, #losses select:focus-visible {
+  outline: none; border-color: var(--gold); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 3px rgba(217, 180, 90, 0.22);
+}
 .losses-status { color: #e3a28f; margin: 0 0 14px; }
 .losses-status:empty { display: none; }
 
