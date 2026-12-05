@@ -122,7 +122,11 @@ in the environment, `LOSS_READ_KEY`; without it, or if the Worker refuses it, th
 `npm run digest -- --out week.md` saves it too.
 
 With `UMAMI_API_KEY` (Umami Cloud › Settings › API keys) too, it adds Umami's visitors, visits,
-page views and top 5 referrers.
+page views, top 5 referrers and visitors by site (GitHub Pages, itch.io).
+
+With `ITCH_READ_KEY` (the itch.io build's Worker, docs/itch.md) its tallies and stored losses are
+added in, and a By site table shows each site's visits, runs, fights, campaigns won and crashes.
+If that Worker refuses the key, the report says so and counts GitHub Pages alone.
 
 GitHub Actions runs it every Monday at 07:00 UTC (`.github/workflows/digest.yml`; Actions › Weekly
 digest › Run workflow runs it now). The keys are repository secrets, set once from the repo (each
@@ -130,6 +134,7 @@ asks for the value without showing it):
 
 ```
 gh secret set LOSS_READ_KEY
+gh secret set ITCH_READ_KEY
 gh secret set UMAMI_API_KEY
 ```
 
@@ -147,6 +152,7 @@ keeps; a room's name there filters the lost fights to it.
 Every day at 05:30 UTC GitHub Actions runs `scripts/crash-check.mjs`
 (`.github/workflows/crash-check.yml`): it reads yesterday's tallies (`/tallies?day=`) and fails
 the run, so GitHub emails, if anyone's game crashed, or if the read key is missing or refused.
+With `ITCH_READ_KEY` set it reads the itch.io build's Worker too.
 The log only says how many; Play stats on `?losses` says in which browser and where in the code.
 
 ## Watching the losses
@@ -166,4 +172,5 @@ replaying when the dice order changes (see CLAUDE.md).
 
 The itch.io build (docs/itch.md) sends to the same Umami website; filter by Hostname
 (`html-classic.itch.zone`, `html.itch.zone`) to see its players apart. Its tallies go to the
-itch Worker (`crypt-skirmish-itch`), not the one the digest reads.
+itch Worker (`crypt-skirmish-itch`), which the digest and the crash check read with
+`ITCH_READ_KEY`. The scripts take both Workers' addresses from `WORKERS` in `src/tallies.js`.

@@ -4,7 +4,7 @@
 
 import '../styles/screenTools.css';
 import { makeBackup, readBackup, restoreBackup, backupName } from '../backup.js';
-import { SITE } from '../links.js';
+import { SITE, COMMUNITY } from '../links.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -129,12 +129,16 @@ export function mountFullscreen() {
   doc.addEventListener('webkitfullscreenchange', sync);
 }
 
-/** The itch.io build's line under the title's links: the GitHub Pages copy and moving a run there. */
+/**
+ * The itch.io build's lines under the title's links: the GitHub Pages copy and moving a run there,
+ * then the page's discussion board for bugs and talk. Links leave itch's frame in a new tab.
+ */
 export function mountItchNote() {
   if (!SITE || $('#title-itch')) return;
   const p = document.createElement('p');
   p.id = 'title-itch';
   p.className = 'title-itch';
-  p.innerHTML = `Also at <a href="${SITE}" target="_blank" rel="noopener">GitHub Pages</a>, where it installs as an app and plays offline. Settings → Saves moves a run between them.`;
+  p.innerHTML = `Also at <a href="${SITE}" target="_blank" rel="noopener">GitHub Pages</a>, where it installs as an app and plays offline. Settings → Saves moves a run between them.${
+    COMMUNITY ? `<span class="title-talk">Found a bug, or stuck on a room? Say so on the <a href="${COMMUNITY}" target="_blank" rel="noopener">community board</a>.</span>` : ''}`;
   $('#title .title-links')?.after(p);
 }

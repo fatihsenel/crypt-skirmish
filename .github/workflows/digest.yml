@@ -1,6 +1,7 @@
 # The weekly digest (scripts/digest.mjs): every Monday, the last 7 days of play stats and stored
 # losses from the loss-replay Worker (and visitors from Umami), saved as the run's "digest"
-# artifact. The keys are the repository secrets LOSS_READ_KEY and UMAMI_API_KEY
+# artifact. The keys are the repository secrets LOSS_READ_KEY, ITCH_READ_KEY (the itch.io
+# build's Worker; optional) and UMAMI_API_KEY
 # (gh secret set NAME), never a file. The report is
 # kept out of the log and the job summary, since this repository is public.
 name: Weekly digest
@@ -25,6 +26,7 @@ jobs:
       - name: Build the report
         env:
           LOSS_READ_KEY: ${{ secrets.LOSS_READ_KEY }}
+          ITCH_READ_KEY: ${{ secrets.ITCH_READ_KEY }}
           UMAMI_API_KEY: ${{ secrets.UMAMI_API_KEY }}
         run: node scripts/digest.mjs --out digest.md > /dev/null
       - uses: actions/upload-artifact@v4

@@ -1054,10 +1054,11 @@ touch check on three fixed fights against the build (and once with each finger l
 a busy phone sees it) and deploys to GitHub Pages (`.github/workflows/pages.yml`). Once that
 deploy succeeds, `.github/workflows/itch.yml` builds the itch.io copy and uploads it with butler
 (the `BUTLER_API_KEY` secret and the `ITCH_GAME` variable, `user/crypt-skirmish`). Every Monday
-`.github/workflows/digest.yml` runs the digest with the repository secrets `LOSS_READ_KEY` and
+`.github/workflows/digest.yml` runs the digest with the repository secrets `LOSS_READ_KEY`,
+`ITCH_READ_KEY` (the itch.io build's Worker, counted in with a table by site) and
 `UMAMI_API_KEY` and keeps the report as the run's `digest` artifact, out of the public log.
 Every day `.github/workflows/crash-check.yml` fails, so GitHub emails, if the game crashed for
-anyone the day before (`scripts/crash-check.mjs`).
+anyone the day before on either site (`scripts/crash-check.mjs`).
 
 **Jump into a room:** `http://localhost:5173/?level=4` (1 Crypt, 2 Warren, 3 Ossuary,
 4 Sanctum, 5 Catacombs, 6 Vault, 7 Barrow, 8 Larder, 9 Nest, 10 Gallery, 11 Throne, 12 Halls,

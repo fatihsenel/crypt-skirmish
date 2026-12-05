@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { buildDigest, readKeys } from '../scripts/digest.mjs';
+import { readFileSync } from 'node:fs';
+import { WORKERS, UMAMI_WEBSITE } from '../src/tallies.js';
+import { WEBSITE, LOSS_API } from '../src/stats.js';
 
 const NOW = Date.UTC(2026, 10, 23, 9); // Monday 23 Nov 2026, 09:00 UTC
 
@@ -112,9 +116,66 @@ describe('the weekly digest', () => {
     expect(text).toContain('No losses stored.');
   });
 
-  it('reads the key from the environment only', () => {
-    expect(readKeys({ LOSS_READ_KEY: 'a', UMAMI_API_KEY: 'b' })).toEqual({ losses: 'a', umami: 'b' });
-    expect(readKeys({ LOSS_READ_KEY: '', UMAMI_API_KEY: '' })).toEqual({ losses: null, umami: null });
-    expect(readKeys({})).toEqual({ losses: null, umami: null });
+  it('reads the keys from the environment only', () => {
+    expect(readKeys({ LOSS_READ_KEY: 'a', ITCH_READ_KEY: 'i', UMAMI_API_KEY: 'b' })).toEqual({ losses: 'a', itch: 'i', umami: 'b' });
+    expect(readKeys({ LOSS_READ_KEY: '', ITCH_READ_KEY: '', UMAMI_API_KEY: '' })).toEqual({ losses: null, itch: null, umami: null });
+    expect(readKeys({})).toEqual({ losses: null, itch: null, umami: null });
+  });
+
+  it('adds the itch.io Worker: every number for both sites, then a table by site', async () => {
+    const ITCH_WEEK = rows([
+      ['visit', 20, { returning: { true: 5 } }], ['run-start', 10], ['campaign-won', 1],
+      ['fight-won', 6, { room: { crypt: 6 } }], ['fight-lost', 3, { room: { throne: 3 } }], ['error', 1],
+    ]);
+    const calls = [];
+    const pages = fakeFetch().fetch;
+    const fetch = async (url, opts = {}) => {
+      const u = new URL(url);
+      calls.push({ host: u.host, path: `${u.pathname}${u.search}`, auth: opts.headers?.Authorization });
+      if (u.origin !== WORKERS.itch) return pages(url, opts);
+      if (opts.headers?.Authorization !== 'Bearer i-key') return { ok: false, status: 401, json: async () => ({}) };
+      const body = u.pathname === '/tallies' ? { tallies: u.searchParams.get('days') === '14' ? [...ITCH_WEEK, ...rows([['visit', 8], ['run-start', 4]])] : ITCH_WEEK }
+        : { rooms: [{ room: 'throne', week: 3 }] };
+      return { ok: true, status: 200, json: async () => body };
+    };
+    const text = await buildDigest({ fetch, keys: { losses: 'l-key', itch: 'i-key' }, now: NOW });
+    // Both sites together: 180 + 20 visits, 12 + 3 losses, 9 + 3 stored losses in the throne room.
+    expect(text).toContain('200 (+42) visits, 75 from players who had played before.');
+    expect(text).toContain('| The Weeping Throne | 11 | 12 | 3 | 52% |');
+    expect(text).toContain('10 losses stored, most in The Weeping Throne (8).');
+    expect(text).toContain('## By site');
+    expect(text).toContain('| Site | Visits | Runs started | Fights won | Fights lost | Campaigns won | Crashes |');
+    expect(text).toContain('| GitHub Pages | 180 (+30) | 40 (+10) | 29 (+9) | 12 (−3) | 3 (+3) | 6 (+4) |');
+    expect(text).toContain('| itch.io | 20 (+12) | 10 (+6) | 6 (+6) | 3 (+3) | 1 (+1) | 1 (+1) |');
+    // Each Worker gets only its own key.
+    expect(calls.filter((c) => `https://${c.host}` === WORKERS.itch).every((c) => c.auth === 'Bearer i-key')).toBe(true);
+    expect(calls.filter((c) => `https://${c.host}` === WORKERS.pages).every((c) => c.auth === 'Bearer l-key')).toBe(true);
+    // Without its key the digest is as before; with a wrong one it says so and keeps GitHub Pages' numbers.
+    expect(await buildDigest({ fetch, keys: { losses: 'l-key' }, now: NOW })).not.toContain('By site');
+    const refused = await buildDigest({ fetch, keys: { losses: 'l-key', itch: 'wrong' }, now: NOW });
+    expect(refused).toContain('itch.io: the Worker refused the read key (401), so only GitHub Pages is counted.');
+    expect(refused).toContain('180 (+30) visits');
+  });
+
+  it('splits Umami’s visitors by site', async () => {
+    const umami = async (url, opts) => {
+      const u = new URL(url);
+      if (u.host === 'api.umami.is' && u.searchParams.get('type') === 'hostname') return { ok: true, status: 200, json: async () => [{ x: 'fatihsenel.github.io', y: 90 }, { x: 'html-classic.itch.zone', y: 30 }] };
+      return fakeFetch().fetch(url, opts);
+    };
+    const text = await buildDigest({ fetch: umami, keys: { losses: 'l-key', umami: 'u-key' }, now: NOW });
+    expect(text).toContain('By site: GitHub Pages 90, itch.io 30.');
+  });
+
+  it('reads the same Workers and Umami site as the game', () => {
+    expect(UMAMI_WEBSITE).toBe(WEBSITE);
+    expect(LOSS_API).toBe(WORKERS.pages);
+    expect(readFileSync(new URL('../src/stats.js', import.meta.url), 'utf8')).toContain(`'${WORKERS.itch}'`);
+  });
+
+  it('loads under plain Node, where import.meta.env is missing', () => {
+    for (const file of ['scripts/digest.mjs', 'scripts/crash-check.mjs']) {
+      expect(() => execFileSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(new URL(`../${file}`, import.meta.url).href)})`], { stdio: 'pipe' })).not.toThrow();
+    }
   });
 });

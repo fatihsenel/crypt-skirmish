@@ -3,19 +3,22 @@
 // `npm run digest` prints it; `npm run digest -- --out file.md` also saves it.
 //
 // Keys, from the environment only: LOSS_READ_KEY (the Worker's READ_KEY) and, optionally,
+// ITCH_READ_KEY (the itch.io build's Worker: its numbers are added in, with a table by site) and
 // UMAMI_API_KEY (Umami Cloud › Settings › API keys) for visitors, page views and referrers. It runs every Monday in
 // GitHub Actions (.github/workflows/digest.yml), with the key as a repository secret.
 
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { readTallies, roomName, pct, sum, ranked, shares } from '../src/tallies.js';
-import { LOSS_API, WEBSITE } from '../src/stats.js';
+import { readTallies, roomName, pct, sum, ranked, shares, WORKERS, SITE_NAMES, UMAMI_WEBSITE } from '../src/tallies.js';
 
 const DAY = 86_400_000;
 const UMAMI = 'https://api.umami.is/v1';
 
 /** The read key, from the environment. */
-export const readKeys = (env) => ({ losses: env.LOSS_READ_KEY || null, umami: env.UMAMI_API_KEY || null });
+export const readKeys = (env) => ({ losses: env.LOSS_READ_KEY || null, itch: env.ITCH_READ_KEY || null, umami: env.UMAMI_API_KEY || null });
+
+/** Umami's hostnames as the two sites (the itch.io frame's hosts as itch.io). */
+const siteOf = (host) => (host === 'fatihsenel.github.io' ? SITE_NAMES.pages : /(^|\.)itch\.zone$/.test(host) ? SITE_NAMES.itch : host);
 
 /** A number from Umami's stats, which some versions give as { value, prev }. */
 const num = (v) => (typeof v === 'number' ? v : typeof v?.value === 'number' ? v.value : 0);
@@ -25,7 +28,7 @@ async function umamiLines({ fetch, key, now }) {
   if (!key) return [];
   const get = async (path, params = {}) => {
     const query = new URLSearchParams({ startAt: String(now - 7 * DAY), endAt: String(now), ...params });
-    const res = await fetch(`${UMAMI}/websites/${WEBSITE}/${path}?${query}`, { headers: { 'x-umami-api-key': key, Accept: 'application/json' } }).catch(() => null);
+    const res = await fetch(`${UMAMI}/websites/${UMAMI_WEBSITE}/${path}?${query}`, { headers: { 'x-umami-api-key': key, Accept: 'application/json' } }).catch(() => null);
     if (!res?.ok) throw new Error(res ? `Umami refused the key (${res.status})` : 'Couldn’t reach Umami');
     return res.json();
   };
@@ -36,6 +39,10 @@ async function umamiLines({ fetch, key, now }) {
     const v = num(stats.visitors);
     lines.push(`${v} visitor${v === 1 ? '' : 's'}, ${num(stats.visits)} visits, ${num(stats.pageviews)} page views.`);
     if (from.length) lines.push(`Came from: ${from.map((r) => `${r.x || '(direct)'} ${r.y}`).join(', ')}.`);
+    const hosts = (await get('metrics', { type: 'hostname', limit: '10' })) ?? [];
+    const bySite = {};
+    for (const r of hosts) if (r?.x) bySite[siteOf(r.x)] = (bySite[siteOf(r.x)] ?? 0) + num(r.y);
+    if (Object.keys(bySite).length) lines.push(`By site: ${ranked(bySite)}.`);
   } catch (error) {
     lines.push(`${error.message}: left out.`);
   }
@@ -47,17 +54,23 @@ export async function buildDigest({ fetch, keys, now = Date.now() }) {
   const out = [`# Crypt Skirmish: the week to ${new Date(now).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}`, ''];
   const umami = await umamiLines({ fetch, key: keys.umami, now });
   if (!keys.losses) return `${[...out, 'No read key (LOSS_READ_KEY): the Worker’s numbers left out.', ...umami].join('\n').trim()}\n`;
-  const worker = async (path) => {
-    const res = await fetch(`${LOSS_API}${path}`, { headers: { Authorization: `Bearer ${keys.losses}` } }).catch(() => null);
+  const reader = (api, key) => async (path) => {
+    const res = await fetch(`${api}${path}`, { headers: { Authorization: `Bearer ${key}` } }).catch(() => null);
     if (!res?.ok) return { error: res ? `The Worker refused the read key (${res.status})` : 'Couldn’t reach the Worker' };
     return { body: await res.json() };
   };
+  const worker = reader(WORKERS.pages, keys.losses);
+  // The itch.io build's Worker, with its own key: its numbers are added to GitHub Pages'.
+  const itchWorker = keys.itch ? reader(WORKERS.itch, keys.itch) : null;
+  const week = (w) => (w ? Promise.all([w('/tallies?days=7'), w('/tallies?days=14')]) : [null, null]);
 
   // --- Play stats (tallies) ---
-  const [tallies, fortnight] = await Promise.all([worker('/tallies?days=7'), worker('/tallies?days=14')]);
+  const [[tallies, fortnight], [itchWeek, itchFortnight]] = await Promise.all([week(worker), week(itchWorker)]);
   if (tallies.error) out.push(`${tallies.error}: play stats left out.`, '');
   else {
-    const t = readTallies(tallies.body.tallies, fortnight.body?.tallies);
+    const itchOk = itchWeek && !itchWeek.error;
+    const both = (a, b) => [...(a?.body?.tallies ?? []), ...(itchOk ? b?.body?.tallies ?? [] : [])];
+    const t = readTallies(both(tallies, itchWeek), fortnight.body && (!itchOk || itchFortnight.body) ? both(fortnight, itchFortnight) : undefined);
     const e = t.count;
     const c = t.change;
     const { inputs, perf } = t;
@@ -65,6 +78,15 @@ export async function buildDigest({ fetch, keys, now = Date.now() }) {
     if (fortnight.body) out.push('In brackets: the change from the week before.', '');
     out.push(`${c('visit')} visits, ${t.returning} from players who had played before.`);
     out.push(`${c('run-start')} runs started, ${c('run-continue')} continued, ${c('campaign-won')} campaigns won, ${c('daily-start')} dailies started.`, '');
+    if (itchWeek?.error) out.push(`itch.io: ${itchWeek.error.replace(/^The/, 'the')}, so only GitHub Pages is counted.`, '');
+    if (itchOk) {
+      out.push('## By site', '', '| Site | Visits | Runs started | Fights won | Fights lost | Campaigns won | Crashes |', '|---|---|---|---|---|---|---|');
+      for (const [name, w, f] of [[SITE_NAMES.pages, tallies, fortnight], [SITE_NAMES.itch, itchWeek, itchFortnight]]) {
+        const s = readTallies(w.body.tallies, f?.body?.tallies);
+        out.push(`| ${name} | ${['visit', 'run-start', 'fight-won', 'fight-lost', 'campaign-won', 'error'].map(s.change).join(' | ')} |`);
+      }
+      out.push('');
+    }
 
     out.push('## Rooms', '');
     if (e('fight-won') + e('fight-lost') === 0) out.push('No fights ended this week.', '');
@@ -91,11 +113,11 @@ export async function buildDigest({ fetch, keys, now = Date.now() }) {
 
   // --- Stored losses ---
   out.push('## Loss replays', '');
-  const summary = await worker('/summary');
+  const [summary, itchSummary] = await Promise.all([worker('/summary'), itchWorker?.('/summary')]);
   if (summary.error) out.push(`${summary.error}.`);
   else {
     const byRoom = {};
-    for (const r of summary.body.rooms ?? []) byRoom[r.room] = (byRoom[r.room] ?? 0) + (r.week ?? 0);
+    for (const r of [...(summary.body.rooms ?? []), ...(itchSummary?.body?.rooms ?? [])]) byRoom[r.room] = (byRoom[r.room] ?? 0) + (r.week ?? 0);
     const total = sum(byRoom);
     const [top] = Object.entries(byRoom).sort((a, b) => b[1] - a[1]);
     out.push(total ? `${total} losses stored, most in ${roomName(top[0])} (${top[1]}). Watch them: https://fatihsenel.github.io/crypt-skirmish/?losses` : 'No losses stored.');

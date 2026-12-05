@@ -393,8 +393,8 @@ server on 5173.
   `worker/wrangler.toml`: its own D1, rooms and rate limits; `npx wrangler deploy --env itch`).
   A Worker takes calls only from its `PLAYERS` var's pages (`playersOf`; none means GitHub
   Pages). Check the build in a frame on another origin.
-  Its title says where the GitHub Pages copy is (`mountItchNote` in `ui/screenTools.js`, from
-  `SITE`). After a deploy, `.github/workflows/itch.yml` pushes `dist-itch` with butler to the
+  Its title says where the GitHub Pages copy is and links the page's discussion board
+  (`mountItchNote` in `ui/screenTools.js`, from `SITE` and `COMMUNITY` in `links.js`). After a deploy, `.github/workflows/itch.yml` pushes `dist-itch` with butler to the
   `ITCH_GAME` variable's `:html` channel (`BUTLER_API_KEY` secret); it skips without them.
 - Production builds register `public/sw.js` (`src/offline.js`), an offline copy: pages from the
   network first (4 s), hashed `assets/` from the cache, everything else from the cache and
@@ -425,7 +425,9 @@ server on 5173.
   under the week's play stats from `/tallies` (`statsHtml`) and a per-room count from the
   Worker's `/summary` (`summaryRows`). `src/tallies.js` (`readTallies`) reads the tallies for
   that page, the digest and the daily crash check (`scripts/crash-check.mjs`, `crash-check.yml`:
-  yesterday's `/tallies?day=`, failing the run on any crash).
+  yesterday's `/tallies?day=`, failing the run on any crash). The scripts run in plain Node, so
+  they take the Workers' addresses (`WORKERS`, the itch build's read with `ITCH_READ_KEY`) and
+  Umami's id from `tallies.js`, never `stats.js`, whose `import.meta.env` only Vite fills.
   Uploads are limited per address (`UPLOADS` in `wrangler.toml`), unpacked to check they're a lost
   fight in the room they name (`checkCode`), and capped at `DAILY_CAP` a day.
   The Worker's tests (`tests/worker.test.js`) use a fake D1.

@@ -34,7 +34,9 @@ The itch build sends to the same Umami website as GitHub Pages (`ITCH_HOSTS` in 
 lets its frame's hosts send, and the script's `data-domains` lists them). Its page views and
 events carry the hostname `html-classic.itch.zone` (or `html.itch.zone`), so in Umami a
 Hostname filter splits itch players from GitHub Pages ones; the referrer is the itch page. The
-weekly digest's tallies come from the GitHub Pages Worker only; the itch Worker keeps its own.
+itch Worker keeps its own tallies: with the repository secret `ITCH_READ_KEY` (the itch Worker's
+READ_KEY, `gh secret set ITCH_READ_KEY`) the weekly digest adds them in with a table by site, and
+the daily crash check counts its crashes too.
 
 ## Upload
 
@@ -84,7 +86,8 @@ Without them it skips with a notice.
   below.
 - **Saves:** they stay in the browser that played (localStorage); Settings › Saves backs them
   up to a file and loads one back, on either site. The itch build's title points to the GitHub
-  Pages copy. Safari may keep a frame's
+  Pages copy, and to the page's discussion board (`COMMUNITY` in `links.js`: set the page's
+  Community to **Discussion board**, at `/community`). Safari may keep a frame's
   storage apart or clear it after a week without a visit; the page can say so, and point to the
   GitHub Pages site for an installable copy.
 

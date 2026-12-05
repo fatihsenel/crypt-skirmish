@@ -5,6 +5,19 @@
 import { NODES } from './game/campaign.js';
 import { levelById } from './game/maps.js';
 
+/**
+ * The two loss-replay Workers the scripts read (the digest, the crash check): GitHub Pages' and
+ * the itch.io build's, each with its own read key. The game itself picks one through
+ * `LOSS_API` in stats.js, which the scripts can't import (import.meta.env is Vite's).
+ */
+export const WORKERS = {
+  pages: 'https://crypt-skirmish-losses.fatih-senel.workers.dev',
+  itch: 'https://crypt-skirmish-itch.fatih-senel.workers.dev',
+};
+export const SITE_NAMES = { pages: 'GitHub Pages', itch: 'itch.io' };
+/** Umami's id for the game (stats.js's WEBSITE). */
+export const UMAMI_WEBSITE = '90fc36a8-7d1b-4488-bbcd-2cba1311156d';
+
 export const WORST_MIN = 5; // fights in a room before its loss rate counts
 export const roomName = (id) => (NODES[id]?.level ? levelById(NODES[id].level).name : id);
 export const pct = (n, of) => `${Math.round((100 * n) / of)}%`;

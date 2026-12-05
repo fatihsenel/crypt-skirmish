@@ -8,6 +8,8 @@ import { copyText } from './ui/copyBox.js';
 
 // The itch.io build's links open the game's own page: itch's frame can't be linked to.
 export const SITE = import.meta.env.MODE === 'itch' ? 'https://fatihsenel.github.io/crypt-skirmish/' : null;
+/** The itch.io page's discussion board (its Community set to Discussion board), on the itch build. */
+export const COMMUNITY = import.meta.env.MODE === 'itch' ? 'https://fatihsenel.itch.io/crypt-skirmish/community' : null;
 
 /**
  * `watch(rec, { link })` shows a fight's replay, `play(rec, theirs)` starts it as a challenge,

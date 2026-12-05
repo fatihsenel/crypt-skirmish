@@ -36,3 +36,4 @@
 #title .title-itch { margin: 12px auto 0; max-width: 34em; font-size: 12px; line-height: 1.5; color: var(--muted); text-align: center; }
 #title .title-itch a { color: var(--gold); text-underline-offset: 3px; }
 #title .title-itch a:hover { color: #e6cf98; }
+#title .title-itch .title-talk { display: block; margin-top: 4px; }

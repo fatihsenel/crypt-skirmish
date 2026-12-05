@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { crashCheck } from '../scripts/crash-check.mjs';
+import { WORKERS } from '../src/tallies.js';
 
 const NOW = Date.UTC(2026, 10, 22, 6); // 22 Nov 2026, 06:00 UTC
 
@@ -22,5 +23,19 @@ describe('the daily crash check', () => {
     expect((await crashCheck({ fetch: empty, key: null, now: NOW })).error).toMatch(/No read key/);
     expect((await crashCheck({ fetch: async () => ({ ok: false, status: 401 }), key: 'k', now: NOW })).error).toMatch(/refused the read key \(401\)/);
     expect((await crashCheck({ fetch: async () => { throw new Error('x'); }, key: 'k', now: NOW })).error).toMatch(/Couldn’t reach/);
+  });
+
+  it('checks the itch.io Worker too when its key is set', async () => {
+    const calls = [];
+    const fetch = async (url, { headers }) => {
+      const u = new URL(url);
+      calls.push({ origin: u.origin, auth: headers.Authorization });
+      const n = u.origin === WORKERS.itch ? 2 : 0;
+      return { ok: true, json: async () => ({ tallies: [{ event: 'error', prop: '', value: '', n }] }) };
+    };
+    expect(await crashCheck({ fetch, key: 'k', itchKey: 'i', now: NOW })).toEqual({ day: '2026-11-21', crashes: 0, itch: 2 });
+    expect(calls).toEqual([{ origin: WORKERS.pages, auth: 'Bearer k' }, { origin: WORKERS.itch, auth: 'Bearer i' }]);
+    const refused = async (url) => (new URL(url).origin === WORKERS.itch ? { ok: false, status: 401 } : { ok: true, json: async () => ({ tallies: [] }) });
+    expect((await crashCheck({ fetch: refused, key: 'k', itchKey: 'i', now: NOW })).error).toMatch(/itch\.io: the Worker refused the read key \(401\)/);
   });
 });
