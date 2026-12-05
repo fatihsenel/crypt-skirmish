@@ -14,7 +14,7 @@ player.
 | `run-start` | New campaign or New Game+ | `kind` (new, ngplus), `difficulty`, `tier`, `party` |
 | `run-continue` | Continue from the title | `room`, `cleared`, `difficulty`, `tier`, `midFight` |
 | `run-abandon` | A new campaign replaces an unfinished one | `room`, `cleared`, `difficulty`, `tier` |
-| `fight-won` / `fight-lost` | A real fight ends (not `?level=`) | `room`, `mode`, `difficulty`, `tier`, `party`, `rounds`, `standing`, `downed`, `input`, `heroesFell`, `foesFell`, `heroesTumbled`, `foesTumbled` |
+| `fight-won` / `fight-lost` | A real fight ends (not `?level=`) | `room`, `mode`, `difficulty`, `tier`, `party`, `rounds`, `standing`, `downed`, `input`, `heroesFell`, `foesFell`, `heroesTumbled`, `foesTumbled`, `attempt` (campaign only: the run's go at the room, `1`-`3` or `4+`; easing the difficulty starts it again) |
 | `campaign-won` | The Tomb won | `difficulty`, `tier`, `party`, `relics` |
 | `visit` | Once a page, when stats are on (counted by the Worker only) | `returning` (true when this browser has saved anything from the game before) |
 | `ease-offered` | The Defeat banner offers a lower difficulty (a third loss in the same room) | `room`, `difficulty` |
@@ -90,6 +90,11 @@ him pays too little; if nobody offers at the altar, the blessing isn't worth the
 **Are classes balanced?** `fight-lost` by `party` against `run-start` by `party`. A swap that
 loses more often than the base party (FWRC) is weaker in people's hands.
 
+**Do they come back after a loss?** `fight-won` and `fight-lost` by `attempt` (the Worker also
+counts `room/attempt`): second goes against first goes lost is how often a lost room is tried
+again, and later goes won against first goes won is whether a retry goes better. Play stats on
+`?losses` and the digest put it in a sentence (Comebacks).
+
 **Where do people give up mid-fight?** `fight-left` by `room`, beside `fight-lost`. A room
 left far more often than it's lost frustrates people before it beats them: look at `round` (left
 at round 1 is a bad start or a slow load; late is a slog) and `standing`. A reload of a campaign
@@ -156,12 +161,25 @@ the run, so GitHub emails, if anyone's game crashed, or if the read key is missi
 With `ITCH_READ_KEY` set it reads the itch.io build's Worker too.
 The log only says how many; Play stats on `?losses` says in which browser and where in the code.
 
+## Spike alert
+
+Every day at 05:40 UTC `scripts/spike-check.mjs` (`.github/workflows/spike-check.yml`) reads the
+last 30 days of `/days` from both Workers and fails the run, so GitHub emails, when a room (or
+every room together) was lost far more often yesterday than in the 28 days before: at least 10
+fights yesterday and 20 before, 20 points above that month's loss rate, with the low end of its
+90% Wilson interval above it too. The log names the room and the two rates. It is how a change
+that made a room too hard shows the next morning.
+
 ## Watching the losses
 
 The rates say which room; the replays say why. Open the game with `?losses`
 (https://fatihsenel.github.io/crypt-skirmish/?losses) and give each site's read key once
 (Keys: GitHub Pages' Worker's, and the itch.io Worker's, the `ITCH_READ_KEY` secret's value).
-Losses over time shows whether a change helped: a bar a day of fights lost and won, and the loss
+Rooms to tune, at the top of Play stats (and as "To tune" lines in the digest), names a room
+lost at least 15 points more often than all the other rooms together, or left half-way that much
+more often, once it and the rest have 20 fights, and only when the gap holds at 90% confidence
+(a Wilson interval), so a bad evening doesn't flag it. Bosses will show up there by design:
+compare them with each other. Losses over time shows whether a change helped: a bar a day of fights lost and won, and the loss
 rate as a line (pick a room to see that room alone, 90 days for the long view). Where they fall
 counts each room's losses in the last 7 and 30 days by difficulty, the most
 first (set Mode to Campaign for runs only). Each loss's card already says who fell in which
@@ -169,14 +187,22 @@ round and to what, and how many foes were left: click the room that stands out a
 for where the party stood and whether they used what they had. Autopsy adds up the cards below
 it (so it follows the site and the filters): a foe high on Deadliest foes, a class that falls
 first again and again, or dots bunched on one spot of a room's map (a door, a choke, a trap)
-say what to tune. A fight recorded before a rules
+say what to tune. Under it, Unused when they fell counts the parties that went down with potions,
+supplies, scrolls, spell slots, Second Wind or Lay on Hands left (a tutorial problem more than a
+balance one), and How they came in gives the party's HP on arrival, their level and their d20s
+against the monsters' (a party that came in hurt, or rolled badly, needn't mean the room is
+wrong); each card says the same for its own fight. A balance change is a dashed line on Losses
+over time (`TUNINGS` in `src/ui/tunings.js`: its day, its room or every room, and a line; add one
+with each change). Each card has Seen and a note, kept in this browser
+(`crypt-skirmish:losses-seen`, 90 days), and Hide seen leaves only the new ones. A fight recorded before a rules
 change says it no longer replays.
 
 ## Acting on it
 
 Change one thing at a time (a monster's HP, a room's map, a stop's price), run
-`npm run sim -- 300` to see that the sim agrees, and say what changed in the commit message so
-the next week's numbers can be read against it. Fight records from old saves and links stop
+`npm run sim -- 300` to see that the sim agrees, say what changed in the commit message and add
+it to `TUNINGS` (`src/ui/tunings.js`), so the chart's line shows where the next weeks' numbers
+should move. Fight records from old saves and links stop
 replaying when the dice order changes (see CLAUDE.md).
 
 The itch.io build (docs/itch.md) has an Umami website of its own, Crypt Skirmish (itch.io)

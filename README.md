@@ -1058,7 +1058,9 @@ deploy succeeds, `.github/workflows/itch.yml` builds the itch.io copy and upload
 `ITCH_READ_KEY` (the itch.io build's Worker, counted in with a table by site) and
 `UMAMI_API_KEY` and keeps the report as the run's `digest` artifact, out of the public log.
 Every day `.github/workflows/crash-check.yml` fails, so GitHub emails, if the game crashed for
-anyone the day before on either site (`scripts/crash-check.mjs`).
+anyone the day before on either site (`scripts/crash-check.mjs`), and
+`.github/workflows/spike-check.yml` if a room was lost far more often the day before than in the
+28 days before that (`scripts/spike-check.mjs`).
 
 **Jump into a room:** `http://localhost:5173/?level=4` (1 Crypt, 2 Warren, 3 Ossuary,
 4 Sanctum, 5 Catacombs, 6 Vault, 7 Barrow, 8 Larder, 9 Nest, 10 Gallery, 11 Throne, 12 Halls,
@@ -1118,14 +1120,20 @@ and loss rates in Umami against these numbers.
 Lost fights go to a Cloudflare Worker (`worker/`, with a D1 database) and are kept for 60 days.
 The unlisted page `?losses` shows them from both sites (GitHub Pages and itch.io, or one), newest
 first, as cards: the room, difficulty, mode and rounds, the party with the round each hero fell,
-what felled them, the foes still standing, and Watch for the game's replay. At the top, Play
+what felled them, what they fell with unused, the foes still standing, and Watch for the game's
+replay; Seen and a note on each (kept in this browser) and Hide seen sort the new from the read. At the top, Play
 stats shows the last 7, 30 or 90 days as tiles (visits, runs, fights won and lost, loss rate,
 campaigns, crashes), each with its change from the days before, a line a site, each room's
-loss rate, and crashes, input and frame rate. Losses over time draws those days a bar a day
-(lost under won) with the loss rate as a line, for every room or the one chosen. Where they fall draws each room's losses in the
+loss rate, and crashes, input, frame rate and comebacks (how often a lost room is tried again,
+and how the retries go). Rooms to tune flags a room lost clearly more often
+than the rest (too hard) or left half-way much more often (often left), from 20 fights up; the
+weekly digest names them too. Losses over time draws those days a bar a day
+(lost under won) with the loss rate as a line, for every room or the one chosen, and a dashed
+line on each day a balance change went out (`src/ui/tunings.js`). Where they fall draws each room's losses in the
 last 7 and 30 days as a bar by difficulty; a room's name anywhere filters the cards to it.
 Autopsy adds up the cards shown: the foes that felled the most heroes, how often each class
-fell, fell first and in which round on average, and each room's map with a dot where heroes
+fell, fell first and in which round on average, what the fallen parties left unused, how they came in
+(HP, level, their d20s against the monsters'), and each room's map with a dot where heroes
 fell. It
 asks once for each Worker's read key. The Worker takes uploads
 only from the game's page, about 3 a minute from one address (Cloudflare's rate limiter,
@@ -1336,6 +1344,7 @@ scripts/
   itch-zip.mjs       checks the itch.io build and zips it for upload
   digest.mjs         the weekly digest: the Worker's event tallies and stored losses (npm run digest)
   crash-check.mjs    the daily crash check: yesterday's crashes from the tallies (GitHub Actions)
+  spike-check.mjs    the daily spike check: a room lost far more often yesterday (GitHub Actions)
   coop-relay.mjs     the co-op relay on this machine, for the dev server (npm run coop-relay)
 public/sw.js         the offline copy: pages from the network first, everything else saved
 worker/              the Cloudflare Worker: loss replays and tallies (src/index.js, schema.sql), co-op rooms (src/room.js), wrangler.toml (its itch.io twin is `--env itch`)

@@ -19,7 +19,7 @@ import { challengeText, encodeFight, MAX_LINK_CODE } from './game/fightLink.js';
 import { recordDaily, streak, shareText, recordBestFight } from './game/daily.js';
 import { recordWeekly, weekStreak, weeklyShareText } from './game/weekly.js';
 import { trackAll, fightEvents, sendLoss, withoutNames, takeInput } from './stats.js';
-import { achievementEvents, diveEndEvent, diedEvent } from './statsEvents.js';
+import { achievementEvents, diveEndEvent, diedEvent, attemptOf } from './statsEvents.js';
 import { loadCallsign, sendScore, sendEcho } from './leaderboard.js';
 
 /**
@@ -78,7 +78,9 @@ export function settleFight({ game, nodeId, campaign, record, daily, challenge, 
   // daily also sends its replay, without names (the ?losses page).
   if ((saving && !deep) || daily || challenge) {
     const mode = challenge ? 'challenge' : daily ? (daily.weekly ? 'weekly' : 'daily') : 'campaign';
-    trackAll(fightEvents({ game, nodeId, campaign, mode, final: final && won, input: takeInput() }));
+    const events = fightEvents({ game, nodeId, campaign, mode, final: final && won, input: takeInput() });
+    if (mode === 'campaign' && campaign) events[0][1].attempt = attemptOf(campaign, nodeId, won); // the comebacks on ?losses
+    trackAll(events);
     if (campaign?.grave && saving) trackAll(deathsIn(game).map((code) => diedEvent(classOf(code, campaign.party?.[code]), nodeId)));
     if (!won && record && !challenge) {
       const meta = { room: nodeId, difficulty: record.difficulty, tier: record.tier ?? 0, mode, rounds: game.round };

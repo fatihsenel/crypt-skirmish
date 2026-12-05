@@ -1,0 +1,27 @@
+# The daily spike check (scripts/spike-check.mjs): fails, so GitHub emails about it, when a room
+# (or every room together) was lost far more often the day before (UTC) than in the 28 days
+# before that, or when the Worker can't be read. The read key is the repository secret
+# LOSS_READ_KEY, and ITCH_READ_KEY for the itch.io build's Worker (added in when it's set).
+name: Spike check
+
+on:
+  schedule:
+    - cron: '40 5 * * *' # every day, 05:40 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  spikes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compare yesterday's losses with the month before
+        env:
+          LOSS_READ_KEY: ${{ secrets.LOSS_READ_KEY }}
+          ITCH_READ_KEY: ${{ secrets.ITCH_READ_KEY }}
+        run: node scripts/spike-check.mjs

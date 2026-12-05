@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildEvent, tradeEvent, townEvent, scoutEvent, bountyEvent, achievementEvents, floorEvent,
   diveEndEvent, coopEvent, settingsEvent, levelUpEvent, relicEvent, restEvent, diedEvent, diveStartEvent,
-  installedEvent, usedEvent, USED, versusEndEvent, guildEvent, missionEvents, lessonEvent,
+  installedEvent, usedEvent, USED, versusEndEvent, guildEvent, missionEvents, lessonEvent, attemptOf,
 } from '../src/statsEvents.js';
 import { DEFAULT_SETTINGS } from '../src/game/settings.js';
 import { tallyRows } from '../worker/src/index.js';
@@ -63,5 +63,17 @@ describe('statsEvents', () => {
     expect(settingsEvent(DEFAULT_SETTINGS)[1]).toMatchObject({ sound: 'full', music: true, glow: 'auto', motion: 'system' });
     expect(settingsEvent({ ...DEFAULT_SETTINGS, music: 0, effects: 0.4, voices: 0 })[1]).toMatchObject({ sound: 'low', music: false });
     expect(settingsEvent({ ...DEFAULT_SETTINGS, music: 0, effects: 0, voices: 0 })[1].sound).toBe('off');
+  });
+
+  it('count a campaign fight\'s attempt at its room, and the Worker tallies it', () => {
+    expect(attemptOf({}, 'crypt', true)).toBe('1'); // won at the first go
+    expect(attemptOf({ fails: { crypt: 1 } }, 'crypt', false)).toBe('1'); // lost at the first go (recordDefeat counted it)
+    expect(attemptOf({ fails: { crypt: 1 } }, 'crypt', true)).toBe('2'); // the comeback
+    expect(attemptOf({ fails: { crypt: 3 } }, 'crypt', false)).toBe('3');
+    expect(attemptOf({ fails: { crypt: 7, halls: 1 } }, 'crypt', true)).toBe('4+');
+    expect(attemptOf(null, 'crypt', true)).toBe('1');
+    const rows = tallyRows('fight-won', { room: 'crypt', difficulty: 'normal', attempt: '2' }, '2026-12-06');
+    expect(rows).toContainEqual(['2026-12-06', 'fight-won', 'attempt', '2']);
+    expect(rows).toContainEqual(['2026-12-06', 'fight-won', 'room/attempt', 'crypt/2']);
   });
 });

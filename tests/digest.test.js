@@ -77,6 +77,27 @@ describe('the weekly digest', () => {
     expect(calls.every((c) => c.auth === 'Bearer l-key')).toBe(true);
   });
 
+  it('names the rooms to tune, too hard or often left', async () => {
+    expect(await buildDigest({ fetch: fakeFetch().fetch, keys: { losses: 'l-key' }, now: NOW })).toContain('To tune: The Weeping Throne, too hard: 45% of 20 fights lost, the rest 14%.');
+    const busy = [
+      ['fight-won', 'cistern', 20], ['fight-lost', 'cistern', 30], ['fight-won', 'crypt', 80], ['fight-lost', 'crypt', 20],
+      ['fight-won', 'catacombs', 30], ['fight-left', 'catacombs', 30],
+    ].flatMap(([event, value, n]) => [{ event, prop: 'room', value, n }, { event, prop: '', value: '', n }]);
+    const text = await buildDigest({ fetch: fakeFetch({ tallies: busy }).fetch, keys: { losses: 'l-key' }, now: NOW });
+    expect(text).toContain('To tune: The Cistern Stair, too hard: 60% of 50 fights lost, the rest 15%.');
+    expect(text).toContain('To tune: The Catacombs, often left: left half-way in 50% of 60 fights, the rest 0%.');
+  });
+
+  it('says how the comebacks went', async () => {
+    const tallies = [
+      { event: 'fight-lost', prop: 'attempt', value: '1', n: 4 }, { event: 'fight-won', prop: 'attempt', value: '1', n: 6 },
+      { event: 'fight-won', prop: 'attempt', value: '2', n: 3 },
+      { event: 'fight-lost', prop: '', value: '', n: 4 }, { event: 'fight-won', prop: '', value: '', n: 9 },
+    ];
+    const text = await buildDigest({ fetch: fakeFetch({ tallies }).fetch, keys: { losses: 'l-key' }, now: NOW });
+    expect(text).toContain('Comebacks (campaign rooms): 75% of rooms lost at the first go were tried again; later goes won 100% (3 fights), first goes 60%.');
+  });
+
   it('adds Umami’s visitors, page views and referrers when its key is set', async () => {
     const { fetch, calls } = fakeFetch();
     const text = await buildDigest({ fetch, keys: { losses: 'l-key', umami: 'u-key' }, now: NOW });

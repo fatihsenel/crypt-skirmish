@@ -6,6 +6,16 @@
 
 import { DEFAULT_SETTINGS } from './game/settings.js';
 
+/**
+ * A campaign fight's attempt at its room this run, '1' to '3' or '4+' (fightEnd adds it to
+ * fight-won and fight-lost): a loss is already counted in `fails` by recordDefeat, a win isn't.
+ * Easing the run's difficulty starts the count again.
+ */
+export function attemptOf(campaign, room, won) {
+  const n = (campaign?.fails?.[room] ?? 0) + (won ? 1 : 0);
+  return n >= 4 ? '4+' : String(Math.max(1, n));
+}
+
 /** A hero's build chosen in camp: an ability pick, a fighting style or a second path. */
 export const buildEvent = (what, cls, choice) => ['hero-build', { what, cls, choice: choice ?? 'none' }];
 

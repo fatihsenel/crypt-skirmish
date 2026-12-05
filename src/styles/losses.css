@@ -119,6 +119,26 @@ i.d-story, i.d-normal, i.d-hard { background: var(--d); }
 .stats-also { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
 .stats-also b { color: var(--ink); font-weight: 600; margin-right: 6px; }
 
+/* --- rooms to tune: a callout above the rooms' table, and a tag on their rows ---------- */
+.tune {
+  margin: 16px 0 0; padding: 12px 14px; border-radius: 10px;
+  border: 1px solid rgba(207, 91, 69, 0.45); border-left: 3px solid var(--hard);
+  background: linear-gradient(90deg, rgba(207, 91, 69, 0.12), rgba(207, 91, 69, 0.03));
+}
+#losses .tune h3 { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: #f0b3a5; margin: 0 0 8px; }
+.tune ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tune li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.tune li > span:last-child { font-size: 12.5px; color: var(--muted); }
+.tune .link { font-weight: 600; }
+.tune-tag {
+  display: inline-block; font: 700 10px/1 var(--body); letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 4px 7px; border-radius: 999px; vertical-align: 1px; white-space: nowrap;
+}
+.tune-tag.hard { color: #ffd2c7; background: rgba(207, 91, 69, 0.32); box-shadow: inset 0 0 0 1px rgba(207, 91, 69, 0.75); }
+.tune-tag.left { color: #f4e3b5; background: rgba(217, 180, 90, 0.2); box-shadow: inset 0 0 0 1px rgba(217, 180, 90, 0.6); }
+.stats-rooms tr.tuned th { box-shadow: inset 3px 0 0 var(--hard); }
+.stats-rooms th .tune-tag { margin-left: 6px; }
+
 /* --- losses over time: a bar a day (lost under won), the loss rate's line over them ------ */
 .trend-sum { margin: -4px 0 12px; color: var(--muted); font-size: 13px; }
 .trend-sum b { color: #f1e6cc; font-weight: 600; }
@@ -146,6 +166,11 @@ i.d-story, i.d-normal, i.d-hard { background: var(--d); }
 .trend-ticks span:last-child:not(:first-child) { transform: none; left: auto !important; right: 0; }
 .losses-legend .trend-won-key { background: rgba(127, 179, 138, 0.45); }
 .losses-legend .trend-rate-key { background: var(--gold); height: 3px; vertical-align: 2px; }
+.trend-mark { position: absolute; top: -6px; bottom: 0; width: 18px; margin-left: -9px; z-index: 2; display: flex; justify-content: center; cursor: help; outline: none; }
+.trend-mark::before { content: ''; position: absolute; top: 12px; bottom: 0; left: 8.5px; border-left: 1px dashed rgba(143, 190, 230, 0.75); }
+.trend-mark i { position: relative; font-style: normal; font-size: 9px; line-height: 13px; min-width: 13px; height: 13px; text-align: center; border-radius: 3px; background: #1d2633; color: #9cc8ee; border: 1px solid rgba(143, 190, 230, 0.7); }
+.trend-mark:hover i, .trend-mark:focus-visible i { background: #9cc8ee; color: #10151c; }
+.losses-legend .trend-mark-key { width: 0; height: 12px; border-left: 1px dashed #9cc8ee; border-radius: 0; vertical-align: -1px; }
 
 /* --- where they fall: a bar a room ----------------------------------------------------- */
 .falls { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
@@ -204,6 +229,25 @@ i.d-story, i.d-normal, i.d-hard { background: var(--d); }
 }
 .loss .watch::before { content: '▶'; font-size: 9px; }
 .loss .watch:hover { background: rgba(217, 180, 90, 0.18); border-color: var(--gold); }
+/* Triage: Seen and a note on each card; seen cards fade, and Hide seen takes them out. */
+.loss-triage { display: flex; gap: 8px; align-items: center; }
+.triage-seen {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 11px; border-radius: 8px; cursor: pointer;
+  font: 600 12.5px var(--body); color: var(--muted); background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.triage-seen::before { content: ''; width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid currentColor; box-sizing: border-box; }
+.triage-seen[aria-pressed='true'] { color: #9fd0a6; border-color: rgba(159, 208, 166, 0.45); background: rgba(159, 208, 166, 0.08); }
+.triage-seen[aria-pressed='true']::before { background: currentColor; box-shadow: inset 0 0 0 2px #15111a; }
+.triage-seen:hover { border-color: rgba(217, 180, 90, 0.6); }
+#losses .loss-note { flex: 1; min-width: 0; min-height: 32px; font-size: 12.5px; font-weight: 500; }
+.loss.seen { opacity: 0.55; border-top-color: rgba(159, 208, 166, 0.5); }
+.loss.seen:hover, .loss.seen:focus-within { opacity: 1; }
+.loss-cards.hide-seen .loss.seen { display: none; }
+#losses .hide-seen {
+  align-self: end; min-height: 38px; padding: 0 14px; border-radius: 8px; cursor: pointer;
+  font: 600 13px var(--body); color: var(--muted); background: #15111a; border: 1px solid rgba(217, 180, 90, 0.28);
+}
+#losses .hide-seen[aria-pressed='true'] { color: #f4e3b5; border-color: rgba(217, 180, 90, 0.7); background: #221a14; }
 .loss-wait, .loss-old { margin: 0; color: var(--muted); font-size: 13px; font-style: italic; }
 .losses-more { display: block; margin: 16px auto 0; }
 
@@ -228,6 +272,16 @@ i.d-story, i.d-normal, i.d-hard { background: var(--d); }
 .ap-bar.split i.first, .losses-legend .ap-first { background: var(--hard); }
 .losses-legend .ap-later { background: color-mix(in srgb, var(--hard) 45%, #3a2a2a); }
 .autopsy .losses-legend { margin-top: 12px; }
+
+.ap-why { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.ap-why .ap-list li { grid-template-columns: 1fr auto; }
+.ap-why .ap-bar { grid-column: 1 / 3; }
+.ap-bar.gold i { background: linear-gradient(90deg, #7a5f26, var(--gold)); }
+.ap-came { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; color: var(--muted); }
+.ap-came li { padding-left: 14px; position: relative; }
+.ap-came li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 5px; height: 5px; border-radius: 50%; background: var(--gold); opacity: 0.7; }
+.ap-came b { color: #f1e6cc; }
+.loss-notes { margin: 0; font-size: 12.5px; color: #cdb68a; }
 
 .ap-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
 .ap-maps figure { margin: 0; padding: 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); }
@@ -264,6 +318,7 @@ i.d-story, i.d-normal, i.d-hard { background: var(--d); }
   .stats-rooms th:nth-child(4), .stats-rooms td:nth-child(4) { display: none; } /* left */
   .losses-filters { width: 100%; }
   .losses-filters label { flex: 1 1 30%; }
+  #losses .hide-seen { flex: 1 1 100%; }
   .loss-cards { grid-template-columns: 1fr; }
   .autopsy { grid-template-columns: 1fr; }
   .trend { height: 140px; }

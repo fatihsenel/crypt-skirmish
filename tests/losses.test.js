@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { summaryRows, summaryHtml, statsHtml, mergeLosses, lossCard, ago, deathMap, autopsyHtml, dailyFights, trendHtml } from '../src/ui/losses.js';
+import { summaryRows, summaryHtml, statsHtml, mergeLosses, lossCard, ago, deathMap, autopsyHtml, dailyFights, trendHtml, changesIn, triageOf, setTriage } from '../src/ui/losses.js';
 
 describe('the ?losses summary', () => {
   it('puts each room on one row, by difficulty, the most losses first', () => {
@@ -65,6 +65,20 @@ describe('the ?losses play stats', () => {
     expect(vs).toMatch(/Fights lost<\/span><b class="tile-n">2<\/b><span class="tile-d good">▼ 3<\/span>/);
     expect(vs).toMatch(/Fights won<\/span><b class="tile-n">6<\/b><span class="tile-d good">▲ 6<\/span>/);
     expect(vs).toContain('the change from the same number of days before');
+  });
+
+  it('flags the rooms to tune, above the table and on their rows', () => {
+    const busy = [['fight-won', 'cistern', 20], ['fight-lost', 'cistern', 30], ['fight-won', 'crypt', 80], ['fight-lost', 'crypt', 20]]
+      .map(([event, value, n]) => ({ event, prop: 'room', value, n }));
+    const html = statsHtml(busy);
+    expect(html).toContain('Rooms to tune');
+    expect(html.match(/class="tune-tag hard"/g)).toHaveLength(2); // the list's and the row's
+    expect(html).toContain('60% of 50 fights lost');
+    expect(html).toContain('the rest 20%');
+    expect(statsHtml(busy.slice(2))).not.toContain('Rooms to tune');
+    const back = statsHtml([...busy, { event: 'fight-won', prop: 'attempt', value: '2', n: 3 }, { event: 'fight-lost', prop: 'attempt', value: '1', n: 4 }]);
+    expect(back).toContain('<b>Comebacks</b> 75% of rooms lost at the first go were tried again');
+    expect(html).not.toContain('Comebacks');
   });
 
   it('splits the visits by site when both are read', () => {
@@ -136,6 +150,33 @@ describe('the ?losses page with both sites', () => {
     expect(old).toContain('no longer replays');
     expect(old).not.toContain('#watch=');
     expect(lossCard({ ...loss, code: 'bad code!' }, story)).not.toContain('#watch=');
+  });
+
+  it('marks a card seen and keeps its note, escaped, whether or not it replays', () => {
+    const html = lossCard(loss, story, loss.at, { seen: true, note: 'Ysolde <crit> again' });
+    expect(html).toMatch(/<article class="loss d-hard seen"/);
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('value="Ysolde &#60;crit&#62; again"');
+    expect(html).toContain('data-triage="itch:1"');
+    const fresh = lossCard(loss, story, loss.at);
+    expect(fresh).toContain('aria-pressed="false"');
+    expect(fresh).not.toContain(' seen"');
+    expect(lossCard(loss, null, loss.at, { seen: true, note: 'old' })).toContain('value="old"');
+    expect(lossCard(loss, undefined, loss.at, { seen: true })).not.toContain('aria-pressed'); // replaying
+  });
+
+  it('keeps triage by site and loss, drops cleared marks and those past 90 days', () => {
+    const now = loss.at + 1000;
+    let t = setTriage({}, loss, { seen: true }, now);
+    expect(triageOf(t, loss)).toEqual({ seen: true, note: '', at: loss.at });
+    expect(triageOf(t, { ...loss, site: 'pages' })).toEqual({ seen: false, note: '' });
+    t = setTriage(t, loss, { note: '  x '.repeat(100) }, now);
+    expect(triageOf(t, loss).note.length).toBe(200);
+    t = setTriage(t, loss, { seen: false, note: '' }, now);
+    expect(t).toEqual({});
+    t = setTriage({ 'pages:9': { seen: true, note: '', at: now - 91 * 86_400_000 } }, loss, { seen: true }, now);
+    expect(Object.keys(t)).toEqual(['itch:1']);
+    expect(triageOf('junk', loss)).toEqual({ seen: false, note: '' });
   });
 });
 
@@ -219,5 +260,68 @@ describe('losses over time', () => {
 
   it('says so when no fight ended', () => {
     expect(trendHtml(dailyFights([], 7, '', '2026-12-05'))).toContain('losses-quiet');
+  });
+
+  it('marks the balance changes made in the chart\'s days, for every room or the one shown', () => {
+    const list = [
+      { day: '2026-12-03', room: null, text: 'Hard is harder' },
+      { day: '2026-12-04', room: 'throne', text: 'Ysolde weakened' },
+      { day: '2026-11-01', room: null, text: 'Too early' },
+    ];
+    const series = dailyFights(rows, 4, '', '2026-12-05');
+    expect(changesIn(series, '', list).map((c) => c.text)).toEqual(['Hard is harder', 'Ysolde weakened']);
+    expect(changesIn(series, 'throne', list).map((c) => c.text)).toEqual(['Hard is harder', 'Ysolde weakened']);
+    expect(changesIn(series, 'cistern', list).map((c) => c.text)).toEqual(['Hard is harder']);
+    const html = trendHtml(series, changesIn(series, '', list));
+    expect(html.match(/class="trend-mark/g)).toHaveLength(2);
+    expect(html).toMatch(/trend-mark[^>]*left:37\.50%[^>]*data-hint="[^"]*Hard is harder/);
+    expect(html).toContain('balance change');
+    expect(trendHtml(series)).not.toContain('trend-mark');
+  });
+});
+
+describe('the autopsy: unused, arrival and dice', () => {
+  const a = {
+    losses: 4, foes: [], classes: [], rooms: [],
+    unused: { potions: { parties: 3, n: 5 }, supplies: { parties: 0, n: 0 }, scrolls: { parties: 0, n: 0 }, slots: { parties: 2, n: 6, high: 1 }, secondWind: { parties: 1, n: 1 }, layOnHands: { parties: 0, n: 0 } },
+    arrival: { hp: 0.62, hurt: 3, level: 3.5 },
+    luck: { heroes: 9.1, foes: 11.6, unlucky: 2 },
+  };
+
+  it('lists what fallen heroes still had, by how many parties', () => {
+    const html = autopsyHtml(a);
+    expect(html).toContain('Unused when they fell');
+    expect(html).toContain('Potions');
+    expect(html).toContain('3 of 4 parties');
+    expect(html).toContain('Spell slots');
+    expect(html).toContain('1 with 3rd level or higher');
+    expect(html).toContain('Second Wind');
+    expect(html).not.toContain('Scrolls'); // none left
+  });
+
+  it('tells how they came in and how the dice fell', () => {
+    const html = autopsyHtml(a);
+    expect(html).toContain('62%');
+    expect(html).toContain('3 of 4 came in hurt');
+    expect(html).toContain('level 3.5');
+    expect(html).toContain('9.1');
+    expect(html).toContain('11.6');
+    expect(html).toContain('2 unlucky');
+  });
+
+  it('still draws an autopsy without them', () => {
+    expect(autopsyHtml({ losses: 1, foes: [], classes: [], rooms: [] })).not.toContain('Unused when they fell');
+  });
+
+  it('notes on a card how the party came in, its dice and what it fell with', () => {
+    const story = {
+      rounds: 5, killers: { Ghoul: 1 }, foes: { total: 2, left: 2, hp: 1 }, start: { hp: 0.5 },
+      dice: { heroes: { n: 8, mean: 7.5 }, foes: { n: 9, mean: 13.2 } },
+      party: [{ code: 'F', cls: 'Fighter', level: 3, color: 1, fell: 2, kept: { potions: 2, supplies: 0, scrolls: 0, slots: 3, top: 1, secondWind: true, layOnHands: 0 } }],
+    };
+    const html = lossCard({ id: 1, at: 0, room: 'crypt', difficulty: 'normal', mode: 'campaign', rounds: 5, code: 'abc', site: 'pages' }, story, 0);
+    expect(html).toContain('came in at 50% HP');
+    expect(html).toContain('d20s 7.5 against 13.2');
+    expect(html).toContain('fell with 2 potions, 3 spell slots, Second Wind');
   });
 });

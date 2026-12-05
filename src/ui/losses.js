@@ -16,9 +16,10 @@ import { NODES } from '../game/campaign.js';
 import { levelById } from '../game/maps.js';
 import { decodeFight } from '../game/fightLink.js';
 import { lossStory, autopsy } from '../game/lossStory.js';
-import { readTallies, sum, shares, ranked, WORKERS, SITE_NAMES } from '../tallies.js';
+import { readTallies, sum, shares, ranked, comebackText, WORKERS, SITE_NAMES } from '../tallies.js';
 import { unitIcon } from './icons.js';
 import { hints } from './hints.js';
+import { TUNINGS } from './tunings.js';
 
 export const KEY_STORE = 'crypt-skirmish:loss-key';
 export const ITCH_KEY_STORE = 'crypt-skirmish:loss-key-itch';
@@ -80,6 +81,13 @@ function delta(n, before, worse = false) {
   return `<span class="tile-d ${bad ? 'bad' : 'good'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d)}</span>`;
 }
 
+const per = (x) => `${Math.round(x * 100)}%`;
+/** Why a room is flagged (tallies.js's toTune), in words. */
+const tuneWhy = (f) => (f.why === 'hard'
+  ? `${per(f.rate)} of ${f.fights} fights lost, the rest ${per(f.rest)}`
+  : `left half-way in ${per(f.rate)} of ${f.fights} fights, the rest ${per(f.rest)}`);
+const tuneTag = (f) => `<span class="tune-tag ${f.why}" data-hint="${esc(tuneWhy(f))}">${f.why === 'hard' ? 'Too hard' : 'Often left'}</span>`;
+
 /**
  * Play stats from the Workers' tally rows, as HTML: tiles for the totals (with the change from
  * the same days before when `wider` is given), each room's fights, and a line a site when
@@ -107,19 +115,26 @@ export function statsHtml(rows, wider, sites = []) {
     const st = readTallies(s.tallies);
     return `<span><b>${esc(s.name)}</b> ${st.count('visit')} visits · ${st.count('fight-won') + st.count('fight-lost')} fights</span>`;
   }).join('')}</p>` : '';
+  const flag = new Map(t.tune.map((f) => [f.id, f]));
   const roomRows = t.rooms.map((r) => {
     const fought = r.won + r.lost;
     const p = fought ? Math.round((100 * r.lost) / fought) : 0;
-    return `<tr><th scope="row">${roomButton(r.id)}</th><td>${r.won}</td><td>${r.lost}</td><td>${r.left}</td><td class="rate">${fought ? `<span class="rate-bar" aria-hidden="true"><i style="width:${p}%"></i></span>${p}%` : '–'}</td></tr>`;
+    const f = flag.get(r.id);
+    return `<tr${f ? ` class="tuned"` : ''}><th scope="row">${roomButton(r.id)}${f ? ` ${tuneTag(f)}` : ''}</th><td>${r.won}</td><td>${r.lost}</td><td>${r.left}</td><td class="rate">${fought ? `<span class="rate-bar" aria-hidden="true"><i style="width:${p}%"></i></span>${p}%` : '–'}</td></tr>`;
   }).join('');
   const also = [
     n('error') ? `<li><b>Crashes</b> ${esc(ranked(t.values('error', 'browser')))}; at ${esc(ranked(t.values('error', 'at')))}</li>` : '',
+    t.comebacks ? `<li><b>Comebacks</b> ${esc(comebackText(t.comebacks))}</li>` : '',
     sum(t.inputs) ? `<li><b>Input</b> ${esc(shares(t.inputs))}</li>` : '',
     sum(t.perf) ? `<li><b>Frame rate</b> ${esc(shares(t.perf))} (${sum(t.perf)} visits)</li>` : '',
     t.falls.heroes + t.falls.foes ? `<li><b>Chasms</b> ${t.falls.heroes} heroes fell, ${t.falls.foes} foes sent over</li>` : '',
     t.tumbles.heroes + t.tumbles.foes ? `<li><b>Stairs</b> ${t.tumbles.foes} foes pushed down, ${t.tumbles.heroes} heroes thrown down</li>` : '',
   ].join('');
-  return `<div class="tiles">${tiles}</div>${split}
+  const tune = t.tune.length ? `<div class="tune">
+      <h3>Rooms to tune</h3>
+      <ul>${t.tune.map((f) => `<li>${tuneTag(f)}${roomButton(f.id)}<span>${tuneWhy(f)}</span></li>`).join('')}</ul>
+    </div>` : '';
+  return `<div class="tiles">${tiles}</div>${split}${tune}
     ${roomRows ? `<table class="stats-rooms"><thead><tr><th>Room</th><th>Won</th><th>Lost</th><th>Left</th><th>Loss rate</th></tr></thead><tbody>${roomRows}</tbody></table>` : '<p class="losses-quiet">No fights ended.</p>'}
     ${also ? `<ul class="stats-also">${also}</ul>` : ''}
     ${wider ? '<p class="losses-legend">▲▼ the change from the same number of days before.</p>' : ''}`;
@@ -148,8 +163,14 @@ export function dailyFights(rows, days, room = '', today = isoDay(Date.now())) {
 const shortDay = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const rateOf = (d) => (d.won + d.lost ? Math.round((100 * d.lost) / (d.won + d.lost)) : null);
 
+/** The balance changes (TUNINGS) on the series' days, for every room or `room`, oldest first. */
+export function changesIn(series, room = '', list = TUNINGS) {
+  const days = new Set(series.map((d) => d.day));
+  return list.filter((c) => days.has(c.day) && (!c.room || !room || c.room === room)).sort((a, b) => a.day.localeCompare(b.day));
+}
+
 /** dailyFights' days as a chart: a bar a day (lost under won) and the loss rate as a line. */
-export function trendHtml(series) {
+export function trendHtml(series, changes = []) {
   const lost = series.reduce((n, d) => n + d.lost, 0);
   const won = series.reduce((n, d) => n + d.won, 0);
   if (!lost && !won) return '<p class="losses-quiet">No fight ended in these days.</p>';
@@ -173,14 +194,23 @@ export function trendHtml(series) {
     return `<polyline points="${pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ')}"/>`;
   }).join('');
   const ticks = [...new Set([0, Math.floor((n - 1) / 2), n - 1])].map((i) => `<span style="left:${((i + 0.5) / n * 100).toFixed(2)}%">${esc(shortDay(series[i].day))}</span>`).join('');
+  // A balance change: a flagged line on its day, its words (and the room) on the flag's card.
+  const byDay = new Map();
+  for (const c of changes) byDay.set(c.day, [...(byDay.get(c.day) ?? []), c]);
+  const marks = [...byDay].map(([day, cs]) => {
+    const i = series.findIndex((d) => d.day === day);
+    if (i < 0) return '';
+    const what = `${shortDay(day)}, balance change: ${cs.map((c) => (c.room ? `${roomName(c.room)}: ${c.text}` : c.text)).join('; ')}`;
+    return `<span class="trend-mark" style="left:${((i + 0.5) / n * 100).toFixed(2)}%" tabindex="0" data-hint="${esc(what)}"><i>${cs.length > 1 ? cs.length : '◆'}</i></span>`;
+  }).join('');
   return `<p class="trend-sum"><b>${lost} lost</b> · ${won} won · loss rate <b>${Math.round((100 * lost) / (lost + won))}%</b></p>
     <div class="trend">
       <div class="trend-bars">${bars}</div>
       <svg class="trend-rate" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="50" x2="100" y2="50"/>${lines}</svg>
-      <span class="trend-axis" aria-hidden="true"><i>100%</i><i>50%</i><i>0%</i></span>
+      <span class="trend-axis" aria-hidden="true"><i>100%</i><i>50%</i><i>0%</i></span>${marks}
     </div>
     <div class="trend-ticks" aria-hidden="true">${ticks}</div>
-    <p class="losses-legend"><i class="key d-hard"></i>lost <i class="key trend-won-key"></i>won <i class="key trend-rate-key"></i>loss rate, a day at a time (UTC days).</p>`;
+    <p class="losses-legend"><i class="key d-hard"></i>lost <i class="key trend-won-key"></i>won <i class="key trend-rate-key"></i>loss rate, a day at a time (UTC days).${marks ? ' <i class="key trend-mark-key"></i>balance change.' : ''}</p>`;
 }
 
 /** "just now", "12 min ago", "3 h ago", "2 days ago", else the date. */
@@ -193,13 +223,40 @@ export function ago(at, now = Date.now()) {
   return new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
+// Triage: a loss marked seen, with a note, kept in this browser by site and id.
+export const TRIAGE_STORE = 'crypt-skirmish:losses-seen';
+const TRIAGE_DAYS = 90; // the Workers keep losses 60 days
+const triageId = (l) => `${l.site}:${l.id}`;
+const NOTE_MAX = 200;
+
+/** A loss's triage in `t` (TRIAGE_STORE's map): { seen, note } (and its `at` once set). */
+export function triageOf(t, l) {
+  const m = t && typeof t === 'object' ? t[triageId(l)] : null;
+  return m && typeof m === 'object' ? { seen: !!m.seen, note: typeof m.note === 'string' ? m.note : '', ...(m.at ? { at: m.at } : {}) } : { seen: false, note: '' };
+}
+
+/** `t` with `patch` ({ seen } and/or { note }) on loss `l`, cleared marks and old ones dropped. */
+export function setTriage(t, l, patch, now = Date.now()) {
+  const out = {};
+  for (const [k, m] of Object.entries(t && typeof t === 'object' ? t : {})) if (m && now - (m.at ?? 0) <= TRIAGE_DAYS * DAY) out[k] = m;
+  const m = { ...triageOf(out, l), ...patch, at: l.at };
+  m.seen = !!m.seen;
+  m.note = String(m.note ?? '').trim().slice(0, NOTE_MAX);
+  if (m.seen || m.note) out[triageId(l)] = m;
+  else delete out[triageId(l)];
+  return out;
+}
+
+const readTriage = () => { try { return JSON.parse(localStorage.getItem(TRIAGE_STORE)) ?? {}; } catch { return {}; } };
+const writeTriage = (t) => { try { localStorage.setItem(TRIAGE_STORE, JSON.stringify(t)); } catch { /* this visit only */ } };
+
 const hex = (c) => `#${(c ?? 0x888888).toString(16).padStart(6, '0')}`;
 
 /**
  * A lost fight as a card. `story` is lossStory's (the party, falls, killers, foes), null when
  * the record no longer replays, undefined while it's being replayed.
  */
-export function lossCard(l, story, now = Date.now()) {
+export function lossCard(l, story, now = Date.now(), mark = { seen: false, note: '' }) {
   const tier = l.tier ? ` +${esc(l.tier)}` : '';
   const diff = DIFFICULTIES.some(([d]) => d === l.difficulty) ? l.difficulty : 'normal';
   const code = typeof l.code === 'string' && /^[\w-]+$/.test(l.code) ? l.code : null;
@@ -207,8 +264,9 @@ export function lossCard(l, story, now = Date.now()) {
   const head = `<header><h3>${roomButton(l.room)}</h3><span class="site site-${esc(l.site)}">${esc(siteName(l.site))}</span></header>
     <p class="loss-meta"><span class="pill d-${diff}">${esc(l.difficulty)}${tier}</span><span>${esc(l.mode)}</span><span>${esc(l.rounds)} rounds</span><time datetime="${new Date(l.at).toISOString()}" data-hint="${esc(when)}">${esc(ago(l.at, now))}</time></p>`;
   let body;
+  const triage = `<div class="loss-triage"><button type="button" class="triage-seen" aria-pressed="${!!mark.seen}">Seen</button><input class="loss-note" maxlength="${NOTE_MAX}" placeholder="Note" aria-label="Note on this loss" value="${esc(mark.note ?? '')}" /></div>`;
   if (story === undefined) body = '<p class="loss-wait">Replaying…</p>';
-  else if (!story || !code) body = '<p class="loss-old">Recorded under older rules: it no longer replays.</p>';
+  else if (!story || !code) body = `<p class="loss-old">Recorded under older rules: it no longer replays.</p>${triage}`;
   else {
     const party = story.party.map((h) => {
       const what = `${h.cls} ${h.level}${h.fell ? `, fell in round ${h.fell}` : ', still standing'}`;
@@ -218,10 +276,12 @@ export function lossCard(l, story, now = Date.now()) {
     const hp = Math.round(story.foes.hp * 100);
     body = `<ul class="loss-party">${party}</ul>
       ${killers ? `<p class="loss-killers">Fell to ${killers}</p>` : ''}
+      ${cardNotes(story)}
       <div class="loss-foes"><span>${story.foes.left} of ${story.foes.total} foes standing, ${hp}% of their HP</span><span class="foe-bar" aria-hidden="true"><i style="width:${hp}%"></i></span></div>
+      ${triage}
       <footer><a class="watch" href="./#watch=${code}" target="_blank" rel="noopener">Watch the replay</a></footer>`;
   }
-  return `<article class="loss d-${diff}${story === null ? ' old' : ''}">${head}${body}</article>`;
+  return `<article class="loss d-${diff}${story === null ? ' old' : ''}${mark.seen ? ' seen' : ''}" data-triage="${esc(triageId(l))}">${head}${body}</article>`;
 }
 
 // A room's map for the autopsy: floor, water, chasms, props and stairs as one path each over the
@@ -259,6 +319,51 @@ export function deathMap(room, falls) {
 }
 
 const MAPS = 6; // rooms drawn, the most falls first
+// What a fallen hero still had (lossStory's `kept`), as words: a row's name and a count's.
+const KEPT = [
+  ['potions', 'Potions', (n) => plural(n, 'potion')],
+  ['slots', 'Spell slots', (n) => plural(n, 'spell slot')],
+  ['supplies', 'Flasks and caltrops', (n) => plural(n, 'supply', 'supplies')],
+  ['scrolls', 'Scrolls', (n) => plural(n, 'scroll')],
+  ['secondWind', 'Second Wind', () => 'Second Wind'],
+  ['layOnHands', 'Lay on Hands', (n) => `${n} HP of Lay on Hands`],
+];
+const one = (x) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
+
+/** A card's line: how the party came in, its dice and what its fallen still had. */
+function cardNotes(story) {
+  const out = [];
+  if (story.start && story.start.hp < 0.995) out.push(`came in at ${Math.round(story.start.hp * 100)}% HP`);
+  const { heroes: me, foes: them } = story.dice ?? {};
+  if (me?.n && them?.n) out.push(`d20s ${one(me.mean)} against ${one(them.mean)}`);
+  const left = KEPT.map(([k, , word]) => {
+    const n = story.party.filter((h) => h.fell && h.kept).reduce((t, h) => t + Number(h.kept[k] || 0), 0);
+    return n ? word(n) : '';
+  }).filter(Boolean);
+  if (left.length) out.push(`fell with ${left.join(', ')}`);
+  return out.length ? `<p class="loss-notes">${esc(out.join(' · '))}</p>` : '';
+}
+
+/** The autopsy's second row: what fallen heroes still had, and how the parties came in. */
+function whyHtml(a) {
+  if (!a.unused) return '';
+  const rows = KEPT.filter(([k]) => a.unused[k]?.parties).map(([k, name, word]) => {
+    const u = a.unused[k];
+    const extra = k === 'slots' && u.high ? `, ${u.high} with 3rd level or higher` : '';
+    return `<li><span class="ap-name">${name}</span><span class="ap-n">${u.parties} of ${a.losses} parties${k === 'secondWind' ? '' : ` · ${esc(word(u.n))}`}${extra}</span>
+      <span class="ap-bar gold" aria-hidden="true"><i style="width:${(u.parties / a.losses * 100).toFixed(1)}%"></i></span></li>`;
+  }).join('');
+  const { arrival: c, luck: l } = a;
+  const came = [
+    `<li><b>${Math.round(c.hp * 100)}%</b> of their HP on average; ${c.hurt} of ${a.losses} came in hurt (under three quarters)</li>`,
+    `<li>Heroes at level ${one(c.level)} on average</li>`,
+    l.heroes != null && l.foes != null ? `<li>Heroes rolled <b>${one(Math.round(l.heroes * 10) / 10)}</b> on their d20s to hit, the foes <b>${one(Math.round(l.foes * 10) / 10)}</b>; ${l.unlucky} unlucky ${l.unlucky === 1 ? 'party' : 'parties'} (2 lower or more)</li>` : '',
+  ].join('');
+  return `<div class="autopsy ap-why">
+      <div class="ap-col"><h3>Unused when they fell</h3>${rows ? `<ol class="ap-list">${rows}</ol>` : '<p class="losses-quiet">They used everything they had.</p>'}</div>
+      <div class="ap-col"><h3>How they came in</h3><ul class="ap-came">${came}</ul></div>
+    </div>`;
+}
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The autopsy panel's body from lossStory.js's `autopsy`. */
@@ -286,6 +391,7 @@ export function autopsyHtml(a) {
       <div class="ap-col"><h3>Classes that fall</h3><ol class="ap-list">${classes}</ol>
         <p class="losses-legend"><i class="key ap-first"></i>fell first <i class="key ap-later"></i>fell later · the average round they fell in</p></div>
     </div>
+    ${whyHtml(a)}
     ${maps ? `<h3 class="ap-maps-head">Where they fell</h3><div class="ap-maps">${maps}</div>` : ''}
     <p class="losses-legend">From the ${plural(a.losses, 'loss', 'losses')} below that replayed. A dot is a hero down; touch one for who, when and to what.</p>`;
 }
@@ -342,6 +448,7 @@ export function showLosses() {
           <label>Room <select name="room">${options(rooms, 'Every room')}</select></label>
           <label>Difficulty <select name="difficulty">${options(DIFFICULTIES, 'Any')}</select></label>
           <label>Mode <select name="mode">${options(MODES, 'Any')}</select></label>
+          <button type="button" class="hide-seen" aria-pressed="false">Hide seen</button>
         </div>
       </div>
       <div class="loss-cards"></div>
@@ -373,6 +480,31 @@ export function showLosses() {
   let full = {};
   let shown = [];
   let run = 0; // a newer load drops an older one's replays
+  let triage = readTriage();
+  const byTriage = (el) => shown.find((l) => triageId(l) === el.closest('[data-triage]')?.dataset.triage);
+  const mark = (el, patch) => {
+    const l = byTriage(el);
+    if (!l) return;
+    triage = setTriage(readTriage(), l, patch);
+    writeTriage(triage);
+    const m = triageOf(triage, l);
+    const card = el.closest('.loss');
+    card.classList.toggle('seen', m.seen);
+    card.querySelector('.triage-seen')?.setAttribute('aria-pressed', String(m.seen));
+  };
+  cards.addEventListener('click', (ev) => {
+    const b = ev.target.closest('.triage-seen');
+    if (b) mark(b, { seen: b.getAttribute('aria-pressed') !== 'true' });
+  });
+  cards.addEventListener('change', (ev) => {
+    if (ev.target.matches('.loss-note')) mark(ev.target, { note: ev.target.value, ...(ev.target.value.trim() ? { seen: true } : {}) });
+  });
+  const hideSeen = $('.hide-seen');
+  hideSeen.addEventListener('click', () => {
+    const on = hideSeen.getAttribute('aria-pressed') !== 'true';
+    hideSeen.setAttribute('aria-pressed', String(on));
+    cards.classList.toggle('hide-seen', on);
+  });
 
   const active = () => SITES.filter((s) => readKey(s) && (pick.site === 'both' || pick.site === s.id));
   const say = () => {
@@ -431,7 +563,8 @@ export function showLosses() {
     }));
     const ok = got.filter(Boolean);
     if (!ok.length) return void (trend.hidden = true);
-    trend.querySelector('.trend-body').innerHTML = trendHtml(dailyFights(ok.flat(), days, room));
+    const series = dailyFights(ok.flat(), days, room);
+    trend.querySelector('.trend-body').innerHTML = trendHtml(series, changesIn(series, room));
     trend.querySelector('h2').textContent = `Losses over time · ${room ? `${roomName(room)} · ` : ''}last ${days} days`;
     trend.hidden = false;
   }
@@ -465,7 +598,7 @@ export function showLosses() {
     const now = Date.now();
     const els = fresh.map((l) => {
       const holder = document.createElement('div');
-      holder.innerHTML = lossCard(l, undefined, now);
+      holder.innerHTML = lossCard(l, undefined, now, triageOf(triage, l));
       const el = holder.firstElementChild;
       cards.append(el);
       return [l, el];
@@ -482,7 +615,7 @@ export function showLosses() {
       const f = typeof l.code === 'string' && /^[\w-]+$/.test(l.code) ? await decodeFight(l.code) : null;
       const holder = document.createElement('div');
       const story = f ? lossStory(f) : null;
-      holder.innerHTML = lossCard(l, story, now);
+      holder.innerHTML = lossCard(l, story, now, triageOf(triage, l));
       el.replaceWith(holder.firstElementChild);
       stories.push({ room: l.room, story });
       if (stories.length % 8 === 0) drawAutopsy();

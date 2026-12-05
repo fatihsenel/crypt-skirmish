@@ -9,7 +9,12 @@
 
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { readTallies, roomName, pct, sum, ranked, shares, WORKERS, SITE_NAMES, UMAMI_WEBSITES } from '../src/tallies.js';
+import { readTallies, roomName, pct, sum, ranked, shares, comebackText, WORKERS, SITE_NAMES, UMAMI_WEBSITES } from '../src/tallies.js';
+
+/** A room to tune (tallies.js's toTune) as a line. */
+const tuneLine = (f) => (f.why === 'hard'
+  ? `To tune: ${roomName(f.id)}, too hard: ${Math.round(f.rate * 100)}% of ${f.fights} fights lost, the rest ${Math.round(f.rest * 100)}%.`
+  : `To tune: ${roomName(f.id)}, often left: left half-way in ${Math.round(f.rate * 100)}% of ${f.fights} fights, the rest ${Math.round(f.rest * 100)}%.`);
 
 const DAY = 86_400_000;
 const UMAMI = 'https://api.umami.is/v1';
@@ -108,6 +113,8 @@ export async function buildDigest({ fetch, keys, now = Date.now() }) {
       for (const r of t.rooms) out.push(`| ${roomName(r.id)} | ${r.won} | ${r.lost} | ${r.left} | ${r.won + r.lost ? pct(r.lost, r.won + r.lost) : '–'} |`);
       const { worst } = t;
       if (worst) out.push('', `Worst room: ${roomName(worst.id)}, ${worst.lost} of ${worst.won + worst.lost} fights lost (${pct(worst.lost, worst.won + worst.lost)}).`);
+      if (t.tune.length) out.push('', ...t.tune.map(tuneLine));
+      if (t.comebacks) out.push('', `Comebacks (campaign rooms): ${comebackText(t.comebacks)}`);
       out.push('');
     }
 

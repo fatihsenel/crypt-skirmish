@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readTallies } from '../src/tallies.js';
+import { readTallies, toTune, comebackText } from '../src/tallies.js';
 
 describe('reading the Worker’s tallies', () => {
   it('adds up totals and property values, and ranks rooms by loss rate', () => {
@@ -39,5 +39,65 @@ describe('reading the Worker’s tallies', () => {
     expect(t.worst).toBeNull();
     expect(t.count('x')).toBe(0);
     expect(readTallies('nope').rooms).toEqual([]);
+  });
+});
+
+describe('rooms to tune', () => {
+  const room = (id, won, lost, left = 0) => ({ id, won, lost, left, rate: won + lost ? lost / (won + lost) : 0 });
+
+  it('flags a room lost clearly more often than the rest', () => {
+    const flags = toTune([room('cistern', 20, 30), room('crypt', 80, 20), room('catacombs', 70, 10)]);
+    expect(flags).toEqual([expect.objectContaining({ id: 'cistern', why: 'hard', fights: 50, rate: 0.6 })]);
+    expect(flags[0].rest).toBeCloseTo(30 / 180);
+  });
+
+  it('leaves a room alone with too few fights or a small gap', () => {
+    expect(toTune([room('cistern', 6, 9), room('crypt', 80, 20)])).toEqual([]); // 15 fights
+    expect(toTune([room('cistern', 70, 30), room('crypt', 80, 20)])).toEqual([]); // 30% against 20%
+    expect(toTune([room('cistern', 20, 30)])).toEqual([]); // nothing to compare with
+  });
+
+  it('flags a room players often leave half-way', () => {
+    const flags = toTune([room('cistern', 30, 10, 25), room('crypt', 80, 20, 5), room('catacombs', 70, 10, 4)]);
+    expect(flags).toEqual([expect.objectContaining({ id: 'cistern', why: 'left', fights: 65 })]);
+    expect(flags[0].rate).toBeCloseTo(25 / 65);
+  });
+
+  it('comes with the tallies, the hardest first', () => {
+    const rows = [
+      ['fight-won', 'cistern', 20], ['fight-lost', 'cistern', 30], ['fight-won', 'crypt', 80], ['fight-lost', 'crypt', 20],
+      ['fight-won', 'throne', 10], ['fight-lost', 'throne', 40], ['fight-left', 'catacombs', 30], ['fight-won', 'catacombs', 30],
+    ].map(([event, value, n]) => ({ event, prop: 'room', value, n }));
+    expect(readTallies(rows).tune.map((f) => [f.id, f.why])).toEqual([['throne', 'hard'], ['cistern', 'hard'], ['catacombs', 'left']]);
+  });
+});
+
+describe('comebacks', () => {
+  const row = (event, attempt, n) => ({ event, prop: 'attempt', value: attempt, n });
+
+  it('say how often a lost room is tried again and how the tries go', () => {
+    const t = readTallies([
+      row('fight-lost', '1', 40), row('fight-won', '1', 160),
+      row('fight-lost', '2', 10), row('fight-won', '2', 20),
+      row('fight-lost', '3', 4), row('fight-won', '3', 4),
+      row('fight-won', '4+', 2),
+    ]);
+    expect(t.comebacks).toEqual({ lostFirst: 40, retried: 30, again: 40, againWon: 26, first: 200, firstWon: 160 });
+  });
+
+  it('are null without attempts, and a retry count never passes the losses', () => {
+    expect(readTallies([{ event: 'fight-won', prop: '', value: '', n: 3 }]).comebacks).toBeNull();
+    expect(readTallies([row('fight-won', '2', 5)]).comebacks).toMatchObject({ lostFirst: 0, retried: 5, again: 5, againWon: 5 });
+  });
+});
+
+describe('comebacks in words', () => {
+  it('give the retry rate and the later goes against the first', () => {
+    expect(comebackText({ lostFirst: 40, retried: 30, again: 40, againWon: 26, first: 200, firstWon: 160 }))
+      .toBe('75% of rooms lost at the first go were tried again; later goes won 65% (40 fights), first goes 80%.');
+    expect(comebackText({ lostFirst: 2, retried: 5, again: 5, againWon: 5, first: 2, firstWon: 0 }))
+      .toBe('100% of rooms lost at the first go were tried again; later goes won 100% (5 fights), first goes 0%.');
+    expect(comebackText({ lostFirst: 0, retried: 0, again: 0, againWon: 0, first: 9, firstWon: 9 })).toBe('No room lost at the first go yet.');
+    expect(comebackText(null)).toBe('');
   });
 });

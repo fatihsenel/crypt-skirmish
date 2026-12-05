@@ -428,16 +428,25 @@ server on 5173.
   `?losses` (`ui/losses.js`, loaded by `boot.js` instead of the game) reads both Workers (`SITES`:
   GitHub Pages' and itch.io's, each with its own read key, `crypt-skirmish:loss-key` and
   `loss-key-itch`, both kept out of backups; the itch Worker lets GitHub Pages read it through its
-  `READERS` var, `readersOf`, never upload): play stats from `/tallies` as tiles (`statsHtml`),
+  `READERS` var, `readersOf`, never upload): play stats from `/tallies` as tiles (`statsHtml`,
+  with the rooms to tune: `toTune` in `tallies.js`, a room lost or left clearly more often than
+  the rest, `TUNE_MIN` fights and a Wilson interval; the digest lists them too),
   losses over time from `/days` (fights won and lost a day, in all and by room: `dailyFights`,
-  `trendHtml`; left out quietly when a Worker hasn't got it),
+  `trendHtml`; left out quietly when a Worker hasn't got it; a balance change is a `TUNINGS`
+  line in `ui/tunings.js`, drawn by `changesIn`: add one with each change),
   where they fall from `/summary` (`summaryRows`, `summaryHtml`), and the losses merged newest
   first (`mergeLosses`) as cards (`lossCard`), each replayed by `game/lossStory.js` (`lossStory`:
   the party, the round, tile and foe each hero fell to, the foes left), and between them the
   Autopsy adding up the replayed cards (`autopsy` there, drawn by `autopsyHtml` and `deathMap`:
-  the deadliest foes, the classes that fall and how soon, a room's map with a dot a fall). `src/tallies.js` (`readTallies`) reads the tallies for
+  the deadliest foes, the classes that fall and how soon, what the fallen left unused (`keptBy`),
+  how they came in (HP, level, d20s: `start`, `dice`), a room's map with a dot a fall). Cards
+  carry Seen and a note (`triageOf`, `setTriage`, `crypt-skirmish:losses-seen`), and Play
+  stats the comebacks (a campaign fight's `attempt`, `attemptOf` in `statsEvents.js`, added by
+  `fightEnd.js`; `comebacks` and `comebackText` in `tallies.js`). `src/tallies.js` (`readTallies`) reads the tallies for
   that page, the digest and the daily crash check (`scripts/crash-check.mjs`, `crash-check.yml`:
-  yesterday's `/tallies?day=`, failing the run on any crash). The scripts run in plain Node, so
+  yesterday's `/tallies?day=`, failing the run on any crash) and the daily spike check
+  (`scripts/spike-check.mjs`, `spike-check.yml`: yesterday's loss rate a room from `/days`
+  against the 28 days before, `spikes`). The scripts run in plain Node, so
   they take the Workers' addresses (`WORKERS`, the itch build's read with `ITCH_READ_KEY`) and
   Umami's two websites (`UMAMI_WEBSITES`) from `tallies.js`, never `stats.js`, whose `import.meta.env` only Vite fills.
   Uploads are limited per address (`UPLOADS` in `wrangler.toml`), unpacked to check they're a lost

@@ -54,7 +54,7 @@ export const ECHO_CAP = 500;
 /** Events counted per day at most; past it, events are refused until the next day (UTC). */
 export const EVENT_CAP = 20_000;
 const TALLY_DAYS = 400;
-const FIGHT = ['room', 'mode', 'difficulty', 'tier', 'party', 'rounds', 'standing', 'downed', 'input', 'heroesFell', 'foesFell', 'heroesTumbled', 'foesTumbled'];
+const FIGHT = ['room', 'mode', 'difficulty', 'tier', 'party', 'rounds', 'standing', 'downed', 'input', 'heroesFell', 'foesFell', 'heroesTumbled', 'foesTumbled', 'attempt']; // attempt: a campaign room's go this run
 /** The events the game sends and the properties counted for each; anything else is dropped. */
 const TALLY_EVENTS = {
   visit: ['returning'], // played in this browser before
@@ -125,6 +125,8 @@ export function tallyRows(name, data, today) {
   if (FIGHT === TALLY_EVENTS[name] || name === 'fight-left') {
     const rd = pair(d.room, d.difficulty);
     if (rd) rows.push([today, name, 'room/difficulty', rd]);
+    const ra = pair(d.room, d.attempt);
+    if (ra) rows.push([today, name, 'room/attempt', ra]);
   }
   if (name === 'error' && /^[\w.-]{1,60}$/.test(d.file ?? '') && int(d.line, 0, 1e7) && int(d.col, 0, 1e7)) {
     rows.push([today, name, 'at', `${d.file}:${d.line}:${d.col}`]);

@@ -32,11 +32,47 @@ export const shares = (obj) => { const all = sum(obj); return byMost(obj).map(([
 /** "41 (+12)": a count and its change from the period before; just "41" with nothing to compare. */
 export const withChange = (n, before) => (before == null ? String(n) : `${n} (${n >= before ? '+' : '−'}${Math.abs(n - before)})`);
 
+export const TUNE_MIN = 20; // fights in a room, and in the rest, before it can be flagged
+const TUNE_GAP = 0.15; // how far above the rest a room's rate must be
+const Z = 1.645; // a 90% confidence interval
+
+/** The lower end of the Wilson interval for k of n: what the rate is at least, most likely. */
+export const lowest = (k, n) => {
+  const p = k / n; const z2 = Z * Z;
+  return (p + z2 / (2 * n) - Z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / (1 + z2 / n);
+};
+
+/**
+ * The rooms to tune among readTallies' `rooms`: [{ id, why, rate, rest, fights }], `why` 'hard'
+ * when its fights are lost clearly more often than the rest's (at least TUNE_GAP more, and its
+ * interval's lower end above them), 'left' when players leave it half-way that much more often;
+ * the hard ones first, the highest rate first. A room needs TUNE_MIN fights, and so do the rest.
+ */
+export function toTune(rooms) {
+  const out = [];
+  const all = rooms.reduce((t, r) => ({ won: t.won + r.won, lost: t.lost + r.lost, left: t.left + r.left }), { won: 0, lost: 0, left: 0 });
+  for (const r of rooms) {
+    const n = r.won + r.lost; const m = n + r.left;
+    const restN = all.won + all.lost - n; const restM = restN + all.left - r.left;
+    const rest = restN && (all.lost - r.lost) / restN;
+    if (n >= TUNE_MIN && restN >= TUNE_MIN && r.lost / n - rest >= TUNE_GAP && lowest(r.lost, n) > rest) {
+      out.push({ id: r.id, why: 'hard', rate: r.lost / n, rest, fights: n });
+      continue;
+    }
+    const restLeft = restM && (all.left - r.left) / restM;
+    if (m >= TUNE_MIN && restM >= TUNE_MIN && r.left / m - restLeft >= TUNE_GAP && lowest(r.left, m) > restLeft) {
+      out.push({ id: r.id, why: 'left', rate: r.left / m, rest: restLeft, fights: m });
+    }
+  }
+  return out.sort((a, b) => (a.why === b.why ? b.rate - a.rate : a.why === 'hard' ? -1 : 1));
+}
+
 /**
  * The tallies as numbers: `count(event)`, `values(event, prop)` ({ value: n }), each room's
  * fights ({ id, won, lost, left, rate }, the highest loss rate first), the worst room once it
  * has WORST_MIN fights, the input used in fights, the frame-rate bands and the visits from
- * browsers that played before, and the falls into chasms ({ heroes, foes }). With `wider` (the same days plus as many before them, e.g. 14 for
+ * browsers that played before, the falls into chasms ({ heroes, foes }) and the rooms to tune
+ * (`tune`, toTune's) and the comebacks (`comebacks`). With `wider` (the same days plus as many before them, e.g. 14 for
  * 7), `change(event)` gives a count with its change from the period before ("41 (+12)").
  */
 export function readTallies(rows, wider) {
@@ -66,5 +102,30 @@ export function readTallies(rows, wider) {
     count, values, rooms, inputs, change, falls, tumbles, perf: values('perf', 'fps'),
     returning: values('visit', 'returning').true ?? 0,
     worst: rooms.find((r) => r.won + r.lost >= WORST_MIN) ?? null,
+    tune: toTune(rooms),
+    comebacks: comebacks(values('fight-won', 'attempt'), values('fight-lost', 'attempt')),
   };
+}
+
+/**
+ * Campaign fights by attempt at the room (the `attempt` property): the first goes and those
+ * won, the first goes lost, the second goes (`retried`: rooms tried again after a loss) and every
+ * later go (`again`) with those won. Null before any fight carried an attempt.
+ */
+function comebacks(won, lost) {
+  if (!sum(won) && !sum(lost)) return null;
+  const at = (v, k) => v[k] ?? 0;
+  const later = (v) => sum(v) - at(v, '1');
+  return {
+    lostFirst: at(lost, '1'), retried: at(won, '2') + at(lost, '2'), again: later(won) + later(lost), againWon: later(won),
+    first: at(won, '1') + at(lost, '1'), firstWon: at(won, '1'),
+  };
+}
+
+/** comebacks in a sentence, '' without them. */
+export function comebackText(c) {
+  if (!c) return '';
+  if (!c.lostFirst && !c.again) return 'No room lost at the first go yet.';
+  const p = (a, b) => `${b ? Math.round((100 * Math.min(a, b)) / b) : 0}%`;
+  return `${p(c.retried, c.lostFirst || c.retried)} of rooms lost at the first go were tried again; later goes won ${p(c.againWon, c.again)} (${c.again} fights), first goes ${p(c.firstWon, c.first)}.`;
 }
