@@ -295,3 +295,27 @@ body:has(#banner:not([hidden])) :is(#threats-toggle, #log-toggle, #photo-toggle,
   100% { opacity: 1; transform: none; }
 }
 [data-motion=reduce] #banner .spoil { animation: none; }
+
+.hl-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.hl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  border: 1px solid #c9b07a3d;
+  background: rgba(255, 255, 255, 0.05);
+  color: #efe5d4;
+}
+.hl-pill b { font-family: var(--display, Cinzel, serif); letter-spacing: 0.05em; }
+.hl-pill.mvp { border-color: #ebc97288; background: rgba(230, 193, 92, 0.16); color: #f8e4a8; }
+.hl-pill.heal { border-color: #6ab58d66; background: rgba(74, 173, 120, 0.14); color: #bdf2d4; }
+.hl-pill.combo { border-color: #60c8ff66; background: rgba(56, 189, 248, 0.14); color: #d4f4ff; }
+.hl-pill.pact { border-color: #e86b6b66; background: rgba(165, 38, 38, 0.22); color: #ffc7be; }

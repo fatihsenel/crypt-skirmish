@@ -8,6 +8,9 @@ import { TEMPLATES, classOf } from '../game/units.js';
 import {
   PACTS, draftOffers, currentGauntletRoom, gauntletScore, pactMultiplier, loadBestGauntlet,
 } from '../game/gauntlet.js';
+import { saveRunCard } from './runCard.js';
+import { levelById } from '../game/maps.js';
+import { ITEMS } from '../game/items.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -201,6 +204,7 @@ export function openGauntletSummary(run, { opener = null, onRestart, onTitle, on
     <footer class="gt-foot">
       <div class="gt-actions">
         <button type="button" class="primary" data-action="restart">${isBossRush ? 'New Boss Rush' : 'New Gauntlet'}</button>
+        <button type="button" data-action="share">Save Share Card</button>
         <button type="button" data-action="board">Leaderboard</button>
         <button type="button" class="quiet" data-action="title">Back to title</button>
       </div>
@@ -212,6 +216,42 @@ export function openGauntletSummary(run, { opener = null, onRestart, onTitle, on
     if (act === 'restart') {
       p.close();
       onRestart?.();
+    } else if (act === 'share') {
+      const btn = ev.target.closest('button');
+      btn.disabled = true;
+      const summary = {
+        modeBadge: isBossRush ? 'BOSS RUSH' : 'DRAFT GAUNTLET',
+        score: sc.total,
+        headline: won
+          ? (isBossRush ? 'All 6 Act Bosses Vanquished' : '5-Room Draft Gauntlet Cleared')
+          : `Reached ${isBossRush ? 'Boss' : 'Room'} ${run.roomIndex + 1} of ${total}`,
+        difficulty: `${sc.mult.toFixed(2)}× Pact Multiplier`,
+        won: run.cleared,
+        lost: won ? 0 : 1,
+        rounds: run.rounds,
+        routeLabel: isBossRush ? 'BOSSES FACED' : 'GAUNTLET PATH',
+        route: run.rooms.slice(0, Math.max(1, run.cleared + (won ? 0 : 1))).map((id) => levelById(id)?.name ?? id),
+        pacts: run.pacts.map((id) => PACTS[id]?.name ?? id),
+        heroes: HERO_CODES.map((code, idx) => {
+          const rec = run.party[code];
+          const t = TEMPLATES[classOf(code, rec)];
+          return {
+            name: rec.name || t.name,
+            cls: t.cls,
+            level: rec.level ?? 3,
+            damage: 0,
+            kills: 0,
+            healing: 0,
+            downed: 0,
+            mvp: idx === 0,
+            items: (rec.items ?? []).map((id) => ITEMS[id]?.name ?? id),
+          };
+        }),
+      };
+      saveRunCard(summary).then(() => {
+        btn.textContent = 'Saved!';
+        setTimeout(() => { btn.textContent = 'Save Share Card'; btn.disabled = false; }, 1600);
+      }).catch(() => { btn.disabled = false; });
     } else if (act === 'title') {
       p.close();
       onTitle?.();

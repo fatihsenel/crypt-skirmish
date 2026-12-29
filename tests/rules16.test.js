@@ -3,9 +3,12 @@ import { Game, RULES } from '../src/game/combat.js';
 import { seeded } from '../src/game/dice.js';
 import { key } from '../src/game/grid.js';
 import {
-  newGauntlet, newBossRush, rerollDraft, draftOffers, applyDraftPick, afterGauntletRoom, gauntletScore, PACTS, GAUNTLET_ROOMS, BOSS_RUSH_ROOMS,
+  newGauntlet, newBossRush, rerollDraft, draftOffers, applyDraftPick, afterGauntletRoom, gauntletScore, PACTS, GAUNTLET_ROOMS, BOSS_RUSH_ROOMS, GAUNTLET_RELICS,
 } from '../src/game/gauntlet.js';
 import { BASE_TRIMS, WEAPON_AURAS, CLOAK_PALETTES, isUnlocked } from '../src/game/cosmetics.js';
+import { battleHighlights, highlightsHtml } from '../src/game/highlights.js';
+import { earned } from '../src/game/achievements.js';
+import '../src/game/extraAchievements.js';
 
 const ARENA = {
   id: 'test-arena',
@@ -248,5 +251,53 @@ describe('RULES 16: Draft Gauntlet & Cursed Pacts', () => {
     expect(evs.some((e) => e.kind === 'ignite')).toBe(true); // keg blast ignited the oil slick!
     expect(g.grid.props.has(key(7, 7))).toBe(false);
     expect(foe.hp).toBeLessThan(40);
+  });
+
+  it('computes Battle Highlights and unlocks Elemental & Gauntlet achievements', () => {
+    const g = new Game(ARENA, { rng: seeded(5), rules: 16, pacts: ['bloodPact', 'glassEdge', 'vowOfGreed'] });
+    const f = g.units.find((u) => u.slot === 'F');
+    const c = g.units.find((u) => u.slot === 'C');
+    g.stats[f.id] = { damage: 42, kills: 2, healing: 0, crits: 1, downed: 0 };
+    g.stats[c.id] = { damage: 10, kills: 0, healing: 18, crits: 0, downed: 0 };
+    const hl = battleHighlights(g, { combos: ['electrify', 'kegBlast'] });
+    expect(hl.mvp?.name).toBe(f.name);
+    expect(hl.healer?.name).toBe(c.name);
+    expect(hl.combos).toHaveLength(2);
+    expect(hl.pacts).toBe(3);
+    expect(highlightsHtml(hl)).toContain('MVP');
+
+    const roomAwards = earned('room', { game: g, node: 'crypt', feats: { combos: ['electrify', 'ignite', 'kegBlast', 'freeze'] } }, {});
+    expect(roomAwards.map((a) => a.id)).toEqual(expect.arrayContaining(['electrify', 'ignite', 'keg-blast', 'freeze-melt']));
+
+    const rushRun = { phase: 'won', variant: 'bossRush', pacts: ['bloodPact', 'glassEdge', 'vowOfGreed'] };
+    const rushAwards = earned('gauntlet', { run: rushRun }, {});
+    expect(rushAwards.map((a) => a.id)).toEqual(expect.arrayContaining(['boss-rush-win', 'cursed-victory']));
+  });
+
+  it('applies the 3 Elemental Synergy Relics (Stormcaller Rod, Tinderbox Charm, Cryo Lens)', () => {
+    expect(Object.keys(GAUNTLET_RELICS)).toEqual(['stormRod', 'tinderbox', 'cryoLens']);
+
+    // Tinderbox Charm grants +1 Oil Flask to every hero at fight start
+    const gTinder = new Game(ARENA, { rng: seeded(9), rules: 16, relics: ['tinderbox'] });
+    const f = gTinder.units.find((u) => u.slot === 'F');
+    expect(f.oils).toBe(1);
+
+    // Cryo Lens flood-fills connected water tiles on freezeWater and deals steam damage on melt
+    const gCryo = new Game(ARENA, { rng: seeded(9), rules: 16, relics: ['cryoLens'] });
+    const wiz = gCryo.units.find((u) => u.slot === 'W');
+    const foe = gCryo.units.find((u) => u.team === 'monsters');
+    const fr = gCryo.freezeWater(wiz, [{ x: 3, z: 3 }]);
+    expect(fr.tiles.length).toBeGreaterThan(1); // flood-filled connected puddle
+    foe.x = 3; foe.z = 3; foe.hp = 30; foe.maxHp = 30;
+    gCryo.fireCombo(wiz, [{ x: 3, z: 3 }], []);
+    expect(foe.hp).toBeLessThan(30); // Cryo Lens steam damage on melt
+
+    // Stormcaller Rod rolls 3d6 (3 rolls) on electrified water
+    const gRod = new Game(ARENA, { rng: seeded(9), rules: 16, relics: ['stormRod'] });
+    const wizR = gRod.units.find((u) => u.slot === 'W');
+    const foeR = gRod.units.find((u) => u.team === 'monsters');
+    foeR.x = 7; foeR.z = 3; foeR.hp = 40; foeR.maxHp = 40;
+    const ev = gRod.electrifyWater(wizR, [{ x: 3, z: 3 }]);
+    expect(ev.roll.rolls).toHaveLength(3);
   });
 });

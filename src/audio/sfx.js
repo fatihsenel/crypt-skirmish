@@ -847,6 +847,45 @@ class Sfx {
     });
   }
 
+  // --- elemental combos, powder kegs & cursed pacts (rules 16) --------------
+  /** Crackling high-voltage electric arc across water. */
+  electrify() {
+    this.play((t) => {
+      for (let i = 0; i < 7; i++) {
+        this.click(t + i * 0.045, rand(2200, 5200), rand(0.14, 0.24));
+        this.tone(t + i * 0.05, { type: 'sawtooth', freq: rand(680, 1450), freqEnd: rand(220, 420), dur: 0.07, gain: 0.08, lowpass: 3400 });
+      }
+      this.noise(t, { dur: 0.35, filter: 'highpass', freq: 2400, gain: 0.22 });
+    });
+  }
+
+  /** Rising whoosh-boom when a grease or oil slick erupts in flames. */
+  ignite() {
+    this.play((t) => {
+      this.noise(t, { dur: 0.55, filter: 'bandpass', freq: 320, freqEnd: 1600, q: 1.1, gain: 0.45, attack: 0.05 });
+      this.tone(t, { type: 'sine', freq: 110, freqEnd: 42, dur: 0.42, gain: 0.5 });
+      for (let i = 0; i < 8; i++) this.click(t + 0.06 + i * 0.055, rand(1400, 4200), rand(0.05, 0.11));
+    });
+  }
+
+  /** Heavy sub-bass Powder Keg detonation with crackling debris tail. */
+  kegBoom() {
+    this.play((t) => {
+      this.tone(t, { type: 'sine', freq: 92, freqEnd: 26, dur: 0.65, gain: 0.72 });
+      this.noise(t, { dur: 0.75, filter: 'lowpass', freq: 1800, freqEnd: 140, gain: 0.68 });
+      for (let i = 0; i < 12; i++) this.click(t + 0.08 + Math.random() * 0.55, rand(900, 3800), rand(0.05, 0.12));
+    });
+  }
+
+  /** Ominous low brass/bell fifth chord when sealing a Cursed Pact. */
+  pactSeal() {
+    this.play((t) => {
+      this.tone(t, { type: 'sawtooth', freq: 110, freqEnd: 108, dur: 0.65, gain: 0.14, attack: 0.04, lowpass: 620 });
+      this.tone(t + 0.06, { type: 'triangle', freq: 164.8, freqEnd: 162, dur: 0.6, gain: 0.12, attack: 0.04 });
+      this.tone(t + 0.12, { type: 'sine', freq: 73.4, dur: 0.7, gain: 0.25, attack: 0.05 });
+    });
+  }
+
   // --- ambience: low drone, distant wind and the odd water drip -------------
   startAmbient() {
     if (this.ambientOn || !this.ctx) return;

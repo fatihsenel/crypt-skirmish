@@ -190,6 +190,11 @@ export const ACHIEVEMENTS = [
   },
 ];
 
+/** Register additional achievements loaded after the title bundle (e.g. rules 16). */
+export function registerAchievements(list) {
+  for (const a of list) if (!ACHIEVEMENTS.some((x) => x.id === a.id)) ACHIEVEMENTS.push(a);
+}
+
 /** The achievements this event earns that aren't already unlocked. */
 export function earned(event, ctx, unlocked) {
   return ACHIEVEMENTS.filter((a) => a.on === event && !unlocked[a.id] && a.test(ctx));

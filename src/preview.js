@@ -34,11 +34,13 @@ export function createPreview(deps) {
     const notes = [];
     let chainTiles = [];
     let color = 0x38bdf8;
+    let badge = null;
     if (kind === 'lightning' && game.grid.water.size) {
       const puddle = connectedTiles(game.grid.water, tiles);
       if (puddle.length) {
         chainTiles = puddle;
         color = 0x38bdf8;
+        badge = '⚡';
         notes.push(`⚡ electrifies ${puddle.length} water tile${puddle.length === 1 ? '' : 's'}`);
       }
     }
@@ -48,13 +50,14 @@ export function createPreview(deps) {
         if (slick.length) {
           chainTiles = slick;
           color = 0xff6a1a;
+          badge = '🔥';
           notes.push(`🔥 ignites ${slick.length} grease tile${slick.length === 1 ? '' : 's'}`);
         }
       }
       if (game.frozen.size || game.ice?.length) {
         const melt = tiles.filter((t) => game.frozen.has(key(t.x, t.z)) || game.ice?.some((p) => p.tiles.has(key(t.x, t.z))));
         if (melt.length) {
-          if (!chainTiles.length) { chainTiles = melt; color = 0xc4e3ff; }
+          if (!chainTiles.length) { chainTiles = melt; color = 0xc4e3ff; badge = '💨'; }
           notes.push(`💨 melts ${melt.length} ice`);
         }
       }
@@ -64,17 +67,19 @@ export function createPreview(deps) {
       if (freeze.length) {
         chainTiles = freeze;
         color = 0x7dd3fc;
+        badge = '❄';
         notes.push(`❄️ freezes ${freeze.length} water tile${freeze.length === 1 ? '' : 's'}`);
       }
     }
     if (kind === 'blast' || kind === 'fire+blast') {
       const props = breakableOn(game.grid.props, tiles);
       if (props.length) {
-        if (!chainTiles.length) { chainTiles = props; color = 0xfbbf24; }
-        notes.push(`💥 shatters ${props.length} barricade${props.length === 1 ? '' : 's'}`);
+        const hasKeg = props.some((p) => p.prop === 'keg');
+        if (!chainTiles.length || hasKeg) { chainTiles = props; color = hasKeg ? 0xff4d2d : 0xfbbf24; badge = '💥'; }
+        notes.push(hasKeg ? '💥 detonates Powder Keg!' : `💥 shatters ${props.length} barricade${props.length === 1 ? '' : 's'}`);
       }
     }
-    if (chainTiles.length) board.setChain?.(chainTiles, color);
+    if (chainTiles.length) board.setChain?.(chainTiles, color, badge);
     return notes.length ? ` · ${notes.join(' · ')}` : '';
   }
   // The figure whose HP bar shows the hovered attack's damage: cleared on every refresh.

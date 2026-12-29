@@ -925,6 +925,7 @@ export class Board {
     this.danger = new TileLayer(this.group, overlay(0xff3b3b, 0.55), 0.3, 0.017); // provoking steps
     this.allies = new TileLayer(this.group, overlay(0x4ade80, 0.4), 0.92, 0.013); // heal targets
     this.chain = new TileLayer(this.group, overlay(0x38bdf8, 0.5), 0.94, 0.0165); // rules 16: elemental chain preview
+    this.chainBadge = null; // floating elemental icon sprite over chain preview
     this.layers = [this.reach, this.path, this.hover, this.targets, this.active, this.cone, this.teleport, this.danger, this.allies, this.chain];
     // Where the monsters could hurt a hero next turn (the Threats toggle). Drawn under the
     // other highlights, and left alone by clearHighlights: main.js sets them on their own.
@@ -1205,10 +1206,42 @@ export class Board {
     this.fogDirty = true;
   }
 
-  /** Rules 16: highlight tiles that will chain-react from an elemental spell or brazier preview. */
-  setChain(tiles, color = 0x38bdf8) {
+  /** Rules 16: highlight tiles that will chain-react from an elemental spell or brazier preview, with optional floating badge. */
+  setChain(tiles, color = 0x38bdf8, badge = null) {
     this.chain.material.color.setHex(color);
     this.chain.set(tiles);
+    if (this.chainBadge) {
+      this.group.remove(this.chainBadge);
+      this.chainBadge.material.map?.dispose();
+      this.chainBadge.material.dispose();
+      this.chainBadge = null;
+    }
+    if (!badge || !tiles?.length || typeof document === 'undefined') return;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.beginPath();
+    ctx.arc(32, 32, 26, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(18, 14, 24, 0.88)';
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = `#${color.toString(16).padStart(6, '0')}`;
+    ctx.stroke();
+    ctx.font = '28px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(badge, 32, 34);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    const cx = tiles.reduce((s, t) => s + t.x, 0) / tiles.length;
+    const cz = tiles.reduce((s, t) => s + t.z, 0) / tiles.length;
+    sp.position.set(cx, (this.liftAt?.(Math.round(cx), Math.round(cz)) ?? 0) + 1.05, cz);
+    sp.scale.set(0.75, 0.75, 1);
+    sp.renderOrder = 10;
+    sp.raycast = () => {};
+    this.group.add(sp);
+    this.chainBadge = sp;
   }
 
   /** Spell ice (Ice Storm's) gets the striped sheet; it and a room's own black ice (`frozen`, act six) get frost. */
@@ -2778,6 +2811,12 @@ export class Board {
 
   clearHighlights() {
     this.setRunes(null);
+    if (this.chainBadge) {
+      this.group.remove(this.chainBadge);
+      this.chainBadge.material.map?.dispose();
+      this.chainBadge.material.dispose();
+      this.chainBadge = null;
+    }
     for (const l of this.layers) l.clear();
   }
 

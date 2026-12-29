@@ -101,9 +101,27 @@ export async function drawRunCard(s, { date = new Date() } = {}) {
   ctx.fillStyle = C.gold;
   ctx.font = `700 56px ${DISPLAY}`;
   ctx.fillText('Crypt Skirmish', tx, 98);
+  // Optional Gauntlet / Boss Rush mode badge + score in the top-right corner
+  if (s.modeBadge) {
+    ctx.save();
+    ctx.font = `700 16px ${DISPLAY}`;
+    const label = s.score != null ? `${s.modeBadge}  ·  ${Number(s.score).toLocaleString()} PTS` : s.modeBadge;
+    const bw = ctx.measureText(label).width + 32;
+    const bx = W - left - bw;
+    roundRect(ctx, bx, 58, bw, 36, 18);
+    ctx.fillStyle = '#d9b45a28';
+    ctx.fill();
+    ctx.strokeStyle = C.gold;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#f8e4a8';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, bx + bw / 2, 82);
+    ctx.restore();
+  }
   ctx.fillStyle = C.ink;
   ctx.font = `600 24px ${BODY}`;
-  ctx.fillText(`The crypt cleared on ${s.difficulty}`, tx, 136);
+  ctx.fillText(s.headline ?? `The crypt cleared on ${s.difficulty}`, tx, 136);
   ctx.fillStyle = C.muted;
   ctx.font = `400 19px ${BODY}`;
   const falls = s.heroes.reduce((n, h) => n + (h.downed ?? 0), 0);
@@ -134,6 +152,22 @@ export async function drawRunCard(s, { date = new Date() } = {}) {
     ctx.fillStyle = C.hero;
     ctx.font = `700 26px ${DISPLAY}`;
     ctx.fillText(wrap(ctx, h.name, inner, 1)[0], px, top + 42);
+    if (h.mvp || h.best?.includes('damage')) {
+      ctx.save();
+      ctx.font = `700 12px ${DISPLAY}`;
+      const badge = '★ MVP';
+      const mw = ctx.measureText(badge).width + 16;
+      roundRect(ctx, x + pw - 16 - mw, top + 18, mw, 22, 11);
+      ctx.fillStyle = '#d9b45a33';
+      ctx.fill();
+      ctx.strokeStyle = C.gold;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#f8e4a8';
+      ctx.textAlign = 'center';
+      ctx.fillText(badge, x + pw - 16 - mw / 2, top + 33);
+      ctx.restore();
+    }
     ctx.fillStyle = C.muted;
     ctx.font = `400 16px ${BODY}`;
     ctx.fillText(`${h.cls} · Level ${h.level}`, px, top + 66);
@@ -167,14 +201,20 @@ export async function drawRunCard(s, { date = new Date() } = {}) {
     items.forEach((l, j) => ctx.fillText(l, px, top + 222 + j * 20));
   });
 
-  // The way down.
+  // The way down + optional Elemental Combos / Cursed Pacts highlights.
   const ry = top + ph + 42;
   ctx.fillStyle = C.muted;
   ctx.font = `700 15px ${DISPLAY}`;
-  ctx.fillText('THE WAY DOWN', left, ry);
+  ctx.fillText(s.routeLabel ?? 'THE WAY DOWN', left, ry);
   ctx.fillStyle = C.ink;
   ctx.font = `400 17px ${BODY}`;
   wrap(ctx, (s.route ?? []).join(' → '), W - left * 2, 2, ' ').forEach((l, j) => ctx.fillText(l, left, ry + 28 + j * 24));
+  const tags = [...(s.combos ?? []), ...(s.pacts ?? []).map((p) => `☠ ${p}`)];
+  if (tags.length) {
+    ctx.fillStyle = '#f0cf7b';
+    ctx.font = `600 14px ${BODY}`;
+    ctx.fillText(wrap(ctx, tags.join('   ·   '), W - left * 2, 1)[0], left, ry + 78);
+  }
 
   // Footer.
   ctx.fillStyle = C.muted;

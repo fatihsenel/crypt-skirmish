@@ -108,7 +108,24 @@ const GEAR_POOL = [
   'periaptWounds',
 ];
 
-const RELIC_IDS = Object.keys(RELICS);
+export const GAUNTLET_RELICS = {
+  stormRod: {
+    name: 'Stormcaller Rod',
+    desc: 'Electrified water arcs up to 32 tiles and deals 3d6 lightning (+1d6 bonus).',
+  },
+  tinderbox: {
+    name: 'Tinderbox Charm',
+    desc: 'Every hero starts each room with +1 Oil Flask, and ignited grease/oil deals 3d6 fire.',
+  },
+  cryoLens: {
+    name: 'Cryo Lens',
+    desc: 'Ice Storm freezes connected water puddles (up to 16 tiles), and melting ice deals 1d6 steam damage to foes on it.',
+  },
+};
+
+export const ALL_RELICS = { ...RELICS, ...GAUNTLET_RELICS };
+
+const RELIC_IDS = Object.keys(ALL_RELICS);
 const PACT_IDS = Object.keys(PACTS);
 
 function pickFrom(rng, list) {
@@ -239,16 +256,16 @@ function makeGearCard(run, rng) {
   };
 }
 
-/** Build a Boss Relic card. */
+/** Build a Boss / Elemental Relic card. */
 function makeRelicCard(run, rng) {
   const pool = RELIC_IDS.filter((id) => !run.relics.includes(id));
   if (!pool.length) return null;
   const relicId = pickFrom(rng, pool);
-  const relic = RELICS[relicId];
+  const relic = ALL_RELICS[relicId];
   return {
     id: `relic:${relicId}`,
     kind: 'relic',
-    badge: 'Boss Relic',
+    badge: GAUNTLET_RELICS[relicId] ? 'Elemental Relic' : 'Boss Relic',
     title: relic.name,
     subtitle: 'Party-wide passive',
     desc: relic.desc,

@@ -4,8 +4,7 @@
 import '../styles/sandbox.css';
 import { Overlay } from './overlay.js';
 import { NODES, nodeName, DIFFICULTIES } from '../game/campaign.js';
-import { RELICS } from '../game/items.js';
-import { PACTS } from '../game/gauntlet.js';
+import { PACTS, ALL_RELICS } from '../game/gauntlet.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -107,11 +106,11 @@ export function openSandbox({ opener = null, onLaunch }) {
 
     <div>
       <div class="sb-section-head">
-        <h3>Boss Relics</h3>
+        <h3>Boss &amp; Elemental Relics</h3>
         <span class="sb-count" id="sb-relic-count">0 selected</span>
       </div>
       <div class="sb-grid">
-        ${Object.entries(RELICS).map(([id, r]) => `
+        ${Object.entries(ALL_RELICS).map(([id, r]) => `
           <label class="sb-tile relic" title="${esc(r.desc)}">
             <input type="checkbox" name="relic" value="${esc(id)}" />
             <span class="sb-tile-top">

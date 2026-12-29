@@ -346,6 +346,10 @@ export class Game extends Spellcasting {
     }
     // Rules 11: a Fighter's or Paladin's fighting style (the party record's, else the class's own).
     if (this.rules >= 11) for (const u of this.units) if (u.team === 'heroes' && !u.corpse) applyStyle(u, party?.[u.slot]?.style);
+    // Rules 16: Tinderbox Charm gives every hero +1 Oil Flask at the start of every fight.
+    if (this.rules >= 16 && this.relics.includes('tinderbox')) {
+      for (const u of this.units) if (u.team === 'heroes' && !u.corpse && !u.servant) u.oils = (u.oils ?? 0) + 1;
+    }
     // Rules 16: Cursed Pacts that alter hero stats or slots at fight start.
     if (this.rules >= 16 && this.pacts.size) {
       for (const u of this.units) {
@@ -2175,12 +2179,13 @@ export class Game extends Spellcasting {
   /** Rules 16: lightning hitting water arcs through connected water tiles. */
   electrifyWater(caster, tiles, exclude = new Set()) {
     if (this.rules < 16 || !this.grid.water.size) return null;
-    const puddle = connectedTiles(this.grid.water, tiles);
+    const rod = this.relics.includes('stormRod');
+    const puddle = connectedTiles(this.grid.water, tiles, rod ? 32 : 24);
     if (!puddle.length) return null;
     const keys = new Set(puddle.map((t) => t.key));
     const victims = this.units.filter((u) => u.alive && !u.flies && !exclude.has(u.id) && keys.has(key(u.x, u.z)));
     const dc = this.spellDC(caster);
-    const roll = victims.length ? rollExpr(ELECTRIFY_DAMAGE, { rng: this.rng }) : { rolls: [], bonus: 0, total: 0 };
+    const roll = victims.length ? rollExpr(rod ? '3d6' : ELECTRIFY_DAMAGE, { rng: this.rng }) : { rolls: [], bonus: 0, total: 0 };
     const saves = victims.length ? this.areaSaves(victims, dc, roll.total) : [];
     const ev = { kind: 'electrify', caster, tiles: puddle, dc, roll, saves };
     this.emit('elemental', ev);
@@ -2205,7 +2210,7 @@ export class Game extends Spellcasting {
         (this.fire ??= []).push({ by: caster, turns: BURN_TURNS, tiles: slickKeys });
         const victims = this.units.filter((u) => u.alive && !u.flies && slickKeys.has(key(u.x, u.z)));
         const dc = Math.max(SPILL_DC, this.spellDC(caster));
-        const roll = victims.length ? rollExpr(IGNITE_DAMAGE, { rng: this.rng }) : { rolls: [], bonus: 0, total: 0 };
+        const roll = victims.length ? rollExpr(this.relics.includes('tinderbox') ? '3d6' : IGNITE_DAMAGE, { rng: this.rng }) : { rolls: [], bonus: 0, total: 0 };
         const saves = victims.length ? this.areaSaves(victims, dc, roll.total) : [];
         const ev = { kind: 'ignite', caster, tiles: slick, dc, roll, saves };
         this.emit('elemental', ev);
@@ -2237,6 +2242,16 @@ export class Game extends Spellcasting {
         const ev = { kind: 'melt', caster, tiles: melted };
         this.emit('elemental', ev);
         events.push(ev);
+        if (this.relics.includes('cryoLens')) {
+          const mKeys = new Set(melted.map((t) => t.key));
+          const scalded = this.units.filter((u) => u.alive && u.team !== caster.team && mKeys.has(key(u.x, u.z)));
+          for (const u of scalded) {
+            const roll = rollExpr('1d6', { rng: this.rng });
+            this.cause = 'Cryo Lens steam';
+            this.via = 'fire';
+            this.applyDamage(u, roll.total, caster);
+          }
+        }
       }
     }
     // 3. Burn away webs/roots on restrained creatures hit by fire (+1d6 bonus fire damage)
@@ -2330,8 +2345,9 @@ export class Game extends Spellcasting {
   /** Rules 16: cold magic freezes water tiles into walkable black ice. */
   freezeWater(caster, tiles) {
     if (this.rules < 16 || !this.grid.water.size || !tiles?.length) return null;
+    const pool = this.relics.includes('cryoLens') ? connectedTiles(this.grid.water, tiles, 16) : tiles;
     const newly = [];
-    for (const t of tiles) {
+    for (const t of pool) {
       const k = key(t.x, t.z);
       if (this.grid.water.has(k) && !this.frozen.has(k)) {
         this.frozen.add(k);
