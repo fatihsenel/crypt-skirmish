@@ -1,0 +1,64 @@
+/* Mythic Raid Encounters modal (lazy-loaded with src/ui/raids.js) */
+
+.rd-card {
+  width: min(760px, calc(100vw - 28px));
+  max-height: min(88dvh, 760px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rd-item {
+  border-radius: 12px;
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(18, 16, 28, 0.88));
+  padding: 13px 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+
+.rd-item h3 {
+  margin: 0 0 3px;
+  font-family: var(--display, Cinzel, serif);
+  font-size: 16px;
+  color: #f6e7c1;
+}
+
+.rd-item p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(235, 224, 200, 0.8);
+}
+
+.rd-kicker {
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #34d399;
+}
+
+.rd-btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(240, 207, 123, 0.65);
+  background: rgba(240, 207, 123, 0.18);
+  color: #fff2cc;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .rd-item { flex-direction: column; align-items: flex-start; }
+}

@@ -1663,8 +1663,8 @@ export class Board {
     if (kind === 'lever') return this.addLever(x, z);
     if (kind === 'gong') return this.addGong(x, z);
     if (kind === 'captive') return this.addCaptive(x, z);
-    if (kind === 'floodgate' || kind === 'obelisk' || kind === 'shrine') {
-      const col = kind === 'floodgate' ? 0x38bdf8 : kind === 'obelisk' ? 0xa855f7 : 0xdc2626;
+    if (kind === 'floodgate' || kind === 'obelisk' || kind === 'shrine' || kind === 'phylactery') {
+      const col = kind === 'floodgate' ? 0x38bdf8 : kind === 'obelisk' ? 0xa855f7 : kind === 'phylactery' ? 0x10b981 : 0xdc2626;
       const plinth = new THREE.Mesh(
         new THREE.CylinderGeometry(0.28, 0.34, 0.22, 8),
         new THREE.MeshStandardMaterial({ color: 0x302b36, roughness: 0.75 }),
@@ -1673,12 +1673,12 @@ export class Board {
       const spire = new THREE.Mesh(
         kind === 'obelisk'
           ? new THREE.ConeGeometry(0.18, 0.95, 4)
-          : kind === 'shrine'
-            ? new THREE.OctahedronGeometry(0.22, 0)
+          : kind === 'shrine' || kind === 'phylactery'
+            ? new THREE.OctahedronGeometry(kind === 'phylactery' ? 0.26 : 0.22, 0)
             : new THREE.TorusGeometry(0.2, 0.055, 8, 16),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.75, metalness: 0.35, roughness: 0.3 }),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: kind === 'phylactery' ? 1.0 : 0.75, metalness: 0.35, roughness: 0.3 }),
       );
-      spire.position.set(x, kind === 'obelisk' ? 0.68 : 0.48, z);
+      spire.position.set(x, kind === 'obelisk' ? 0.68 : kind === 'phylactery' ? 0.62 : 0.48, z);
       parts.push(plinth, spire);
     } else if (kind === 'barrel' || kind === 'keg') {
       if (!kitPiece('barrel_small', 0.5, -0.12, -0.1)) box(0.5, 0.5, kind === 'keg' ? 0x8a2420 : 0x6b4a2c);

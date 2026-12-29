@@ -35,7 +35,7 @@ function ensurePanel() {
 }
 
 /** Update or hide the live Gauntlet / Boss Rush HUD pill during combat. */
-export function updateGauntletHud(run) {
+export function updateGauntletHud(run, { onAbandon } = {}) {
   if (typeof document === 'undefined') return;
   if (!run) {
     if (hudEl) hudEl.hidden = true;
@@ -64,7 +64,9 @@ export function updateGauntletHud(run) {
   hudEl.innerHTML = `<strong style="color:#f0cf7b;font-family:var(--display,Cinzel,serif);letter-spacing:0.04em">${esc(label)}</strong>`
     + `<span style="opacity:0.75">·</span><span>${score.toLocaleString()} pts</span>`
     + (mult > 1 ? `<span style="padding:1px 6px;border-radius:999px;background:#8f232344;color:#ffb8b8;font-weight:600">${mult.toFixed(2)}×</span>` : '')
-    + pactChips;
+    + pactChips
+    + (onAbandon ? '<button type="button" id="gt-hud-quit" title="Abandon Gauntlet run" style="margin-left:4px;padding:1px 6px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:#e9dec4;font-size:11px;cursor:pointer">✕ Quit</button>' : '');
+  if (onAbandon) hudEl.querySelector('#gt-hud-quit')?.addEventListener('click', () => onAbandon());
 }
 
 function pipsHtml(run) {
@@ -95,7 +97,7 @@ function partyBarHtml(run) {
 
 /** Open the 3-card Draft Gauntlet / Boss Rush choice overlay before a room. */
 export function openGauntletDraft(run, {
-  opener = null, onPick, onReroll, onAbandon, onLeaderboard, onBossRush, onSandbox, onCosmetics, onTalents, onTrials, onRuneforge, onSpire, onBounties, onExpeditions,
+  opener = null, onPick, onReroll, onAbandon, onLeaderboard, onBossRush, onSandbox, onCosmetics, onTalents, onTrials, onRuneforge, onSpire, onBounties, onExpeditions, onRace, onAnalytics, onRaids, onCompanions, onLegends, onArtifactSets, onProfiles, onSeasonPass,
 }) {
   const p = ensurePanel();
   const card = el.querySelector('.gt-card');
@@ -143,7 +145,15 @@ export function openGauntletDraft(run, {
         ${!isBossRush && run.step === 0 ? '<button type="button" data-action="bossRush">⚔ Boss Rush (6 Bosses)</button>' : ''}
         <button type="button" class="quiet" data-action="sandbox">Custom Sandbox</button>
         <button type="button" class="quiet" data-action="spire">🗼 Abyssal Spire</button>
+        <button type="button" class="quiet" data-action="raids">💀 Mythic Raids</button>
+        <button type="button" class="quiet" data-action="race">🏁 Race &amp; Chaos</button>
         <button type="button" class="quiet" data-action="trials">⚔ Champion Trials</button>
+        <button type="button" class="quiet" data-action="companions">🐾 Menagerie</button>
+        <button type="button" class="quiet" data-action="artifactSets">✦ Artifact Sets</button>
+        <button type="button" class="quiet" data-action="profiles">📋 Profiles</button>
+        <button type="button" class="quiet" data-action="seasonPass">🔥 Season Pass</button>
+        <button type="button" class="quiet" data-action="legends">🏆 Legends</button>
+        <button type="button" class="quiet" data-action="analytics">📊 Analytics</button>
         <button type="button" class="quiet" data-action="runeforge">◆ Runeforge</button>
         <button type="button" class="quiet" data-action="bounties">📜 Bounties</button>
         <button type="button" class="quiet" data-action="expeditions">🧭 Expeditions</button>
@@ -178,6 +188,24 @@ export function openGauntletDraft(run, {
     } else if (act === 'spire') {
       p.close();
       onSpire?.(ev.target);
+    } else if (act === 'raids') {
+      p.close();
+      onRaids?.(ev.target);
+    } else if (act === 'companions') {
+      onCompanions?.(ev.target);
+    } else if (act === 'artifactSets') {
+      onArtifactSets?.(ev.target);
+    } else if (act === 'profiles') {
+      onProfiles?.(ev.target);
+    } else if (act === 'seasonPass') {
+      onSeasonPass?.(ev.target);
+    } else if (act === 'legends') {
+      onLegends?.(ev.target);
+    } else if (act === 'race') {
+      p.close();
+      onRace?.(ev.target);
+    } else if (act === 'analytics') {
+      onAnalytics?.(ev.target);
     } else if (act === 'runeforge') {
       onRuneforge?.(ev.target);
     } else if (act === 'bounties') {

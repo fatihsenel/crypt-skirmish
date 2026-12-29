@@ -18,6 +18,14 @@ import { activeRunesMap, grantRuneshards } from './game/runeforge.js';
 import { recordSpireClear, submitSpireFloor } from './game/spire.js';
 import { recordBountyFight } from './game/bounties.js';
 import { analyzeFight } from './game/tacticalReview.js';
+import { buildBattleAnalytics, saveLastAnalytics } from './game/analytics.js';
+import { spireFloorPlan } from './game/spire.js';
+import { raidById, applyMythicRaid, recordRaidClear } from './game/raids.js';
+import { loadCompanions, COMPANIONS } from './game/companions.js';
+import { recordLegendFight, prestigeBonusMap } from './game/legends.js';
+import { loadAwakenedRelics } from './game/artifactSets.js';
+import { pickBanter } from './game/banter.js';
+import { grantSeasonXp } from './game/seasonPass.js';
 import { SYNCHRO_BURSTS } from './game/synchro.js';
 import { WEATHERS } from './game/weather.js';
 import { TRIALS_ARENA, applyGhostOpponent } from './game/trials.js';
@@ -223,6 +231,12 @@ let activeWeather = 'none';
 let activeSpire = null;
 /** Live 3D weather particle controller (render/weather.js), else null. */
 let weatherVfx = null;
+/** Active Chaos Wheel toggle for Seeded Race / Chaos Mode. */
+let activeChaos = false;
+/** Active Mythic Raid encounter, else null. */
+let activeRaid = null;
+/** Live 3D Crypt Companion controller (render/companionVfx.js), else null. */
+let companionVfx = null;
 /** ?level=N&seed=S: the test fight's dice, for the same fight every time (the first fight only). */
 let testSeed = new URLSearchParams(location.search).has('level') && new URLSearchParams(location.search).has('seed')
   ? Number(new URLSearchParams(location.search).get('seed')) >>> 0 : null;
@@ -251,7 +265,7 @@ let kills = [];
 let overviewBack = null;
 let undoState = null; // { undo, unit }: the last move, while it can still be taken back (see undoMove)
 let fightTicket = 0; // the latest fight asked for while its figures were loading
-const levelFor = (id) => (id === 'trials' ? TRIALS_ARENA : levelOf(id));
+const levelFor = (id) => (id === 'trials' ? TRIALS_ARENA : raidById(id)?.arena ?? levelOf(id));
 const roomFiles = (id, party) => {
   const lv = levelFor(id);
   const files = new Set(filesForRoom(lv.rows, party, lv));
@@ -666,6 +680,7 @@ function openTrialsModal(opener = null) {
       nodeId = 'trials';
       camp.hide();
       import('./ui/gauntlet.js').then((u) => u.updateGauntletHud(null)).catch(() => {});
+  import('./ui/synchro.js').then((m) => m.updateMomentumHud(null)).catch(() => {});
       newGame();
     },
   }));
@@ -688,6 +703,118 @@ function openExpeditionsModal(opener = null) {
   import('./ui/expeditions.js').then((m) => m.openExpeditions({ opener }));
 }
 
+/** Open the lazy-loaded Battle Analytics & HP-Swing Chart modal. */
+function openAnalyticsModal(opener = null, data = null) {
+  sfx.ui();
+  import('./ui/analytics.js').then((m) => m.openAnalytics({ opener, data }));
+}
+
+/** Open the lazy-loaded Mythic Raid Encounters modal. */
+function openRaidsModal(opener = null) {
+  sfx.ui();
+  import('./ui/raids.js').then((m) => m.openRaidsModal({
+    opener,
+    onEnter: (raid) => {
+      sfx.pactSeal();
+      saving = false;
+      daily = null;
+      challenge = null;
+      gauntlet = null;
+      activeGhost = null;
+      activeSpire = null;
+      activeChaos = false;
+      activeRaid = raid;
+      activeWeather = raid.weather || 'none';
+      sandboxPacts = [];
+      const base = newCampaign('normal');
+      for (const code of Object.keys(base.party)) {
+        base.party[code].level = raid.level;
+        const fresh = restedHero(code, base.party[code]);
+        base.party[code].hp = fresh.maxHp;
+        base.party[code].slots = { ...fresh.slots };
+        base.party[code].oils = 1;
+        base.party[code].flasks = 1;
+      }
+      campaign = { ...base, relics: [] };
+      nodeId = raid.arena.id;
+      camp.hide();
+      import('./ui/gauntlet.js').then((u) => u.updateGauntletHud(null)).catch(() => {});
+      newGame();
+    },
+  }));
+}
+
+/** Open the lazy-loaded 3D Crypt Companions ("Party Menagerie") modal. */
+function openCompanionsModal(opener = null) {
+  sfx.ui();
+  import('./ui/companions.js').then((m) => m.openCompanionsModal({ opener }));
+}
+
+/** Open the lazy-loaded Hall of Legends (Class Prestige) modal. */
+function openLegendsModal(opener = null) {
+  sfx.ui();
+  import('./ui/legends.js').then((m) => m.openLegendsModal({ opener }));
+}
+
+/** Open the lazy-loaded Artifact Sets & Awakening modal. */
+function openArtifactSetsModal(opener = null) {
+  sfx.ui();
+  import('./ui/artifactSets.js').then((m) => m.openArtifactSetsModal({ opener }));
+}
+
+/** Open the lazy-loaded Warband Build Profiles modal. */
+function openProfilesModal(opener = null) {
+  sfx.ui();
+  import('./ui/profiles.js').then((m) => m.openProfilesModal({ opener }));
+}
+
+/** Open the lazy-loaded Season of Embers Mastery Track modal. */
+function openSeasonPassModal(opener = null) {
+  sfx.ui();
+  import('./ui/seasonPass.js').then((m) => m.openSeasonPassModal({ opener }));
+}
+
+/** Open the lazy-loaded Seeded Race & Chaos Wheel modal. */
+function openRaceModal(opener = null) {
+  sfx.ui();
+  import('./ui/race.js').then((m) => m.openRaceModal({
+    opener,
+    onLaunch: ({ mode, seed, chaos }) => {
+      sfx.pactSeal();
+      activeChaos = !!chaos;
+      testSeed = seed;
+      if (mode === 'spire') {
+        const plan = spireFloorPlan(1, weekKey());
+        saving = false;
+        daily = null;
+        challenge = null;
+        gauntlet = null;
+        activeGhost = null;
+  activeRaid = null;
+  if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
+        activeSpire = plan;
+        activeWeather = plan.weather || 'none';
+        sandboxPacts = [...plan.pacts];
+        const base = newCampaign('normal');
+        for (const code of Object.keys(base.party)) {
+          base.party[code].level = plan.partyLevel;
+          const fresh = restedHero(code, base.party[code]);
+          base.party[code].hp = fresh.maxHp;
+          base.party[code].slots = { ...fresh.slots };
+          base.party[code].oils = 1;
+          base.party[code].flasks = 1;
+        }
+        campaign = { ...base, tier: plan.tier, relics: [] };
+        nodeId = plan.nodeId;
+        camp.hide();
+        newGame();
+      } else {
+        startGauntlet(null, true, 'gauntlet', seed);
+      }
+    },
+  }));
+}
+
 /** Open the lazy-loaded Abyssal Spire modal. */
 function openSpireModal(opener = null) {
   sfx.ui();
@@ -701,6 +828,8 @@ function openSpireModal(opener = null) {
       challenge = null;
       gauntlet = null;
       activeGhost = null;
+  activeRaid = null;
+  if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
       activeSpire = plan;
       activeWeather = plan.weather || 'none';
       sandboxPacts = [...plan.pacts];
@@ -718,6 +847,7 @@ function openSpireModal(opener = null) {
       nodeId = plan.nodeId;
       camp.hide();
       import('./ui/gauntlet.js').then((u) => u.updateGauntletHud(null)).catch(() => {});
+  import('./ui/synchro.js').then((m) => m.updateMomentumHud(null)).catch(() => {});
       newGame();
     },
   }));
@@ -850,6 +980,8 @@ function openSandboxModal(opener = null) {
       challenge = null;
       gauntlet = null;
       activeGhost = null;
+  activeRaid = null;
+  if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
       activeSpire = null;
       activeWeather = weather || 'none';
       sandboxPacts = [...pacts];
@@ -867,13 +999,14 @@ function openSandboxModal(opener = null) {
       nodeId = room;
       camp.hide();
       import('./ui/gauntlet.js').then((u) => u.updateGauntletHud(null)).catch(() => {});
+  import('./ui/synchro.js').then((m) => m.updateMomentumHud(null)).catch(() => {});
       newGame();
     },
   }));
 }
 
 /** Draft Gauntlet / Boss Rush: 5-room roguelike (or 6-boss Boss Rush) with 3-card drafts & Cursed Pacts. */
-async function startGauntlet(opener = null, fresh = false, variant = 'gauntlet') {
+async function startGauntlet(opener = null, fresh = false, variant = 'gauntlet', forcedSeed = null) {
   sfx.ui();
   $loading.hidden = false;
   const [gt, ui] = await Promise.all([import('./game/gauntlet.js'), import('./ui/gauntlet.js')]);
@@ -882,17 +1015,26 @@ async function startGauntlet(opener = null, fresh = false, variant = 'gauntlet')
   daily = null;
   challenge = null;
   sandboxPacts = [];
+  if (!forcedSeed) activeChaos = false;
   const saved = !fresh ? gt.loadGauntlet() : null;
+  const runSeed = forcedSeed ?? newSeed();
   gauntlet = (saved && (variant === 'gauntlet' || saved.variant === variant))
     ? saved
-    : (variant === 'bossRush' ? gt.newBossRush(newSeed()) : gt.newGauntlet(newSeed()));
+    : (variant === 'bossRush' ? gt.newBossRush(runSeed) : gt.newGauntlet(runSeed));
   gt.saveGauntlet(gauntlet);
 
   const launchRoom = () => {
     campaign = { ...newCampaign('normal'), party: structuredClone(gauntlet.party), relics: [...gauntlet.relics], ...(gauntlet.overdrive && { tier: gauntlet.overdrive }) };
     nodeId = gauntlet.rooms[gauntlet.roomIndex];
     camp.hide();
-    ui.updateGauntletHud(gauntlet);
+    ui.updateGauntletHud(gauntlet, {
+      onAbandon: () => {
+        gt.clearGauntlet();
+        gauntlet = null;
+        ui.updateGauntletHud(null);
+        backToTitle();
+      },
+    });
     newGame();
   };
 
@@ -915,6 +1057,14 @@ async function startGauntlet(opener = null, fresh = false, variant = 'gauntlet')
       onBossRush: (b) => startGauntlet(b, true, 'bossRush'),
       onSandbox: (b) => openSandboxModal(b),
       onSpire: (b) => openSpireModal(b),
+      onRaids: (b) => openRaidsModal(b),
+      onCompanions: (b) => openCompanionsModal(b),
+      onArtifactSets: (b) => openArtifactSetsModal(b),
+      onProfiles: (b) => openProfilesModal(b),
+      onSeasonPass: (b) => openSeasonPassModal(b),
+      onLegends: (b) => openLegendsModal(b),
+      onRace: (b) => openRaceModal(b),
+      onAnalytics: (b) => openAnalyticsModal(b),
       onRuneforge: (b) => openRuneforgeModal(b),
       onBounties: (b) => openBountiesModal(b),
       onExpeditions: (b) => openExpeditionsModal(b),
@@ -942,8 +1092,11 @@ function backToTitle() {
   gauntlet = null;
   sandboxPacts = [];
   activeGhost = null;
+  activeRaid = null;
+  if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
   minimap?.setOpen(false);
   import('./ui/gauntlet.js').then((u) => u.updateGauntletHud(null)).catch(() => {});
+  import('./ui/synchro.js').then((m) => m.updateMomentumHud(null)).catch(() => {});
   if (coop) { // out of the room too
     coop = null;
     lobby.leave(true);
@@ -1603,8 +1756,35 @@ function startFight(resume, watch = null) {
   const talents = !from && rules >= 17 ? loadTalents() : null;
   const runes = !from && rules >= 18 ? activeRunesMap() : null;
   const weather = !from && rules >= 18 ? activeWeather : 'none';
-  game = new Game(level, { party, difficulty: runDifficulty(difficulty, tier), rng: seeded(seed), relics, bonds, rules, scout, pacts: gauntlet?.pacts ?? sandboxPacts, talents, runes, weather });
+  const chaos = !from && rules >= 20 ? activeChaos : false;
+  const companion = !from && rules >= 21 ? loadCompanions().active : null;
+  const prestige = !from && rules >= 21 ? prestigeBonusMap() : null;
+  const awakened = !from && rules >= 22 ? loadAwakenedRelics() : [];
+  game = new Game(level, { party, difficulty: runDifficulty(difficulty, tier), rng: seeded(seed), relics, bonds, rules, scout, pacts: gauntlet?.pacts ?? sandboxPacts, talents, runes, weather, chaos, companion, prestige, awakened });
   if (activeGhost && nodeId === 'trials') applyGhostOpponent(game, activeGhost);
+  if (activeRaid && nodeId === activeRaid.arena.id) applyMythicRaid(game, activeRaid);
+  if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
+  if (game.companion) {
+    const cId = game.companion;
+    import('./render/companionVfx.js').then((m) => {
+      if (game?.companion === cId) {
+        companionVfx = m.createCompanionVfx(stage, cId, () => {
+          const lead = game?.units?.find((u) => u.team === 'heroes' && u.alive && !u.servant);
+          return lead ? { x: lead.x, z: lead.z } : null;
+        });
+      }
+    }).catch(() => {});
+  }
+  game.on('companion', (ev) => {
+    const meta = COMPANIONS[ev.companion];
+    if (ev.tempHp) {
+      hud.log(`${meta?.icon ?? '⚙'} ${meta?.name} shields ${ev.target.name} (+${ev.tempHp} Temp HP).`, 'heal');
+      floatText(stage.scene, ev.target.x, 1.5, ev.target.z, `+${ev.tempHp} Ward`, meta?.hex ?? '#f0cf7b');
+    } else if (ev.target && ev.damage) {
+      hud.log(`${meta?.icon ?? '🔥'} ${meta?.name} strikes ${ev.target.name} for ${ev.damage} damage!`, 'hit');
+      floatText(stage.scene, ev.target.x, 1.5, ev.target.z, `${meta?.icon ?? '🔥'} -${ev.damage}`, meta?.hex ?? '#ff8a3d');
+    }
+  });
   if (weatherVfx) { weatherVfx.dispose(); weatherVfx = null; }
   if (game.weather && game.weather !== 'none') {
     const wId = game.weather;
@@ -1660,6 +1840,17 @@ function startFight(resume, watch = null) {
     hud.log(`🪨 Stone column shatters into rubble!${hits?.length ? ` (${hits.length} caught in blast)` : ''}`, 'hit');
     floatText(stage.scene, x, 1.5, z, '🪨 SHATTER!', '#f0cf7b');
   });
+  game.on('chaos', ({ event }) => {
+    sfx.pactSeal();
+    hud.log(`🎡 CHAOS WHEEL: ${event.icon} ${event.name} — ${event.desc}`, 'hit');
+    const c = game.current;
+    if (c) floatText(stage.scene, c.x, 2.0, c.z, `🎡 ${event.name}!`, event.color ?? '#c084fc');
+    if (event.id === 'bloodMoon' && !weatherVfx) {
+      import('./render/weatherVfx.js').then((m) => {
+        if (game?.weather === 'bloodmoon') weatherVfx = m.createWeatherVfx(stage, 'bloodmoon', game.grid.width, game.grid.height);
+      }).catch(() => {});
+    }
+  });
   game.versus = !!(coop && !coop.run && coop.fight?.versus); // Versus: a player commands the monsters (replay.js aiTurn)
   fight = daily || challenge || watch || coop || gauntlet || sandboxPacts.length || activeGhost ? null : { node: nodeId, seed, ...ru, log: [], check: null, explored: [], seen: [], ...sc, ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }) };
   if (!watch) record = { node: nodeId, seed, ...ru, ...sc, party: structuredClone(party), difficulty, ...(tier && { tier }), ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }), log: resume ? [...resume.log] : [] };
@@ -1684,6 +1875,10 @@ function startFight(resume, watch = null) {
     if (r.attacker.team !== 'heroes' || !r.hit) return;
     feats.maxHit = Math.max(feats.maxHit, r.damage ?? 0);
     if (r.sneak) feats.sneaks++;
+    if (r.crit) {
+      const quip = pickBanter('crit', r.attacker.cls);
+      if (quip) hud.log(`💬 ${r.attacker.name}: "${quip}"`, 'info');
+    }
   });
   // A Relentless elite finished in the round it clung on at 1 HP.
   let clung = null;
@@ -2608,6 +2803,7 @@ async function checkGameOver() {
     if (won) {
       unlock('room', { game, node: nodeId, feats });
       grantRuneshards(15);
+      grantSeasonXp(40);
     }
     if (gauntlet.phase === 'draft') {
       gt.saveGauntlet(gauntlet);
@@ -2632,6 +2828,14 @@ async function checkGameOver() {
           },
           onSandbox: (b) => openSandboxModal(b),
           onSpire: (b) => openSpireModal(b),
+          onRaids: (b) => openRaidsModal(b),
+          onCompanions: (b) => openCompanionsModal(b),
+          onArtifactSets: (b) => openArtifactSetsModal(b),
+          onProfiles: (b) => openProfilesModal(b),
+          onSeasonPass: (b) => openSeasonPassModal(b),
+          onLegends: (b) => openLegendsModal(b),
+          onRace: (b) => openRaceModal(b),
+          onAnalytics: (b) => openAnalyticsModal(b),
           onRuneforge: (b) => openRuneforgeModal(b),
           onBounties: (b) => openBountiesModal(b),
           onExpeditions: (b) => openExpeditionsModal(b),
@@ -2703,9 +2907,15 @@ async function checkGameOver() {
       synchros: game.synchrosUsed ?? 0,
       slainCodes,
     });
+    recordLegendFight(game);
   }
   if (game.over === 'victory') {
-    grantRuneshards(activeSpire || activeGhost ? 25 : 15);
+    grantRuneshards(activeRaid ? activeRaid.rewardShards : (activeSpire || activeGhost ? 25 : 15));
+    grantSeasonXp(activeRaid ? 100 : activeGhost ? 75 : activeSpire ? 60 : 40);
+    if (activeRaid) {
+      recordRaidClear(activeRaid.id);
+      activeRaid = null;
+    }
     if (activeSpire) {
       const cleared = activeSpire.floor;
       recordSpireClear(cleared);
@@ -2753,16 +2963,20 @@ async function checkGameOver() {
   {
     const statsEl = document.getElementById('banner-stats');
     if (statsEl && record && !replay) {
+      const snap = saveLastAnalytics(buildBattleAnalytics(game, feats));
       const review = analyzeFight(game, record, feats);
       statsEl.hidden = false;
       const box = document.createElement('div');
       box.className = 'tactical-review';
       box.style.cssText = 'margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(18,16,28,0.75);border:1px solid rgba(240,207,123,0.28);text-align:left;font-size:12px;color:rgba(235,224,200,0.88)';
-      box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px">`
+      box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap">`
         + `<strong style="color:#f0cf7b;font-family:var(--display,Cinzel,serif)">Tactical Breakdown · Turning Point: Round ${review.turningRound}</strong>`
+        + `<span style="display:flex;gap:6px">`
+        + `<button type="button" id="open-battle-analytics" style="padding:3px 9px;border-radius:6px;border:1px solid rgba(96,200,255,0.55);background:rgba(56,189,248,0.16);color:#cceeff;font-size:11.5px;font-weight:600;cursor:pointer">📊 Analytics</button>`
         + (record.log?.length ? `<button type="button" id="retry-turning-point" style="padding:3px 9px;border-radius:6px;border:1px solid rgba(240,207,123,0.55);background:rgba(240,207,123,0.16);color:#fff2cc;font-size:11.5px;font-weight:600;cursor:pointer">⚡ Retry From Round ${review.turningRound}</button>` : '')
-        + `</div><ul style="margin:0;padding-left:16px;line-height:1.45">${review.tips.map((t) => `<li>${t}</li>`).join('')}</ul>`;
+        + `</span></div><ul style="margin:0;padding-left:16px;line-height:1.45">${review.tips.map((t) => `<li>${t}</li>`).join('')}</ul>`;
       statsEl.append(box);
+      box.querySelector('#open-battle-analytics')?.addEventListener('click', (ev) => openAnalyticsModal(ev.currentTarget, snap));
       box.querySelector('#retry-turning-point')?.addEventListener('click', () => {
         const idx = review.turningPointIndex;
         startReplay(record);
@@ -3043,7 +3257,10 @@ mountReplayTheater({
   },
 });
 
-stage.tickers.add((dt) => { if (weatherVfx) weatherVfx.tick(dt); });
+stage.tickers.add((dt) => {
+  if (weatherVfx) weatherVfx.tick(dt);
+  if (companionVfx) companionVfx.tick(dt);
+});
 
 /** A hero's turn as it was played: the commands the player gave, one after another. */
 async function replayHeroTurn(unit) {

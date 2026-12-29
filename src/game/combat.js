@@ -12,6 +12,8 @@ import { RULES, ELITE_TRAITS, ELITE_REGEN, ELITE_BARBS, eliteTrait } from './eli
 import { bondKey, cleanBonds, isBonded } from './bonds.js';
 import { connectedTiles, breakableOn, ELECTRIFY_DAMAGE, IGNITE_DAMAGE, WEB_BURN_DAMAGE, KEG_DAMAGE, KEG_DC, OIL_RANGE, OIL_DC } from './elements.js';
 import { activeTalentsFor } from './talents.js';
+import { rollChaosEvent } from './chaosRace.js';
+import { activeArtifactSets } from './artifactSets.js';
 
 // Kept apart (elites.js) so the title's code doesn't carry the rules engine.
 export { RULES, ELITE_TRAITS, ELITE_REGEN, ELITE_BARBS, eliteTrait };
@@ -159,11 +161,12 @@ export class Game extends Spellcasting {
    * @param party  hero state from the previous level, keyed by hero slot (F W R C)
    */
   /** senses: false makes every monster aware from the start (the old behaviour). */
-  constructor(level, { rng = Math.random, party = null, senses = true, difficulty = null, relics = [], bonds = null, rules = RULES, scout = null, pacts = [], talents = null, weather = 'none', runes = null } = {}) {
+  constructor(level, { rng = Math.random, party = null, senses = true, difficulty = null, relics = [], bonds = null, rules = RULES, scout = null, pacts = [], talents = null, weather = 'none', runes = null, chaos = false, companion = null, prestige = null, awakened = [] } = {}) {
     super();
     // Which rules the fight is played by (see RULES): a saved fight, replay or link keeps its own.
     this.rules = rules;
     this.levelId = String(level.id ?? '');
+    this.levelName = String(level.name ?? level.id ?? '');
     this.relics = [...relics]; // the run's boss relics (items.js RELICS)
     // Rules 16: Draft Gauntlet Cursed Pacts active for this fight.
     this.pacts = new Set(this.rules >= 16 && Array.isArray(pacts) ? pacts : []);
@@ -177,6 +180,14 @@ export class Game extends Spellcasting {
     this.hazards = [];
     this.synchrosUsed = 0;
     this.shrinesUsed = 0;
+    // Rules 20: Optional Chaos Wheel twists every 2 rounds (Seeded Race / Chaos Mode).
+    this.chaos = this.rules >= 20 && Boolean(chaos);
+    // Rules 21: Floating 3D Crypt Companion & Class Prestige HP bonuses.
+    this.companion = this.rules >= 21 && companion ? companion : null;
+    this.prestige = this.rules >= 21 && prestige ? prestige : null;
+    // Rules 22: Active 2-piece Artifact Sets & Awakened (+1) Relics.
+    this.artifactSets = new Set(this.rules >= 22 ? activeArtifactSets(this.relics) : []);
+    this.awakened = new Set(this.rules >= 22 && Array.isArray(awakened) ? awakened : []);
     // Rules 15: the camp's scouting (roomGoals.js): 'ambush' (the heroes go first) or 'alert' (the room starts awake).
     this.scout = rules >= 15 && (scout === 'ambush' || scout === 'alert') ? scout : null;
     this.bonds = cleanBonds(bonds); // rules 14: forged hero bonds from the campaign
@@ -427,6 +438,26 @@ export class Game extends Spellcasting {
         if (rune === 'bastion') u.tempHp = Math.max(u.tempHp ?? 0, 6);
       }
     }
+    // Rules 21: Class Prestige HP bonuses from Hall of Legends.
+    if (this.rules >= 21 && this.prestige) {
+      for (const u of this.units) {
+        if (u.team !== 'heroes' || u.corpse || u.servant) continue;
+        const hpBonus = Number(this.prestige[u.cls] ?? 0);
+        if (hpBonus > 0) { u.maxHp += hpBonus; u.hp += hpBonus; }
+      }
+    }
+    // Rules 22: Artifact Set 2-piece start-of-fight bonuses & Awakened (+1) relic bonus.
+    if (this.rules >= 22 && (this.artifactSets.size || this.awakened.size)) {
+      if (this.artifactSets.has('stormlord')) this.momentum = Math.min(100, this.momentum + 10);
+      const awakenedCount = this.relics.filter((id) => this.awakened.has(id)).length;
+      for (const u of this.units) {
+        if (u.team !== 'heroes' || u.corpse || u.servant) continue;
+        if (this.artifactSets.has('cinder')) u.oils = (u.oils ?? 0) + 1;
+        if (this.artifactSets.has('frostspire')) u.tempHp = Math.max(u.tempHp ?? 0, 8);
+        if (this.artifactSets.has('crimson')) { u.maxHp += 10; u.hp += 10; }
+        if (awakenedCount > 0) u.tempHp = Math.max(u.tempHp ?? 0, awakenedCount * 3);
+      }
+    }
     // Rules 16: Cursed Pacts that alter hero stats or slots at fight start.
     if (this.rules >= 16 && this.pacts.size) {
       for (const u of this.units) {
@@ -602,7 +633,8 @@ export class Game extends Spellcasting {
     const pact = this?.rules >= 16 && unit.team === 'heroes' && isWeapon(attack) && this.pacts?.has('glassEdge') ? 3 : 0;
     const runeDmg = this?.rules >= 18 && unit.team === 'heroes' && ((isWeapon(attack) && unit.rune === 'frostbite') || unit.rune === 'embercore') ? 2 : 0;
     const weatherDmg = this?.rules >= 18 && ((this.weather === 'bloodmoon' && isMelee(attack)) || (this.weather === 'ashfall' && attack.projectile === 'fire')) ? 2 : 0;
-    return abilityMod(unit.stats[attack.stat]) + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + dueling + ogre + rage + pact + chainRes + runeDmg + weatherDmg;
+    const setDmg = this?.rules >= 22 && unit.team === 'heroes' && (this.artifactSets?.has('stormlord') || this.artifactSets?.has('cinder')) ? 2 : 0;
+    return abilityMod(unit.stats[attack.stat]) + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + dueling + ogre + rage + pact + chainRes + runeDmg + weatherDmg + setDmg;
   }
 
   acOf(unit) {
@@ -619,8 +651,9 @@ export class Game extends Spellcasting {
       if (unit.talents.has('shadowReflex') && (this.round ?? 1) <= 1) talent += 2;
     }
     const runeAc = this?.rules >= 18 && unit.rune === 'bastion' ? 1 : 0;
+    const setAc = this?.rules >= 22 && unit.team === 'heroes' && this.artifactSets?.has('frostspire') ? 1 : 0;
     return base + (unit.acBonus ?? 0) + (unit.shielded ? 5 : 0) + (unit.faithFrom ? 2 : 0)
-      + (this?.bulwarked(unit) ? 1 : 0) + (this?.bondedGuard(unit) ? 1 : 0) + pact + talent + runeAc; // (`this` null: out of a fight, unitCard.js)
+      + (this?.bulwarked(unit) ? 1 : 0) + (this?.bondedGuard(unit) ? 1 : 0) + pact + talent + runeAc + setAc; // (`this` null: out of a fight, unitCard.js)
   }
 
   /** Rules 14, Shield of Comrades: +1 AC while standing adjacent to a conscious bonded partner. */
@@ -1345,6 +1378,9 @@ export class Game extends Spellcasting {
       && Object.values(SPELLS).some((sp) => sp.radiant && sp.name === this.cause)) {
       this.emit('vulnerable', { unit: target, extra: amount });
       amount *= 2;
+    }
+    if (this.rules >= 21 && target.boss && target.team === 'monsters' && amount > 0 && this.cause !== 'Phylactery Backlash' && this.hasActivePhylactery()) {
+      amount = Math.max(1, Math.floor(amount * 0.5));
     }
     if (this.rules >= 16 && this.pacts?.size && amount > 0) {
       if (target.team === 'heroes' && source?.team === 'monsters') {
@@ -2453,12 +2489,12 @@ export class Game extends Spellcasting {
     if (this.over) return 'The battle is over';
     if (this.rules < 17) return 'This fight began before shrines';
     const prop = this.grid.props.get(key(x, z));
-    if (!prop || !['floodgate', 'obelisk', 'shrine'].includes(prop.kind)) return 'No shrine or floodgate here';
+    if (!prop || !['floodgate', 'obelisk', 'shrine', 'phylactery'].includes(prop.kind)) return 'No shrine or floodgate here';
     if (unit.team !== 'heroes') return 'Only heroes can activate this';
     if (prop.used) return 'Already activated this fight';
     if (gridDistance(unit, prop) > 1) return 'Move next to it to activate';
     if (prop.kind === 'floodgate' && unit.interacted) return 'Already interacted with something this turn';
-    if (prop.kind === 'obelisk' && unit.actionUsed) return 'Action already used this turn';
+    if ((prop.kind === 'obelisk' || prop.kind === 'phylactery') && unit.actionUsed) return 'Action already used this turn';
     if (prop.kind === 'shrine' && unit.bonusUsed) return 'Bonus action already used this turn';
     return null;
   }
@@ -2471,6 +2507,22 @@ export class Game extends Spellcasting {
     this.shrinesUsed++;
     if (this.rules >= 19) this.addMomentum(20, 'shrine');
     this.reveal(unit, 'attack');
+    if (prop.kind === 'phylactery') {
+      unit.actionUsed = true;
+      this.grid.props.delete(key(x, z));
+      const left = [...this.grid.props.values()].filter((p) => p.kind === 'phylactery' && !p.used).length;
+      const bosses = left === 0 ? this.units.filter((u) => u.alive && u.team === 'monsters' && u.boss) : [];
+      const backlash = bosses.length ? rollExpr('3d6', { rng: this.rng }) : null;
+      const result = { ok: true, kind: 'shrine', shrine: 'phylactery', unit, x, z, remaining: left, backlash, bosses };
+      this.emit('shrine', result);
+      if (backlash) {
+        this.cause = 'Phylactery Backlash';
+        this.via = 'arcane';
+        for (const b of bosses) this.applyDamage(b, backlash.total, unit);
+      }
+      this.updateAwareness();
+      return result;
+    }
     if (prop.kind === 'floodgate') {
       unit.interacted = true;
       const tiles = areaTiles(this.grid, { x, z }, 2).filter((t) => !this.grid.isSolid(t.x, t.z) && !this.grid.links.has(key(t.x, t.z)));
@@ -3838,6 +3890,14 @@ export class Game extends Spellcasting {
       this.bossHazardsTick();
       if (this.over) return;
     }
+    if (this.rules >= 20 && this.chaos && this.round % 2 === 0) {
+      this.chaosTick();
+      if (this.over) return;
+    }
+    if (this.rules >= 21 && this.companion) {
+      this.companionTick();
+      if (this.over) return;
+    }
     const c = this.captive;
     if (c && !c.freed && !c.lost && c.until && this.round > c.until) {
       c.lost = true;
@@ -4038,6 +4098,120 @@ export class Game extends Spellcasting {
     const hazard = { name: `${boss.name}'s Siege Ruin`, dice: '2d6', by: boss, tiles };
     this.hazards.push(hazard);
     this.emit('hazardTelegraph', { hazard });
+  }
+
+  /** Rules 20: Chaos Wheel twist triggered every 2 rounds when Chaos Mode is enabled. */
+  chaosTick() {
+    const ev = rollChaosEvent(this.rng);
+    const placed = [];
+    const openSpots = () => {
+      const out = [];
+      for (let z = 1; z < this.grid.height - 1; z++) {
+        for (let x = 1; x < this.grid.width - 1; x++) {
+          const k = key(x, z);
+          if (!this.grid.isSolid(x, z) && !this.grid.props.has(k) && !this.unitAt(x, z) && !this.grid.chasms.has(k)) {
+            out.push({ x, z });
+          }
+        }
+      }
+      return out;
+    };
+    if (ev.id === 'rainOfKegs') {
+      const spots = openSpots();
+      for (let i = 0; i < 2 && spots.length; i++) {
+        const pick = spots.splice(Math.floor(this.rng() * spots.length), 1)[0];
+        this.grid.props.set(key(pick.x, pick.z), { x: pick.x, z: pick.z, kind: 'keg', cover: 'half' });
+        placed.push(pick);
+      }
+    } else if (ev.id === 'bloodMoon') {
+      this.weather = 'bloodmoon';
+    } else if (ev.id === 'doubleMomentum') {
+      this.addMomentum(50, 'chaos');
+    } else if (ev.id === 'shrineSurge') {
+      const spots = openSpots();
+      if (spots.length) {
+        const pick = spots[Math.floor(this.rng() * spots.length)];
+        this.grid.props.set(key(pick.x, pick.z), { x: pick.x, z: pick.z, kind: 'obelisk', cover: 'half', used: false });
+        placed.push(pick);
+      }
+    } else if (ev.id === 'galeWinds') {
+      for (const u of this.units) if (u.team === 'heroes' && u.alive && !u.servant) u.speed = (u.speed ?? 6) + 3;
+    }
+    this.emit('chaos', { event: ev, round: this.round, placed });
+    return ev;
+  }
+
+  /** Rules 21: true while any unshattered Mythic Raid Phylactery Pillar shields the bosses. */
+  hasActivePhylactery() {
+    if (this.rules < 21) return false;
+    for (const p of this.grid.props.values()) if (p.kind === 'phylactery' && !p.used) return true;
+    return false;
+  }
+
+  /** Rules 21: per-round automatic tactical assist from the equipped 3D Crypt Companion. */
+  companionTick() {
+    const heroes = this.units.filter((u) => u.alive && u.team === 'heroes' && !u.servant);
+    if (!heroes.length) return null;
+    const foes = this.units.filter((u) => u.alive && u.team === 'monsters' && !u.unaware && !u.hidden);
+    if (this.companion === 'clockworkBeetle') {
+      const hurt = [...heroes].sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
+      hurt.tempHp = Math.max(hurt.tempHp ?? 0, 4);
+      const res = { companion: 'clockworkBeetle', target: hurt, tempHp: 4 };
+      this.emit('companion', res);
+      return res;
+    }
+    if (this.companion === 'shadowRaven') {
+      this.addMomentum(10, 'companion');
+      const target = foes.length ? [...foes].sort((a, b) => a.hp - b.hp)[0] : null;
+      const dmg = target ? rollDice(1, 4, this.rng).total : 0;
+      const res = { companion: 'shadowRaven', target, damage: dmg, momentum: 10 };
+      this.emit('companion', res);
+      if (target && dmg) {
+        this.cause = 'Shadow Raven';
+        this.via = 'companion';
+        this.applyDamage(target, dmg, heroes[0]);
+      }
+      return res;
+    }
+    if (!foes.length) return null;
+    const target = [...foes].sort((a, b) => gridDistance(heroes[0], a) - gridDistance(heroes[0], b))[0];
+    if (this.companion === 'frostWisp') {
+      const dmg = rollDice(1, 4, this.rng).total;
+      target.speed = Math.max(2, (target.speed ?? 6) - 2);
+      const res = { companion: 'frostWisp', target, damage: dmg };
+      this.emit('companion', res);
+      this.cause = 'Frost Wisp';
+      this.via = 'cold';
+      this.applyDamage(target, dmg, heroes[0]);
+      return res;
+    }
+    // emberDrake
+    const dmg = rollDice(1, 4, this.rng).total + 1;
+    const res = { companion: 'emberDrake', target, damage: dmg };
+    this.emit('companion', res);
+    this.cause = 'Ember Drake';
+    this.via = 'fire';
+    this.applyDamage(target, dmg, heroes[0]);
+    return res;
+  }
+
+  /** Export hero state keyed by slot (F, W, R, C) for Draft Gauntlet / Boss Rush persistence. */
+  exportParty() {
+    const out = {};
+    for (const u of this.units) {
+      if (u.team !== 'heroes' || u.servant || !u.slot) continue;
+      out[u.slot] = {
+        hp: Math.max(0, u.hp),
+        alive: Boolean(u.alive),
+        level: u.level ?? 3,
+        potions: u.potions ?? 0,
+        oils: u.oils ?? 0,
+        flasks: u.flasks ?? 0,
+        ...(u.slots && { slots: { ...u.slots } }),
+        ...(u.layOnHands != null && { layOnHands: u.layOnHands }),
+      };
+    }
+    return out;
   }
 
   /** The hero whose owl is distracting `target` for `attacker`'s side, or null. */

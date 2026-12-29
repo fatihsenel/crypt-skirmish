@@ -1,0 +1,67 @@
+/* Season of Embers 20-Tier Mastery Track modal (lazy-loaded with src/ui/seasonPass.js) */
+
+.ss-card {
+  width: min(780px, calc(100vw - 28px));
+  max-height: min(88dvh, 760px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ss-bar {
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.ss-bar > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ff8a3d, #f0cf7b, #c084fc);
+}
+
+.ss-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ss-tier {
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(18, 16, 26, 0.78);
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+}
+
+.ss-tier.ready {
+  border-color: rgba(240, 207, 123, 0.85);
+  background: linear-gradient(180deg, rgba(240, 207, 123, 0.16), rgba(18, 16, 26, 0.88));
+}
+
+.ss-tier.claimed {
+  border-color: rgba(52, 211, 153, 0.45);
+  opacity: 0.75;
+}
+
+.ss-btn {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(240, 207, 123, 0.65);
+  background: rgba(240, 207, 123, 0.2);
+  color: #fff2cc;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ss-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+@media (max-width: 680px) {
+  .ss-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

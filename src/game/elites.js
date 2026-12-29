@@ -26,10 +26,13 @@ import { hash } from './dice.js';
  * interactive shrines (Floodgate Levers, Arcane Obelisks, Blood Shrines) and 3-Tier Hero Talent
  * Trees. 18: Dynamic 3D Weather conditions, Runeforge elemental weapon/armor runes, and Abyssal
  * Spire weekly mutators. 19: Party Momentum & 2-Hero Synchro Bursts, telegraphed Boss Hazard
- * Zones, and destructible stone columns. A saved fight, replay or link carries the number it
- * began under (none means 1), so it plays back by its own rules.
+ * Zones, and destructible stone columns. 20: Chaos Wheel mid-fight twists & Seeded Race Mode.
+ * 21: Mythic Raid Encounters (Phylactery Pillars), 3D Crypt Companions, and Class Prestige Ranks.
+ * 22: Artifact Sets, Awakened (+1) Relics, Contextual Combat Banter, Warband Profiles, and Season
+ * Mastery Track. A saved fight, replay or link carries the number it began under (none means 1),
+ * so it plays back by its own rules.
  */
-export const RULES = 19;
+export const RULES = 22;
 
 /**
  * New Game+ 2 and deeper: each room's strongest monster is an elite with one of these traits

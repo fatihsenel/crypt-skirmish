@@ -1,0 +1,67 @@
+/* 3D Crypt Companions ("Party Menagerie") modal (lazy-loaded with src/ui/companions.js) */
+
+.cp-card {
+  width: min(740px, calc(100vw - 28px));
+  max-height: min(88dvh, 740px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cp-item {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(18, 16, 26, 0.78);
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cp-item.active {
+  border-color: rgba(240, 207, 123, 0.85);
+  background: linear-gradient(180deg, rgba(240, 207, 123, 0.14), rgba(18, 16, 26, 0.88));
+}
+
+.cp-item h3 {
+  margin: 0;
+  font-family: var(--display, Cinzel, serif);
+  font-size: 15.5px;
+  color: #f6e7c1;
+}
+
+.cp-item p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(235, 224, 200, 0.8);
+}
+
+.cp-btn {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(240, 207, 123, 0.6);
+  background: rgba(240, 207, 123, 0.16);
+  color: #fff2cc;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cp-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .cp-grid { grid-template-columns: 1fr; }
+}

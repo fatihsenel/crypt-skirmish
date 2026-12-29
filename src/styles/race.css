@@ -1,0 +1,89 @@
+/* Seeded Race & Chaos Wheel modal (lazy-loaded with src/ui/race.js) */
+
+.rc-card {
+  width: min(740px, calc(100vw - 28px));
+  max-height: min(88dvh, 740px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rc-code-box {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.rc-input {
+  flex: 1 1 220px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(240, 207, 123, 0.45);
+  background: rgba(12, 10, 20, 0.85);
+  color: #fff2cc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+
+.rc-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.rc-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(192, 132, 252, 0.45);
+  background: rgba(147, 51, 234, 0.14);
+  color: #e9d5ff;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.rc-wheel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rc-twist {
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(18, 16, 26, 0.72);
+  padding: 9px 11px;
+  font-size: 12px;
+}
+
+.rc-twist strong {
+  display: block;
+  color: #f6e7c1;
+  margin-bottom: 2px;
+}
+
+.rc-twist span {
+  color: rgba(235, 224, 200, 0.75);
+}
+
+.rc-launch {
+  padding: 10px 20px;
+  border-radius: 10px;
+  border: 1px solid rgba(240, 207, 123, 0.75);
+  background: linear-gradient(180deg, rgba(240, 207, 123, 0.25), rgba(168, 118, 40, 0.22));
+  color: #fff2cc;
+  font-family: var(--display, Cinzel, serif);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .rc-wheel { grid-template-columns: 1fr; }
+}
