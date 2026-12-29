@@ -95,7 +95,7 @@ function partyBarHtml(run) {
 
 /** Open the 3-card Draft Gauntlet / Boss Rush choice overlay before a room. */
 export function openGauntletDraft(run, {
-  opener = null, onPick, onReroll, onAbandon, onLeaderboard, onBossRush, onSandbox, onCosmetics,
+  opener = null, onPick, onReroll, onAbandon, onLeaderboard, onBossRush, onSandbox, onCosmetics, onTalents, onTrials, onRuneforge, onSpire, onBounties, onExpeditions,
 }) {
   const p = ensurePanel();
   const card = el.querySelector('.gt-card');
@@ -142,6 +142,12 @@ export function openGauntletDraft(run, {
         ${rerolls > 0 ? `<button type="button" data-action="reroll">🎲 Reroll Draft (${rerolls} left)</button>` : ''}
         ${!isBossRush && run.step === 0 ? '<button type="button" data-action="bossRush">⚔ Boss Rush (6 Bosses)</button>' : ''}
         <button type="button" class="quiet" data-action="sandbox">Custom Sandbox</button>
+        <button type="button" class="quiet" data-action="spire">🗼 Abyssal Spire</button>
+        <button type="button" class="quiet" data-action="trials">⚔ Champion Trials</button>
+        <button type="button" class="quiet" data-action="runeforge">◆ Runeforge</button>
+        <button type="button" class="quiet" data-action="bounties">📜 Bounties</button>
+        <button type="button" class="quiet" data-action="expeditions">🧭 Expeditions</button>
+        <button type="button" class="quiet" data-action="talents">Hero Talents</button>
         <button type="button" class="quiet" data-action="cosmetics">Hero Style</button>
         <button type="button" class="quiet" data-action="board">Leaderboard</button>
         <button type="button" class="quiet" data-action="abandon">Abandon</button>
@@ -169,6 +175,20 @@ export function openGauntletDraft(run, {
     } else if (act === 'sandbox') {
       p.close();
       onSandbox?.(ev.target);
+    } else if (act === 'spire') {
+      p.close();
+      onSpire?.(ev.target);
+    } else if (act === 'runeforge') {
+      onRuneforge?.(ev.target);
+    } else if (act === 'bounties') {
+      onBounties?.(ev.target);
+    } else if (act === 'expeditions') {
+      onExpeditions?.(ev.target);
+    } else if (act === 'trials') {
+      p.close();
+      onTrials?.(ev.target);
+    } else if (act === 'talents') {
+      onTalents?.(ev.target);
     } else if (act === 'cosmetics') {
       onCosmetics?.(ev.target);
     } else if (act === 'abandon') {

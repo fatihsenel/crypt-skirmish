@@ -11,6 +11,7 @@ import { Spellcasting, NOISE, dexSaveDamage } from './spells.js';
 import { RULES, ELITE_TRAITS, ELITE_REGEN, ELITE_BARBS, eliteTrait } from './elites.js';
 import { bondKey, cleanBonds, isBonded } from './bonds.js';
 import { connectedTiles, breakableOn, ELECTRIFY_DAMAGE, IGNITE_DAMAGE, WEB_BURN_DAMAGE, KEG_DAMAGE, KEG_DC, OIL_RANGE, OIL_DC } from './elements.js';
+import { activeTalentsFor } from './talents.js';
 
 // Kept apart (elites.js) so the title's code doesn't carry the rules engine.
 export { RULES, ELITE_TRAITS, ELITE_REGEN, ELITE_BARBS, eliteTrait };
@@ -158,7 +159,7 @@ export class Game extends Spellcasting {
    * @param party  hero state from the previous level, keyed by hero slot (F W R C)
    */
   /** senses: false makes every monster aware from the start (the old behaviour). */
-  constructor(level, { rng = Math.random, party = null, senses = true, difficulty = null, relics = [], bonds = null, rules = RULES, scout = null, pacts = [] } = {}) {
+  constructor(level, { rng = Math.random, party = null, senses = true, difficulty = null, relics = [], bonds = null, rules = RULES, scout = null, pacts = [], talents = null, weather = 'none', runes = null } = {}) {
     super();
     // Which rules the fight is played by (see RULES): a saved fight, replay or link keeps its own.
     this.rules = rules;
@@ -166,6 +167,16 @@ export class Game extends Spellcasting {
     this.relics = [...relics]; // the run's boss relics (items.js RELICS)
     // Rules 16: Draft Gauntlet Cursed Pacts active for this fight.
     this.pacts = new Set(this.rules >= 16 && Array.isArray(pacts) ? pacts : []);
+    // Rules 17: 3-Tier Hero Talent Trees (passed explicitly or null for legacy replays).
+    this.talents = this.rules >= 17 && talents ? talents : null;
+    // Rules 18: Dynamic 3D Weather & Runeforge elemental weapon/armor runes.
+    this.weather = this.rules >= 18 && weather && weather !== 'none' ? weather : 'none';
+    this.runes = this.rules >= 18 && runes ? runes : null;
+    // Rules 19: Party Momentum (0..100), Synchro Bursts, and telegraphed Boss Hazard Zones.
+    this.momentum = 0;
+    this.hazards = [];
+    this.synchrosUsed = 0;
+    this.shrinesUsed = 0;
     // Rules 15: the camp's scouting (roomGoals.js): 'ambush' (the heroes go first) or 'alert' (the room starts awake).
     this.scout = rules >= 15 && (scout === 'ambush' || scout === 'alert') ? scout : null;
     this.bonds = cleanBonds(bonds); // rules 14: forged hero bonds from the campaign
@@ -244,6 +255,45 @@ export class Game extends Spellcasting {
     if (this.rules >= 16 && ['warren', 'catacombs', 'vault', 'larder', 'sanctum', 'armory'].includes(this.levelId)) {
       const barrel = [...this.grid.props.values()].find((p) => p.kind === 'barrel');
       if (barrel) barrel.kind = 'keg';
+    }
+    // Rules 17: mid-fight interactive shrines & floodgate levers (explicit level.shrines or curated rooms).
+    if (this.rules >= 17) {
+      if (Array.isArray(level.shrines)) {
+        for (const [kind, x, z] of level.shrines) {
+          this.grid.props.set(key(x, z), { x, z, kind, cover: 'half', used: false });
+        }
+      } else {
+        const autoKind = {
+          warren: 'floodgate', catacombs: 'floodgate', armory: 'floodgate',
+          sanctum: 'obelisk', vault: 'obelisk', labyrinth: 'obelisk',
+          crypt: 'shrine', tomb: 'shrine', hoard: 'shrine',
+        }[this.levelId];
+        if (autoKind) {
+          const cx = Math.floor(this.grid.width / 2);
+          const cz = Math.floor(this.grid.height / 2);
+          const taken = new Set([
+            ...this.grid.spawns.map((s) => key(s.x, s.z)),
+            ...this.grid.corpses.map((c) => key(c.x, c.z)),
+            ...this.grid.props.keys(),
+            ...this.grid.chests.keys(),
+            ...this.grid.doors.keys(),
+            ...this.grid.links.keys(),
+          ]);
+          let spot = null;
+          for (let r = 0; r <= 5 && !spot; r++) {
+            for (let dz = -r; dz <= r && !spot; dz++) {
+              for (let dx = -r; dx <= r && !spot; dx++) {
+                const x = cx + dx;
+                const z = cz + dz;
+                const k = key(x, z);
+                if (!this.grid.inBounds(x, z) || this.grid.isSolid(x, z) || this.grid.water.has(k) || taken.has(k)) continue;
+                spot = { x, z };
+              }
+            }
+          }
+          if (spot) this.grid.props.set(key(spot.x, spot.z), { x: spot.x, z: spot.z, kind: autoKind, cover: 'half', used: false });
+        }
+      }
     }
     // Rules 11: the room's later monsters and its high ground (ledges, [x0, z0, x1, z1] each):
     // climbing up costs a tile more, a shot from up there at a foe below has advantage, and a
@@ -349,6 +399,33 @@ export class Game extends Spellcasting {
     // Rules 16: Tinderbox Charm gives every hero +1 Oil Flask at the start of every fight.
     if (this.rules >= 16 && this.relics.includes('tinderbox')) {
       for (const u of this.units) if (u.team === 'heroes' && !u.corpse && !u.servant) u.oils = (u.oils ?? 0) + 1;
+    }
+    // Rules 17: 3-Tier Hero Talent Trees.
+    if (this.rules >= 17 && this.talents) {
+      for (const u of this.units) {
+        if (u.team !== 'heroes' || u.corpse || u.servant) continue;
+        const active = new Set(activeTalentsFor(this.talents, u.slot, u.level ?? 3));
+        u.talents = active;
+        if (active.has('unbreakable') || active.has('beaconOfLife')) { u.maxHp += 10; u.hp += 10; }
+        if ((active.has('arcaneSurge') || active.has('stormGrace')) && u.slots && Object.keys(u.slots).length) {
+          u.slots[1] = (u.slots[1] ?? 0) + 1;
+        }
+        if (active.has('manaShield')) u.tempHp = Math.max(u.tempHp ?? 0, 8);
+        if (active.has('fleetfoot')) u.speed = (u.speed ?? 6) + 2;
+        if (active.has('relentlessFury') || active.has('lethalPrecision')) u.critRange = Math.min(u.critRange ?? 20, 19);
+        if (active.has('ghostStep')) (u.immune ??= []).push('prone');
+      }
+    }
+    // Rules 18: Runeforge elemental weapon & armor runes.
+    if (this.rules >= 18 && this.runes) {
+      for (const u of this.units) {
+        if (u.team !== 'heroes' || u.corpse || u.servant) continue;
+        const rune = this.runes[u.slot] ?? null;
+        if (!rune) continue;
+        u.rune = rune;
+        if (rune === 'galestep') { u.speed = (u.speed ?? 6) + 2; u.initBonus = (u.initBonus ?? 0) + 2; }
+        if (rune === 'bastion') u.tempHp = Math.max(u.tempHp ?? 0, 6);
+      }
     }
     // Rules 16: Cursed Pacts that alter hero stats or slots at fight start.
     if (this.rules >= 16 && this.pacts.size) {
@@ -505,19 +582,27 @@ export class Game extends Spellcasting {
       if (unit.team === 'heroes' && isMelee(attack) && this.pacts.has('berserkVow')) pact += 2;
       if (unit.team === 'monsters' && this.pacts.has('vowOfGreed')) pact += 1;
     }
-    return abilityMod(unit.stats[attack.stat]) + unit.prof + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + archery + (unit.hitBonus ?? 0) + pact;
+    let talent = 0;
+    if (this?.rules >= 17 && unit.team === 'heroes') {
+      if (isWeapon(attack) && (unit.talents?.has('relentlessFury') || unit.talents?.has('marksmanEye'))) talent += 1;
+      if (this.units?.some((a) => a !== unit && a.alive && a.team === 'heroes' && a.talents?.has('battleHymn') && gridDistance(a, unit) <= 1)) talent += 1;
+    }
+    return abilityMod(unit.stats[attack.stat]) + unit.prof + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + archery + (unit.hitBonus ?? 0) + pact + talent;
   }
 
   /** Flat damage bonus added to an attack's dice. */
   damageBonus(unit, attack) {
     // Elemental Affinity: a draconic sorcerer's CHA on Fire Bolt (its other fire spells in spells.js).
-    if (attack.projectile === 'fire' && unit.passives?.includes('elementalAffinity')) return abilityMod(unit.stats.cha);
-    if (attack.addMod === false) return 0;
+    const chainRes = this?.rules >= 17 && !isWeapon(attack) && unit.talents?.has('chainResonance') ? 2 : 0;
+    if (attack.projectile === 'fire' && unit.passives?.includes('elementalAffinity')) return abilityMod(unit.stats.cha) + chainRes;
+    if (attack.addMod === false) return chainRes;
     const rage = unit.raging && isMelee(attack) && attack.stat === 'str' ? 2 : 0;
     const dueling = unit.passives?.includes('dueling') && isMelee(attack) ? 2 : 0;
     const ogre = attack.stat === 'str' ? unit.strDamage ?? 0 : 0; // Gauntlets of Ogre Power
     const pact = this?.rules >= 16 && unit.team === 'heroes' && isWeapon(attack) && this.pacts?.has('glassEdge') ? 3 : 0;
-    return abilityMod(unit.stats[attack.stat]) + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + dueling + ogre + rage + pact;
+    const runeDmg = this?.rules >= 18 && unit.team === 'heroes' && ((isWeapon(attack) && unit.rune === 'frostbite') || unit.rune === 'embercore') ? 2 : 0;
+    const weatherDmg = this?.rules >= 18 && ((this.weather === 'bloodmoon' && isMelee(attack)) || (this.weather === 'ashfall' && attack.projectile === 'fire')) ? 2 : 0;
+    return abilityMod(unit.stats[attack.stat]) + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + dueling + ogre + rage + pact + chainRes + runeDmg + weatherDmg;
   }
 
   acOf(unit) {
@@ -527,8 +612,15 @@ export class Game extends Spellcasting {
       if (this.pacts.has('glassEdge')) pact -= 2;
       if (this.pacts.has('ironShackles')) pact += 2;
     }
+    let talent = 0;
+    if (this?.rules >= 17 && unit.talents?.size) {
+      if (unit.talents.has('shieldBash')) talent += 1;
+      if (unit.talents.has('spellguard') && unit.concentrating) talent += 2;
+      if (unit.talents.has('shadowReflex') && (this.round ?? 1) <= 1) talent += 2;
+    }
+    const runeAc = this?.rules >= 18 && unit.rune === 'bastion' ? 1 : 0;
     return base + (unit.acBonus ?? 0) + (unit.shielded ? 5 : 0) + (unit.faithFrom ? 2 : 0)
-      + (this?.bulwarked(unit) ? 1 : 0) + (this?.bondedGuard(unit) ? 1 : 0) + pact; // (`this` null: out of a fight, unitCard.js)
+      + (this?.bulwarked(unit) ? 1 : 0) + (this?.bondedGuard(unit) ? 1 : 0) + pact + talent + runeAc; // (`this` null: out of a fight, unitCard.js)
   }
 
   /** Rules 14, Shield of Comrades: +1 AC while standing adjacent to a conscious bonded partner. */
@@ -641,7 +733,8 @@ export class Game extends Spellcasting {
 
   spellDC(unit) {
     const pact = this?.rules >= 16 && unit.team === 'heroes' && this.pacts?.has('bloodPact') ? 1 : 0;
-    return 8 + unit.prof + abilityMod(unit.stats[unit.castStat ?? 'int']) + pact;
+    const talent = this?.rules >= 17 && (unit.talents?.has('elementalMastery') || unit.talents?.has('beaconOfLife')) ? 1 : 0;
+    return 8 + unit.prof + abilityMod(unit.stats[unit.castStat ?? 'int']) + pact + talent;
   }
 
   isAdjacentToEnemy(unit) {
@@ -1361,6 +1454,15 @@ export class Game extends Spellcasting {
       for (const u of this.units) if (u.conditions?.engulfed?.by === target) this.removeCondition(u, 'engulfed', 'freed');
       if (target.conditions?.engulfed) this.removeCondition(target, 'engulfed', 'fell');
       this.emit('death', { unit: target, source, unmarked, blessing, ...(dying && { dying: true }), ...(this.rules >= 2 && !dying && target.team === 'heroes' && !target.servant && { outright: true }) });
+      if (this.rules >= 18 && source && source.alive && source !== target) {
+        let vamp = 0;
+        if (source.rune === 'vampiric') vamp += 4;
+        if (this.weather === 'bloodmoon') vamp += 3;
+        if (vamp > 0) this.heal(source, vamp, source);
+      }
+      if (this.rules >= 19 && target.team === 'monsters' && !target.servant && !target.summoned) {
+        this.addMomentum(20, 'kill');
+      }
       if (this.rules >= 16 && this.pacts?.size && target.team === 'monsters') {
         if (this.pacts.has('bloodlust') && source?.team === 'heroes' && source.alive) {
           source.movesLeft = (source.movesLeft ?? 0) + 2;
@@ -1608,8 +1710,12 @@ export class Game extends Spellcasting {
     if (this.rules >= 16 && target.team === 'heroes' && this.pacts?.has('berserkVow') && amount > 0) {
       amount = Math.max(1, Math.floor(amount / 2));
     }
+    if (this.rules >= 17 && source?.talents?.has('radiantAura') && amount > 0) amount += 2;
     target.hp = Math.min(target.maxHp, target.hp + amount);
     const healed = target.hp - before;
+    if (this.rules >= 17 && healed > 0 && source?.talents?.has('sanctuaryWard')) {
+      target.tempHp = Math.max(target.tempHp ?? 0, 4);
+    }
     const t = this.tally(source);
     if (t) t.healing += healed;
     if (healed > 0 && source && source !== target) this.gainBond(source, target, wasDying ? 3 : 2);
@@ -2342,6 +2448,78 @@ export class Game extends Spellcasting {
     return result;
   }
 
+  // --- Mid-Fight Interactive Shrines & Floodgate Levers (rules 17) ----------------
+  shrineProblem(unit, x, z) {
+    if (this.over) return 'The battle is over';
+    if (this.rules < 17) return 'This fight began before shrines';
+    const prop = this.grid.props.get(key(x, z));
+    if (!prop || !['floodgate', 'obelisk', 'shrine'].includes(prop.kind)) return 'No shrine or floodgate here';
+    if (unit.team !== 'heroes') return 'Only heroes can activate this';
+    if (prop.used) return 'Already activated this fight';
+    if (gridDistance(unit, prop) > 1) return 'Move next to it to activate';
+    if (prop.kind === 'floodgate' && unit.interacted) return 'Already interacted with something this turn';
+    if (prop.kind === 'obelisk' && unit.actionUsed) return 'Action already used this turn';
+    if (prop.kind === 'shrine' && unit.bonusUsed) return 'Bonus action already used this turn';
+    return null;
+  }
+
+  useShrine(unit, x, z) {
+    const problem = this.shrineProblem(unit, x, z);
+    if (problem) return { ok: false, reason: problem };
+    const prop = this.grid.props.get(key(x, z));
+    prop.used = true;
+    this.shrinesUsed++;
+    if (this.rules >= 19) this.addMomentum(20, 'shrine');
+    this.reveal(unit, 'attack');
+    if (prop.kind === 'floodgate') {
+      unit.interacted = true;
+      const tiles = areaTiles(this.grid, { x, z }, 2).filter((t) => !this.grid.isSolid(t.x, t.z) && !this.grid.links.has(key(t.x, t.z)));
+      for (const t of tiles) this.grid.water.add(key(t.x, t.z));
+      const result = { ok: true, kind: 'shrine', shrine: 'floodgate', unit, x, z, tiles };
+      this.emit('shrine', result);
+      this.noise({ x, z }, 5);
+      this.updateAwareness();
+      return result;
+    }
+    if (prop.kind === 'obelisk') {
+      unit.actionUsed = true;
+      const foes = this.enemiesOf(unit)
+        .filter((e) => !e.hidden && this.grid.lineOfSight(x, z, e.x, e.z))
+        .sort((a, b) => gridDistance({ x, z }, a) - gridDistance({ x, z }, b))
+        .slice(0, 3);
+      const roll = foes.length ? rollExpr('2d6', { rng: this.rng }) : { rolls: [], bonus: 0, total: 0 };
+      const dc = 14;
+      const saves = foes.length ? this.areaSaves(foes, dc, roll.total) : [];
+      const result = { ok: true, kind: 'shrine', shrine: 'obelisk', unit, x, z, dc, roll, saves };
+      this.emit('shrine', result);
+      this.cause = 'Arcane Obelisk';
+      this.via = 'spell';
+      for (const s of saves) this.applyDamage(s.unit, s.damage, unit);
+      if (foes.length) this.electrifyWater(unit, foes.map((f) => ({ x: f.x, z: f.z })), new Set(foes.map((f) => f.id)));
+      this.noise({ x, z }, 6);
+      this.updateAwareness();
+      return result;
+    }
+    // Blood Shrine: bonus action, trade 25% max HP (min 1 HP left) for +1 1st-level slot or +10 temp HP
+    unit.bonusUsed = true;
+    const cost = Math.min(Math.max(1, Math.floor(unit.maxHp * 0.25)), Math.max(0, unit.hp - 1));
+    if (cost > 0) {
+      this.cause = 'Blood Shrine';
+      this.applyDamage(unit, cost, unit);
+    }
+    let restored = '+10 Temp HP';
+    if (unit.slots && Object.keys(unit.slots).length) {
+      unit.slots[1] = (unit.slots[1] ?? 0) + 1;
+      restored = '+1 1st-level spell slot';
+    } else {
+      unit.tempHp = Math.max(unit.tempHp ?? 0, 10);
+    }
+    const result = { ok: true, kind: 'shrine', shrine: 'shrine', unit, x, z, cost, restored };
+    this.emit('shrine', result);
+    this.updateAwareness();
+    return result;
+  }
+
   /** Rules 16: cold magic freezes water tiles into walkable black ice. */
   freezeWater(caster, tiles) {
     if (this.rules < 16 || !this.grid.water.size || !tiles?.length) return null;
@@ -2971,6 +3149,11 @@ export class Game extends Spellcasting {
     }
 
     if (hit && damage && tandem) damage += 2;
+    if (this.rules >= 17 && hit && damage && attacker.talents?.size && isWeapon(attack)) {
+      if (attacker.talents.has('cleaveMomentum') && isMelee(attack) && this.enemiesOf(attacker).filter((e) => gridDistance(e, attacker) <= 1).length >= 2) damage += 2;
+      if (attacker.talents.has('executioner') && target.hp <= target.maxHp / 2) damage += 3;
+      if (attacker.talents.has('viperStrike') && target.hp < target.maxHp) damage += 2;
+    }
     const result = {
       ok: true, kind: 'attack', attacker, target, attack, opportunity, readied,
       d20, rolls, mods, toHit, total, ac: this.acOf(target) + cover, cover,
@@ -2990,6 +3173,10 @@ export class Game extends Spellcasting {
       const hpBefore = target.hp;
       if (damage) this.applyDamage(target, damage, attacker);
       this.blow = null;
+      if (this.rules >= 17 && damage && isMelee(attack) && target.alive && target.talents?.has('aegisRiposte') && attacker.alive) {
+        this.cause = 'Aegis Riposte';
+        this.applyDamage(attacker, 3, target);
+      }
       if (this.rules >= 16 && (attack.projectile === 'fire' || attack.name === 'Fire Bolt')) {
         this.fireCombo(attacker, [{ x: target.x, z: target.z }], [target]);
       }
@@ -3643,6 +3830,14 @@ export class Game extends Spellcasting {
     }
     if (this.rules >= 15) this.roomShifts();
     if (this.over) return;
+    if (this.rules >= 18 && this.weather !== 'none') {
+      this.weatherTick();
+      if (this.over) return;
+    }
+    if (this.rules >= 19) {
+      this.bossHazardsTick();
+      if (this.over) return;
+    }
     const c = this.captive;
     if (c && !c.freed && !c.lost && c.until && this.round > c.until) {
       c.lost = true;
@@ -3672,6 +3867,177 @@ export class Game extends Spellcasting {
     if (units.length) this.emit('arrive', { units, why: wave[0][3] });
     this.updateAwareness();
     this.checkEnd();
+  }
+
+  /** Rules 18: per-round Dynamic Weather effects (storm, blizzard, ashfall, bloodmoon). */
+  weatherTick() {
+    if (this.weather === 'storm') {
+      const tiles = [];
+      const candidates = [];
+      for (let z = 1; z < this.grid.height - 1; z++) {
+        for (let x = 1; x < this.grid.width - 1; x++) {
+          const k = key(x, z);
+          if (!this.grid.isSolid(x, z) && !this.grid.water.has(k) && !this.grid.chasms.has(k) && !this.grid.links.has(k)) {
+            candidates.push({ x, z });
+          }
+        }
+      }
+      for (let i = 0; i < 2 && candidates.length; i++) {
+        const pick = Math.floor(this.rng() * candidates.length);
+        const t = candidates.splice(pick, 1)[0];
+        this.grid.water.add(key(t.x, t.z));
+        tiles.push(t);
+      }
+      const wetFoes = this.units.filter((u) => u.alive && u.team === 'monsters' && !u.unaware && this.grid.water.has(key(u.x, u.z)));
+      let struck = null;
+      if (wetFoes.length) {
+        const target = wetFoes[Math.floor(this.rng() * wetFoes.length)];
+        const dmg = rollDice(1, 4, this.rng).total + 2;
+        this.cause = 'Thunderstorm';
+        this.via = 'lightning';
+        this.applyDamage(target, dmg, null);
+        struck = { unit: target, damage: dmg };
+      }
+      this.emit('weather', { weather: 'storm', tiles, struck });
+      return;
+    }
+    if (this.weather === 'blizzard') {
+      const foes = this.units.filter((u) => u.alive && u.team === 'monsters' && !u.unaware);
+      const chilled = foes.slice(0, 2);
+      for (const f of chilled) f.speed = Math.max(2, (f.speed ?? 6) - 2);
+      this.emit('weather', { weather: 'blizzard', chilled });
+      return;
+    }
+    this.emit('weather', { weather: this.weather });
+  }
+
+  /** Rules 19: charge Party Momentum (0..100) for 2-Hero Synchro Bursts. */
+  addMomentum(amount, why = '') {
+    if (this.rules < 19 || amount <= 0) return this.momentum;
+    const prev = this.momentum;
+    this.momentum = Math.min(100, prev + amount);
+    if (this.momentum !== prev) this.emit('momentum', { momentum: this.momentum, delta: this.momentum - prev, why });
+    return this.momentum;
+  }
+
+  synchroProblem(unit, id) {
+    if (this.over) return 'The battle is over';
+    if (this.rules < 19) return 'Synchro Bursts require rules 19';
+    if (!unit || unit.team !== 'heroes' || !unit.alive) return 'Only a living hero can unleash a Synchro Burst';
+    if (this.momentum < 100) return `Need 100% Party Momentum (currently ${this.momentum}%)`;
+    if (!['tempestShatter', 'cataclysmicNova', 'aegisPhalanx', 'shadowEclipse'].includes(id)) return 'Unknown Synchro Burst';
+    return null;
+  }
+
+  /** Rules 19: unleash a 100%-Momentum 2-Hero Combo Ultimate ("Synchro Burst"). */
+  useSynchro(unit, id) {
+    const problem = this.synchroProblem(unit, id);
+    if (problem) return { ok: false, reason: problem };
+    this.momentum = 0;
+    this.synchrosUsed++;
+    this.emit('momentum', { momentum: 0, delta: -100, why: 'synchro' });
+    const foes = this.enemiesOf(unit).filter((e) => !e.hidden && !e.unaware);
+    if (id === 'tempestShatter') {
+      const roll = foes.length ? rollExpr('3d6', { rng: this.rng }) : { rolls: [], bonus: 0, total: 0 };
+      const saves = foes.length ? this.areaSaves(foes, 15, roll.total) : [];
+      for (const f of foes) this.grid.water.add(key(f.x, f.z));
+      const result = { ok: true, kind: 'synchro', id, unit, roll, saves };
+      this.emit('synchro', result);
+      this.cause = 'Tempest Shatter';
+      this.via = 'lightning';
+      for (const s of saves) this.applyDamage(s.unit, s.damage, unit);
+      if (foes.length) this.electrifyWater(unit, foes.map((f) => ({ x: f.x, z: f.z })), new Set(foes.map((f) => f.id)));
+      return result;
+    }
+    if (id === 'cataclysmicNova') {
+      const roll = foes.length ? rollExpr('3d8', { rng: this.rng }) : { rolls: [], bonus: 0, total: 0 };
+      const saves = foes.length ? this.areaSaves(foes, 15, roll.total) : [];
+      const result = { ok: true, kind: 'synchro', id, unit, roll, saves };
+      this.emit('synchro', result);
+      this.cause = 'Cataclysmic Nova';
+      this.via = 'fire';
+      for (const s of saves) this.applyDamage(s.unit, s.damage, unit);
+      for (const p of [...this.grid.props.values()]) {
+        if (p.kind === 'column' && gridDistance(unit, p) <= 5) this.shatterColumn(p.x, p.z, unit);
+      }
+      return result;
+    }
+    if (id === 'aegisPhalanx') {
+      const allies = this.units.filter((u) => u.team === 'heroes' && u.alive && !u.servant);
+      for (const a of allies) {
+        this.heal(a, 12, unit);
+        a.tempHp = Math.max(a.tempHp ?? 0, 10);
+        for (const c of ['prone', 'poisoned', 'frightened']) {
+          if (a.conditions?.[c]) this.removeCondition(a, c, 'synchro');
+        }
+      }
+      const result = { ok: true, kind: 'synchro', id, unit, allies };
+      this.emit('synchro', result);
+      return result;
+    }
+    // shadowEclipse
+    const targets = [...foes].sort((a, b) => b.hp - a.hp).slice(0, 2);
+    const roll = targets.length ? rollExpr('4d6', { rng: this.rng }) : { rolls: [], bonus: 0, total: 0 };
+    const allies = this.units.filter((u) => u.team === 'heroes' && u.alive && !u.servant);
+    for (const a of allies) a.speed = (a.speed ?? 6) + 3;
+    const result = { ok: true, kind: 'synchro', id, unit, roll, targets };
+    this.emit('synchro', result);
+    this.cause = 'Shadow Eclipse';
+    this.via = 'necrotic';
+    for (const t of targets) this.applyDamage(t, roll.total, unit);
+    return result;
+  }
+
+  /** Rules 19: shatter a stone column into 2d6 rubble AoE (5 ft radius) and remove the pillar. */
+  shatterColumn(x, z, source = null) {
+    if (this.rules < 19) return null;
+    const k = key(x, z);
+    const prop = this.grid.props.get(k);
+    if (!prop || prop.kind !== 'column') return null;
+    this.grid.props.delete(k);
+    const hits = this.units.filter((u) => u.alive && gridDistance(u, { x, z }) <= 1);
+    const roll = hits.length ? rollExpr('2d6', { rng: this.rng }) : { rolls: [], bonus: 0, total: 0 };
+    const res = { x, z, source, roll, hits };
+    this.emit('shatter', res);
+    this.cause = 'Shattered Column';
+    this.via = 'bludgeoning';
+    for (const u of hits) this.applyDamage(u, roll.total, source);
+    return res;
+  }
+
+  /** Rules 19: detonate previous round's Boss Hazard Zones, then telegraph new 1-turn danger zones. */
+  bossHazardsTick() {
+    if (this.hazards.length) {
+      const pending = this.hazards;
+      this.hazards = [];
+      for (const hz of pending) {
+        const tileSet = new Set(hz.tiles.map((t) => key(t.x, t.z)));
+        const targets = this.units.filter((u) => u.alive && tileSet.has(key(u.x, u.z)));
+        const roll = targets.length ? rollExpr(hz.dice, { rng: this.rng }) : { rolls: [], bonus: 0, total: 0 };
+        const saves = targets.length ? this.areaSaves(targets, 14, roll.total) : [];
+        this.emit('hazardDetonate', { hazard: hz, roll, saves });
+        this.cause = hz.name;
+        this.via = 'hazard';
+        for (const s of saves) this.applyDamage(s.unit, s.damage, hz.by);
+        for (const t of hz.tiles) {
+          if (this.grid.props.get(key(t.x, t.z))?.kind === 'column') this.shatterColumn(t.x, t.z, hz.by);
+        }
+        if (this.over) return;
+      }
+    }
+    const boss = this.units.find((u) => u.alive && u.team === 'monsters' && u.boss && !u.unaware && !u.asleep);
+    if (!boss) return;
+    const heroes = this.units.filter((u) => u.alive && u.team === 'heroes' && !u.servant && !u.hidden);
+    if (!heroes.length) return;
+    const focus = [...heroes].sort((a, b) => gridDistance(boss, a) - gridDistance(boss, b))[0];
+    const deltas = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
+    const tiles = deltas
+      .map(([dx, dz]) => ({ x: focus.x + dx, z: focus.z + dz }))
+      .filter((t) => this.grid.inBounds(t.x, t.z) && !this.grid.isSolid(t.x, t.z));
+    if (!tiles.length) return;
+    const hazard = { name: `${boss.name}'s Siege Ruin`, dice: '2d6', by: boss, tiles };
+    this.hazards.push(hazard);
+    this.emit('hazardTelegraph', { hazard });
   }
 
   /** The hero whose owl is distracting `target` for `attacker`'s side, or null. */

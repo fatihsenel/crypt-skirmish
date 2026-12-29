@@ -967,6 +967,16 @@ export function createAnimations(app) {
     await wait(300);
   }
 
+  /** Rules 17: activating a Floodgate, Arcane Obelisk, or Blood Shrine. */
+  async function playShrine(r) {
+    await view(r.unit).turnTowards(r.x, r.z);
+    const col = r.shrine === 'floodgate' ? [0x38bdf8, 0x7dd3fc] : r.shrine === 'obelisk' ? [0xc084fc, 0x60d5ff] : [0xef4444, 0xfbbf24];
+    burstFx(stage.scene, { x: r.x, z: r.z }, { colors: col, count: 18, speed: 1.1, size: 0.05, y: 0.45, life: 520 });
+    for (const s of r.saves ?? []) view(s.unit)?.updateStatus();
+    view(r.unit)?.updateStatus();
+    await wait(320);
+  }
+
   /** Rules 7: a torch tossed onto a tile, or the Light cantrip set on one. */
   async function playLight(r) {
     await view(r.unit).turnTowards(r.x, r.z);
@@ -1643,6 +1653,7 @@ export function createAnimations(app) {
       case 'flask': return playFlask(r);
       case 'caltrops': return playCaltrops(r);
       case 'oil': return playOil(r);
+      case 'shrine': return playShrine(r);
       case 'torch': return playLight(r);
       case 'smash': return playSmash(r);
       case 'bar': return playBar(r);

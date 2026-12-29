@@ -13,6 +13,14 @@ import {
 import { completeFight } from './game/settle.js';
 import { battleHighlights, highlightsHtml } from './game/highlights.js';
 import { unlock, loadAchievements } from './game/achievements.js';
+import { loadTalents } from './game/talents.js';
+import { activeRunesMap, grantRuneshards } from './game/runeforge.js';
+import { recordSpireClear, submitSpireFloor } from './game/spire.js';
+import { recordBountyFight } from './game/bounties.js';
+import { analyzeFight } from './game/tacticalReview.js';
+import { SYNCHRO_BURSTS } from './game/synchro.js';
+import { WEATHERS } from './game/weather.js';
+import { TRIALS_ARENA, applyGhostOpponent } from './game/trials.js';
 import './game/extraAchievements.js';
 camp.renderAwards?.(loadAchievements());
 import { splitPotions } from './game/potions.js';
@@ -77,7 +85,7 @@ import {
   buildEvent, tradeEvent, townEvent, scoutEvent, bountyEvent, floorEvent, diveEndEvent, coopEvent, settingsEvent, versusEndEvent, guildEvent, missionEvents, lessonEvent,
   levelUpEvent, relicEvent, restEvent, diveStartEvent, installedEvent, usedEvent,
 } from './statsEvents.js';
-import { replayRate as barRate, replayGate as barGate, replayLabel as barLabel, replayPlay as barPlay, replaySpeed, replayProgress as barProgress } from './ui/replayBar.js';
+import { replayRate as barRate, replayGate as barGate, replayLabel as barLabel, replayPlay as barPlay, replaySpeed, replayProgress as barProgress, mountReplayTheater } from './ui/replayBar.js';
 import { dayKey, dailyPlan, dailyCampaign, partyAt, loadDaily } from './game/daily.js';
 import { weekKey, weeklyPlan, weeklyCampaign } from './game/weekly.js';
 import { fetchEchoes } from './leaderboard.js';
@@ -207,6 +215,14 @@ let daily = null;
 let gauntlet = null;
 /** Active Cursed Pacts for a Custom Arena Sandbox encounter. */
 let sandboxPacts = [];
+/** Active Champion Trials 4v4 rival ghost opponent, else null. */
+let activeGhost = null;
+/** Active Dynamic 3D Weather ID ('none' | 'storm' | 'blizzard' | 'ashfall' | 'bloodmoon'). */
+let activeWeather = 'none';
+/** Active Abyssal Spire floor plan, else null. */
+let activeSpire = null;
+/** Live 3D weather particle controller (render/weather.js), else null. */
+let weatherVfx = null;
 /** ?level=N&seed=S: the test fight's dice, for the same fight every time (the first fight only). */
 let testSeed = new URLSearchParams(location.search).has('level') && new URLSearchParams(location.search).has('seed')
   ? Number(new URLSearchParams(location.search).get('seed')) >>> 0 : null;
@@ -235,7 +251,16 @@ let kills = [];
 let overviewBack = null;
 let undoState = null; // { undo, unit }: the last move, while it can still be taken back (see undoMove)
 let fightTicket = 0; // the latest fight asked for while its figures were loading
-const roomFiles = (id, party) => filesForRoom(levelOf(id).rows, party, levelOf(id));
+const levelFor = (id) => (id === 'trials' ? TRIALS_ARENA : levelOf(id));
+const roomFiles = (id, party) => {
+  const lv = levelFor(id);
+  const files = new Set(filesForRoom(lv.rows, party, lv));
+  if (id === 'trials' && activeGhost?.classes) {
+    const ghostParty = Object.fromEntries(Object.entries(activeGhost.classes).map(([k, cls]) => [k, { cls }]));
+    for (const f of filesForRoom(lv.rows, ghostParty, lv)) files.add(f);
+  }
+  return [...files];
+};
 
 /** Save the campaign together with the fight in progress. */
 function saveFight() {
@@ -597,9 +622,146 @@ function openCosmeticsModal(opener = null) {
   sfx.ui();
   import('./ui/cosmetics.js').then((m) => m.openCosmetics({ opener }));
 }
-// Mount a direct "Hero Style" button in the Camp header (0 bytes on the title bundle).
+
+/** Open the lazy-loaded 3-Tier Hero Talent Trees modal. */
+function openTalentsModal(opener = null) {
+  sfx.ui();
+  import('./ui/talents.js').then((m) => m.openTalents({ opener }));
+}
+
+/** Open the lazy-loaded Champion Trials (4v4 Async PvP Ghost Arena) modal. */
+function openTrialsModal(opener = null) {
+  sfx.ui();
+  import('./ui/trials.js').then((m) => m.openTrials({
+    opener,
+    currentSquad: () => {
+      const src = gauntlet?.party ?? campaign?.party;
+      if (!src) return { level: 5, classes: { F: 'F', W: 'W', R: 'R', C: 'C' }, relics: [] };
+      return {
+        level: src.F?.level ?? 5,
+        classes: Object.fromEntries(['F', 'W', 'R', 'C'].map((c) => [c, src[c]?.cls ?? c])),
+        relics: gauntlet?.relics ?? campaign?.relics ?? [],
+      };
+    },
+    onChallenge: (ghost) => {
+      sfx.pactSeal();
+      saving = false;
+      daily = null;
+      challenge = null;
+      gauntlet = null;
+      sandboxPacts = [];
+      activeGhost = ghost;
+      const base = newCampaign('normal');
+      const lv = Math.max(3, Math.min(8, ghost.level ?? 5));
+      for (const code of Object.keys(base.party)) {
+        base.party[code].level = lv;
+        const fresh = restedHero(code, base.party[code]);
+        base.party[code].hp = fresh.maxHp;
+        base.party[code].slots = { ...fresh.slots };
+        base.party[code].oils = 1;
+        base.party[code].flasks = 1;
+        if (fresh.layOnHands != null) base.party[code].layOnHands = fresh.layOnHands;
+      }
+      campaign = { ...base, relics: [] };
+      nodeId = 'trials';
+      camp.hide();
+      import('./ui/gauntlet.js').then((u) => u.updateGauntletHud(null)).catch(() => {});
+      newGame();
+    },
+  }));
+}
+/** Open the lazy-loaded Runeforge modal. */
+function openRuneforgeModal(opener = null) {
+  sfx.ui();
+  import('./ui/runeforge.js').then((m) => m.openRuneforge({ opener }));
+}
+
+/** Open the lazy-loaded Slayer Bounties & Bestiary Mastery modal. */
+function openBountiesModal(opener = null) {
+  sfx.ui();
+  import('./ui/bounties.js').then((m) => m.openBounties({ opener, dayStr: dayKey() }));
+}
+
+/** Open the lazy-loaded Guild Hall Expeditions modal. */
+function openExpeditionsModal(opener = null) {
+  sfx.ui();
+  import('./ui/expeditions.js').then((m) => m.openExpeditions({ opener }));
+}
+
+/** Open the lazy-loaded Abyssal Spire modal. */
+function openSpireModal(opener = null) {
+  sfx.ui();
+  import('./ui/spire.js').then((m) => m.openSpire({
+    opener,
+    period: weekKey(),
+    onAscend: (plan) => {
+      sfx.pactSeal();
+      saving = false;
+      daily = null;
+      challenge = null;
+      gauntlet = null;
+      activeGhost = null;
+      activeSpire = plan;
+      activeWeather = plan.weather || 'none';
+      sandboxPacts = [...plan.pacts];
+      const base = newCampaign('normal');
+      for (const code of Object.keys(base.party)) {
+        base.party[code].level = plan.partyLevel;
+        const fresh = restedHero(code, base.party[code]);
+        base.party[code].hp = fresh.maxHp;
+        base.party[code].slots = { ...fresh.slots };
+        base.party[code].oils = 1;
+        base.party[code].flasks = 1;
+        if (fresh.layOnHands != null) base.party[code].layOnHands = fresh.layOnHands;
+      }
+      campaign = { ...base, tier: plan.tier, relics: [] };
+      nodeId = plan.nodeId;
+      camp.hide();
+      import('./ui/gauntlet.js').then((u) => u.updateGauntletHud(null)).catch(() => {});
+      newGame();
+    },
+  }));
+}
+
+// Mount "Runes", "Hero Talents" & "Hero Style" buttons in the Camp header (0 bytes on title).
 {
   const campBestiary = document.getElementById('camp-bestiary');
+  if (campBestiary && !document.getElementById('camp-runes')) {
+    const rBtn = document.createElement('button');
+    rBtn.id = 'camp-runes';
+    rBtn.type = 'button';
+    rBtn.className = 'quiet';
+    rBtn.textContent = 'Runeforge';
+    rBtn.addEventListener('click', () => openRuneforgeModal(rBtn));
+    campBestiary.before(rBtn);
+  }
+  if (campBestiary && !document.getElementById('camp-bounties')) {
+    const bBtn = document.createElement('button');
+    bBtn.id = 'camp-bounties';
+    bBtn.type = 'button';
+    bBtn.className = 'quiet';
+    bBtn.textContent = 'Bounties';
+    bBtn.addEventListener('click', () => openBountiesModal(bBtn));
+    campBestiary.before(bBtn);
+  }
+  if (campBestiary && !document.getElementById('camp-expeditions')) {
+    const eBtn = document.createElement('button');
+    eBtn.id = 'camp-expeditions';
+    eBtn.type = 'button';
+    eBtn.className = 'quiet';
+    eBtn.textContent = 'Expeditions';
+    eBtn.addEventListener('click', () => openExpeditionsModal(eBtn));
+    campBestiary.before(eBtn);
+  }
+  if (campBestiary && !document.getElementById('camp-talents')) {
+    const tBtn = document.createElement('button');
+    tBtn.id = 'camp-talents';
+    tBtn.type = 'button';
+    tBtn.className = 'quiet';
+    tBtn.textContent = 'Talents';
+    tBtn.addEventListener('click', () => openTalentsModal(tBtn));
+    campBestiary.before(tBtn);
+  }
   if (campBestiary && !document.getElementById('camp-style')) {
     const btn = document.createElement('button');
     btn.id = 'camp-style';
@@ -681,12 +843,15 @@ function openSandboxModal(opener = null) {
   sfx.ui();
   import('./ui/sandbox.js').then((m) => m.openSandbox({
     opener,
-    onLaunch: ({ room, level, difficulty, classes, relics, pacts }) => {
+    onLaunch: ({ room, level, difficulty, weather, classes, relics, pacts }) => {
       sfx.ui();
       saving = false;
       daily = null;
       challenge = null;
       gauntlet = null;
+      activeGhost = null;
+      activeSpire = null;
+      activeWeather = weather || 'none';
       sandboxPacts = [...pacts];
       const base = newCampaign(difficulty, {}, classes ?? {});
       for (const code of Object.keys(base.party)) {
@@ -749,6 +914,12 @@ async function startGauntlet(opener = null, fresh = false, variant = 'gauntlet')
       },
       onBossRush: (b) => startGauntlet(b, true, 'bossRush'),
       onSandbox: (b) => openSandboxModal(b),
+      onSpire: (b) => openSpireModal(b),
+      onRuneforge: (b) => openRuneforgeModal(b),
+      onBounties: (b) => openBountiesModal(b),
+      onExpeditions: (b) => openExpeditionsModal(b),
+      onTrials: (b) => openTrialsModal(b),
+      onTalents: (b) => openTalentsModal(b),
       onCosmetics: (b) => openCosmeticsModal(b),
       onAbandon: () => {
         gt.clearGauntlet();
@@ -770,6 +941,7 @@ function backToTitle() {
   sfx.ui();
   gauntlet = null;
   sandboxPacts = [];
+  activeGhost = null;
   minimap?.setOpen(false);
   import('./ui/gauntlet.js').then((u) => u.updateGauntletHud(null)).catch(() => {});
   if (coop) { // out of the room too
@@ -1409,7 +1581,7 @@ function startFight(resume, watch = null) {
     stage.scene.remove(v.group);
   }
 
-  const level = levelOf(nodeId);
+  const level = levelFor(nodeId);
   // A daily always starts from the day's seed, so every try (and everyone) faces the same dice.
   // A linked fight played yourself starts from the link's seed: the same dice it had.
   const seed = watch?.seed ?? resume?.seed ?? daily?.seed ?? challenge?.rec.seed ?? coop?.fight.seed ?? testSeed ?? newSeed();
@@ -1428,9 +1600,68 @@ function startFight(resume, watch = null) {
   // Rules 15: how the camp's scouting went (roomGoals.js); a saved fight, replay or link keeps its own.
   const scout = (from ? from.scout : !daily && scoutFor(campaign, nodeId)) || null;
   const sc = scout ? { scout } : {};
-  game = new Game(level, { party, difficulty: runDifficulty(difficulty, tier), rng: seeded(seed), relics, bonds, rules, scout, pacts: gauntlet?.pacts ?? sandboxPacts });
+  const talents = !from && rules >= 17 ? loadTalents() : null;
+  const runes = !from && rules >= 18 ? activeRunesMap() : null;
+  const weather = !from && rules >= 18 ? activeWeather : 'none';
+  game = new Game(level, { party, difficulty: runDifficulty(difficulty, tier), rng: seeded(seed), relics, bonds, rules, scout, pacts: gauntlet?.pacts ?? sandboxPacts, talents, runes, weather });
+  if (activeGhost && nodeId === 'trials') applyGhostOpponent(game, activeGhost);
+  if (weatherVfx) { weatherVfx.dispose(); weatherVfx = null; }
+  if (game.weather && game.weather !== 'none') {
+    const wId = game.weather;
+    const gw = game.grid.width;
+    const gh = game.grid.height;
+    import('./render/weatherVfx.js').then((m) => {
+      if (game?.weather === wId) weatherVfx = m.createWeatherVfx(stage, wId, gw, gh);
+    }).catch(() => {});
+  }
+  game.on('weather', (ev) => {
+    const w = WEATHERS[ev.weather];
+    if (ev.tiles?.length && board) board.addWater?.(ev.tiles);
+    if (ev.struck) {
+      hud.log(`${w?.icon ?? '⛈'} Thunderstorm arcs to ${ev.struck.unit.name} for ${ev.struck.damage} lightning!`, 'hit');
+      floatText(stage.scene, ev.struck.unit.x, 1.5, ev.struck.unit.z, `⚡ -${ev.struck.damage}`, '#60c8ff');
+    } else if (ev.chilled?.length) {
+      hud.log(`${w?.icon ?? '❄'} Blizzard chills ${ev.chilled.map((u) => u.name).join(', ')} (-10 ft speed).`, 'info');
+    }
+  });
+  const syncMomentum = () => {
+    import('./ui/synchro.js').then((m) => m.updateMomentumHud(game, {
+      onClick: (btn) => m.openSynchroModal(game, {
+        opener: btn,
+        onUnleash: (id) => {
+          if (!game || game.over || game.current?.team !== 'heroes') return;
+          const res = game.useSynchro(game.current, id);
+          if (!res.ok) return;
+          const meta = SYNCHRO_BURSTS[id];
+          sfx.pactSeal();
+          hud.log(`${meta?.icon ?? '⚡'} SYNCHRO BURST: ${meta?.name ?? id}!`, 'hit');
+          floatText(stage.scene, game.current.x, 2.0, game.current.z, `${meta?.icon ?? '⚡'} ${meta?.name ?? id}!`, meta?.color ?? '#f0cf7b');
+          syncStatus();
+          refresh();
+          checkGameOver();
+        },
+      }),
+    })).catch(() => {});
+  };
+  syncMomentum();
+  game.on('momentum', syncMomentum);
+  game.on('hazardTelegraph', ({ hazard }) => {
+    board?.setHazards(game.hazards);
+    hud.log(`⚠ ${hazard.name} telegraphed! Move off the glowing red tiles before next round.`, 'info');
+  });
+  game.on('hazardDetonate', ({ hazard, saves }) => {
+    board?.setHazards([]);
+    if (saves?.length) {
+      hud.log(`💥 ${hazard.name} erupts across the danger zone!`, 'hit');
+      for (const s of saves) floatText(stage.scene, s.unit.x, 1.6, s.unit.z, `💥 -${s.damage}`, '#ff5c77');
+    }
+  });
+  game.on('shatter', ({ x, z, hits }) => {
+    hud.log(`🪨 Stone column shatters into rubble!${hits?.length ? ` (${hits.length} caught in blast)` : ''}`, 'hit');
+    floatText(stage.scene, x, 1.5, z, '🪨 SHATTER!', '#f0cf7b');
+  });
   game.versus = !!(coop && !coop.run && coop.fight?.versus); // Versus: a player commands the monsters (replay.js aiTurn)
-  fight = daily || challenge || watch || coop || gauntlet || sandboxPacts.length ? null : { node: nodeId, seed, ...ru, log: [], check: null, explored: [], seen: [], ...sc, ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }) };
+  fight = daily || challenge || watch || coop || gauntlet || sandboxPacts.length || activeGhost ? null : { node: nodeId, seed, ...ru, log: [], check: null, explored: [], seen: [], ...sc, ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }) };
   if (!watch) record = { node: nodeId, seed, ...ru, ...sc, party: structuredClone(party), difficulty, ...(tier && { tier }), ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }), log: resume ? [...resume.log] : [] };
   feats = { maxHit: 0, sneaks: 0, stayDown: false, held: false, coals: false, pinned: false, teamwork: false, edge: false, combos: [] };
   overviewBack?.();
@@ -1830,6 +2061,28 @@ function startFight(resume, watch = null) {
   game.on('oil', (r) => {
     board.setGrease(game.grease.keys());
     hud.log(`${r.unit.name} hurls an <b>Oil Flask</b>, coating a 3×3 flammable slick!`, 'spell');
+    refreshMinimap();
+  });
+  game.on('shrine', (r) => {
+    if (r.shrine === 'floodgate') {
+      sfx.thaw();
+      hud.log(`${r.unit.name} pulls the <b>Floodgate Lever</b> — water surges across ${r.tiles.length} tiles!`, 'spell');
+      import('./render/elementsVfx.js').then((v) => v.showComboBanner('🌊 FLOODGATE OPENED!', 'electrify')).catch(() => {});
+    } else if (r.shrine === 'obelisk') {
+      sfx.electrify();
+      hud.log(`${r.unit.name} channels the <b>Arcane Obelisk</b>!${r.saves.length ? ` (${r.saves.map((s) => `${s.unit.name} ${s.damage}`).join(', ')})` : ''}`, 'spell');
+      for (const s of r.saves) floatText(stage.scene, s.unit, `⚡ ${s.damage}`, 'dmg');
+      import('./render/elementsVfx.js').then((v) => {
+        v.playElectrifyVfx(stage.scene, [{ x: r.x, z: r.z }, ...r.saves.map((s) => ({ x: s.unit.x, z: s.unit.z }))]);
+        v.showComboBanner('⚡ OBELISK DISCHARGED!', 'electrify');
+      }).catch(() => {});
+    } else {
+      sfx.pactSeal();
+      hud.log(`${r.unit.name} offers ${r.cost} HP at the <b>Blood Shrine</b> for ${r.restored}!`, 'spell');
+      floatText(stage.scene, r.unit, r.restored, 'heal');
+      import('./render/elementsVfx.js').then((v) => v.showComboBanner('🩸 BLOOD SHRINE BOON!', 'ignite')).catch(() => {});
+    }
+    refreshMinimap();
   });
   game.on('light', (r) => hud.logLight(r));
   game.on('smash', (r) => hud.logSmash(r));
@@ -2352,7 +2605,10 @@ async function checkGameOver() {
     const downed = game.blows.filter((b) => b.down && heroes.some((h) => h.id === b.to)).length;
     const dmgTaken = heroes.reduce((s, h) => s + Math.max(0, h.maxHp - Math.max(0, h.hp)), 0);
     gauntlet = gt.afterGauntletRoom(gauntlet, { won, rounds: game.round, downed, dmgTaken, party: game.exportParty() });
-    if (won) unlock('room', { game, node: nodeId, feats });
+    if (won) {
+      unlock('room', { game, node: nodeId, feats });
+      grantRuneshards(15);
+    }
     if (gauntlet.phase === 'draft') {
       gt.saveGauntlet(gauntlet);
       ui.updateGauntletHud(gauntlet);
@@ -2375,6 +2631,12 @@ async function checkGameOver() {
             showNextDraft();
           },
           onSandbox: (b) => openSandboxModal(b),
+          onSpire: (b) => openSpireModal(b),
+          onRuneforge: (b) => openRuneforgeModal(b),
+          onBounties: (b) => openBountiesModal(b),
+          onExpeditions: (b) => openExpeditionsModal(b),
+          onTrials: (b) => openTrialsModal(b),
+          onTalents: (b) => openTalentsModal(b),
           onCosmetics: (b) => openCosmeticsModal(b),
           onAbandon: () => {
             gt.clearGauntlet();
@@ -2426,6 +2688,33 @@ async function checkGameOver() {
   const store = coop ? { writeSave: none, clearSave: none, setWonRun: none, clearEndless: none } : { writeSave, clearSave, setWonRun, clearEndless };
   const end = settleFight({ game, nodeId, campaign, record, daily, challenge, saving, feats, store });
   campaign = end.campaign;
+  import('./ui/synchro.js').then((m) => m.updateMomentumHud(null)).catch(() => {});
+  {
+    const heroesAll = game.units.filter((u) => u.team === 'heroes' && !u.servant);
+    const downedCount = game.blows.filter((b) => b.down && heroesAll.some((h) => h.id === b.to)).length;
+    const slainCodes = game.units.filter((u) => u.team === 'monsters' && !u.alive && !u.servant && !u.summoned).map((u) => u.code);
+    recordBountyFight({
+      dayStr: dayKey(),
+      won: game.over === 'victory',
+      rounds: game.round,
+      downed: downedCount,
+      combos: feats?.combos?.length ?? 0,
+      shrines: game.shrinesUsed ?? 0,
+      synchros: game.synchrosUsed ?? 0,
+      slainCodes,
+    });
+  }
+  if (game.over === 'victory') {
+    grantRuneshards(activeSpire || activeGhost ? 25 : 15);
+    if (activeSpire) {
+      const cleared = activeSpire.floor;
+      recordSpireClear(cleared);
+      import('./leaderboard.js').then(({ loadCallsign }) => {
+        submitSpireFloor({ period: weekKey(), name: loadCallsign(), floor: cleared, rounds: game.round });
+      }).catch(() => {});
+      activeSpire = null;
+    }
+  }
   if (coop?.run) { // a run together: the loss counts toward it (as rebuildRun counts it)
     if (coop.run.phase === 'fight') coop.run.fightOver(game);
     campaign = coop.run.state;
@@ -2459,6 +2748,33 @@ async function checkGameOver() {
     if (hl && statsEl) {
       statsEl.hidden = false;
       statsEl.insertAdjacentHTML('afterbegin', hl);
+    }
+  }
+  {
+    const statsEl = document.getElementById('banner-stats');
+    if (statsEl && record && !replay) {
+      const review = analyzeFight(game, record, feats);
+      statsEl.hidden = false;
+      const box = document.createElement('div');
+      box.className = 'tactical-review';
+      box.style.cssText = 'margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(18,16,28,0.75);border:1px solid rgba(240,207,123,0.28);text-align:left;font-size:12px;color:rgba(235,224,200,0.88)';
+      box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px">`
+        + `<strong style="color:#f0cf7b;font-family:var(--display,Cinzel,serif)">Tactical Breakdown · Turning Point: Round ${review.turningRound}</strong>`
+        + (record.log?.length ? `<button type="button" id="retry-turning-point" style="padding:3px 9px;border-radius:6px;border:1px solid rgba(240,207,123,0.55);background:rgba(240,207,123,0.16);color:#fff2cc;font-size:11.5px;font-weight:600;cursor:pointer">⚡ Retry From Round ${review.turningRound}</button>` : '')
+        + `</div><ul style="margin:0;padding-left:16px;line-height:1.45">${review.tips.map((t) => `<li>${t}</li>`).join('')}</ul>`;
+      statsEl.append(box);
+      box.querySelector('#retry-turning-point')?.addEventListener('click', () => {
+        const idx = review.turningPointIndex;
+        startReplay(record);
+        setTimeout(() => {
+          const scrub = document.getElementById('replay-scrub');
+          if (scrub) {
+            scrub.value = String(idx);
+            scrub.dispatchEvent(new Event('change'));
+          }
+          document.getElementById('replay-fork')?.click();
+        }, 350);
+      });
     }
   }
   if (game.versus) versusBanner();
@@ -2677,6 +2993,57 @@ document.getElementById('replay-exit').addEventListener('click', () => {
   sfx.ui();
   endReplay();
 });
+
+mountReplayTheater({
+  onSeek: (targetAt) => {
+    if (!replay || !game) return;
+    const clamped = Math.max(0, Math.min(replay.log.length, targetAt | 0));
+    replay.paused = true;
+    replay.over = false;
+    replay.at = clamped;
+    const lv = levelFor(replay.rec.node);
+    const rebuilt = new Game(lv, {
+      party: replay.rec.party,
+      difficulty: runDifficulty(replay.rec.difficulty, replay.rec.tier ?? 0),
+      rng: seeded(replay.rec.seed),
+      relics: replay.rec.relics ?? [],
+      bonds: replay.rec.bonds ?? null,
+      rules: replay.rec.rules ?? 1,
+      scout: replay.rec.scout ?? null,
+    });
+    for (let i = 0; i < clamped && !rebuilt.over; i++) {
+      const cmd = replay.log[i];
+      if (!applyCommand(rebuilt, cmd)?.ok) break;
+    }
+    game = rebuilt;
+    for (const [id, v] of views) {
+      const u = game.units.find((x) => x.id === id);
+      if (u) v.sync(u);
+    }
+    hud.renderInitiative(game);
+    syncStatus();
+    replayLabel();
+  },
+  onFork: () => {
+    if (!replay || !game || game.over) return;
+    sfx.pactSeal();
+    const r = replay;
+    replay = null;
+    r.wake?.();
+    playback.rate = 1;
+    ended = false;
+    busy = false;
+    saving = false;
+    document.body.classList.remove('replaying');
+    $replayBar.hidden = true;
+    hud.log('⚡ Forked from replay! You now have live tactical control from this exact turn.', 'info');
+    hud.renderInitiative(game);
+    syncStatus();
+    refresh();
+  },
+});
+
+stage.tickers.add((dt) => { if (weatherVfx) weatherVfx.tick(dt); });
 
 /** A hero's turn as it was played: the commands the player gave, one after another. */
 async function replayHeroTurn(unit) {

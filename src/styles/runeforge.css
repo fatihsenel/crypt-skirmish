@@ -1,0 +1,170 @@
+/* The Runeforge modal (lazy-loaded with src/ui/runeforge.js) */
+
+.rf-card {
+  width: min(760px, calc(100vw - 28px));
+  max-height: min(88dvh, 760px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rf-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.rf-kicker {
+  margin: 0 0 2px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #60c8ff;
+}
+
+.rf-head h2 {
+  margin: 0;
+  font-family: var(--display, Cinzel, serif);
+  font-size: 24px;
+  color: #f0cf7b;
+}
+
+.rf-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: rgba(235, 224, 200, 0.78);
+}
+
+.rf-shards {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(96, 200, 255, 0.45);
+  color: #cceeff;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rf-slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rf-slot {
+  appearance: none;
+  padding: 10px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e9dec4;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.rf-slot.active {
+  border-color: rgba(240, 207, 123, 0.85);
+  background: linear-gradient(180deg, rgba(240, 207, 123, 0.16), rgba(240, 207, 123, 0.06));
+}
+
+.rf-slot-name {
+  font-family: var(--display, Cinzel, serif);
+  font-size: 12.5px;
+  color: #f0cf7b;
+}
+
+.rf-slot-rune {
+  font-size: 11.5px;
+  color: rgba(235, 224, 200, 0.78);
+}
+
+.rf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rf-rune {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(18, 16, 26, 0.72);
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rf-rune.socketed {
+  border-color: rgba(240, 207, 123, 0.85);
+  background: linear-gradient(180deg, rgba(240, 207, 123, 0.14), rgba(18, 16, 26, 0.85));
+}
+
+.rf-rune-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.rf-rune-title {
+  font-family: var(--display, Cinzel, serif);
+  font-size: 14px;
+  color: #f6e7c1;
+}
+
+.rf-rune-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(235, 224, 200, 0.8);
+}
+
+.rf-rune-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 2px;
+}
+
+.rf-btn {
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(240, 207, 123, 0.5);
+  background: rgba(240, 207, 123, 0.14);
+  color: #f7e4b2;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rf-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rf-btn.forge {
+  border-color: rgba(96, 200, 255, 0.55);
+  background: rgba(56, 189, 248, 0.16);
+  color: #cceeff;
+}
+
+.rf-badge {
+  font-size: 11px;
+  color: #f0cf7b;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .rf-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rf-grid { grid-template-columns: 1fr; }
+}

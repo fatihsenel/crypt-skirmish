@@ -22,10 +22,14 @@ import { hash } from './dice.js';
  * falls of 1d6 a step. 13: class paths and snares. 14: hero bonds (Shield of Comrades and
  * Tandem Strike) and multi-phase bosses at half HP. 15: camp scouting, falling ceilings and
  * spreading blazes. 16: elemental terrain combos (electrified water, ignited grease, burning
- * webs, frozen water, melted ice, blasted props) and Draft Gauntlet Cursed Pacts. A saved fight,
- * replay or link carries the number it began under (none means 1), so it plays back by its own rules.
+ * webs, frozen water, melted ice, blasted props) and Draft Gauntlet Cursed Pacts. 17: mid-fight
+ * interactive shrines (Floodgate Levers, Arcane Obelisks, Blood Shrines) and 3-Tier Hero Talent
+ * Trees. 18: Dynamic 3D Weather conditions, Runeforge elemental weapon/armor runes, and Abyssal
+ * Spire weekly mutators. 19: Party Momentum & 2-Hero Synchro Bursts, telegraphed Boss Hazard
+ * Zones, and destructible stone columns. A saved fight, replay or link carries the number it
+ * began under (none means 1), so it plays back by its own rules.
  */
-export const RULES = 16;
+export const RULES = 19;
 
 /**
  * New Game+ 2 and deeper: each room's strongest monster is an elite with one of these traits

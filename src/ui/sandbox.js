@@ -6,6 +6,7 @@ import { Overlay } from './overlay.js';
 import { NODES, nodeName, DIFFICULTIES, HERO_CODES } from '../game/campaign.js';
 import { PACTS, ALL_RELICS } from '../game/gauntlet.js';
 import { CLASS_CHOICES, TEMPLATES } from '../game/units.js';
+import { WEATHERS } from '../game/weather.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -104,6 +105,15 @@ export function openSandbox({ opener = null, onLaunch }) {
         <span class="sb-label">Difficulty</span>
         <div class="sb-seg" role="radiogroup" aria-label="Difficulty">
           ${Object.entries(DIFFICULTIES).map(([id, d]) => `<label><input type="radio" name="difficulty" value="${esc(id)}"${id === 'normal' ? ' checked' : ''} />${esc(d.name)}</label>`).join('')}
+        </div>
+      </div>
+
+      <div class="sb-group">
+        <label class="sb-label" for="sb-weather">Dynamic Weather</label>
+        <div class="sb-select-wrap">
+          <select id="sb-weather" name="weather">
+            ${Object.values(WEATHERS).map((w) => `<option value="${esc(w.id)}">${w.icon} ${esc(w.name)}</option>`).join('')}
+          </select>
         </div>
       </div>
     </div>
@@ -228,6 +238,7 @@ export function openSandbox({ opener = null, onLaunch }) {
       room: String(fd.get('room') || 'crypt'),
       level: Number(fd.get('level') || 5),
       difficulty: String(fd.get('difficulty') || 'normal'),
+      weather: String(fd.get('weather') || 'none'),
       classes,
       relics: fd.getAll('relic').map(String),
       pacts: fd.getAll('pact').map(String),

@@ -1663,7 +1663,24 @@ export class Board {
     if (kind === 'lever') return this.addLever(x, z);
     if (kind === 'gong') return this.addGong(x, z);
     if (kind === 'captive') return this.addCaptive(x, z);
-    if (kind === 'barrel' || kind === 'keg') {
+    if (kind === 'floodgate' || kind === 'obelisk' || kind === 'shrine') {
+      const col = kind === 'floodgate' ? 0x38bdf8 : kind === 'obelisk' ? 0xa855f7 : 0xdc2626;
+      const plinth = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.34, 0.22, 8),
+        new THREE.MeshStandardMaterial({ color: 0x302b36, roughness: 0.75 }),
+      );
+      plinth.position.set(x, 0.11, z);
+      const spire = new THREE.Mesh(
+        kind === 'obelisk'
+          ? new THREE.ConeGeometry(0.18, 0.95, 4)
+          : kind === 'shrine'
+            ? new THREE.OctahedronGeometry(0.22, 0)
+            : new THREE.TorusGeometry(0.2, 0.055, 8, 16),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.75, metalness: 0.35, roughness: 0.3 }),
+      );
+      spire.position.set(x, kind === 'obelisk' ? 0.68 : 0.48, z);
+      parts.push(plinth, spire);
+    } else if (kind === 'barrel' || kind === 'keg') {
       if (!kitPiece('barrel_small', 0.5, -0.12, -0.1)) box(0.5, 0.5, kind === 'keg' ? 0x8a2420 : 0x6b4a2c);
       else if (kind === 'barrel' && hash(x, z, 6) > 0.4) kitPiece('barrel_small', 0.36, 0.24, 0.2);
       if (kind === 'keg') {
@@ -2893,7 +2910,31 @@ export class Board {
     for (const l of [...this.layers, this.threatMelee, this.threatRanged, this.threatFar, this.spot, this.heard]) l.material.visible = on;
   }
 
+  /** Rules 19: render pulsing crimson danger tiles for telegraphed Boss Hazard Zones. */
+  setHazards(hazards = []) {
+    if (this.hazardGroup) {
+      this.group.remove(this.hazardGroup);
+      this.hazardGroup.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
+      this.hazardGroup = null;
+    }
+    if (!hazards?.length) return;
+    const grp = new THREE.Group();
+    const geo = new THREE.PlaneGeometry(0.88, 0.88);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xff2a4b, transparent: true, opacity: 0.42, depthWrite: false });
+    for (const hz of hazards) {
+      for (const t of hz.tiles ?? []) {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(t.x, liftAt(t.x, t.z) + 0.04, t.z);
+        grp.add(m);
+      }
+    }
+    this.hazardGroup = grp;
+    this.group.add(grp);
+  }
+
   dispose() {
+    this.setHazards([]);
     this.disposed = true;
     clearTimeout(this.creakTimer);
     this.group.traverse((o) => {

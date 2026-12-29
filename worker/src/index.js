@@ -351,6 +351,66 @@ export default {
       return json({ echoes: results }, 200, headers);
     }
 
+    if (url.pathname === '/ghost' && request.method === 'POST') {
+      if (!PLAYERS.includes(origin)) return json({ error: 'origin' }, 403, headers);
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+      if (env.UPLOADS && !(await env.UPLOADS.limit({ key: ip })).success) return json({ error: 'slow down' }, 429, headers);
+      const text = await request.text();
+      if (text.length > 1000) return json({ error: 'too long' }, 413, headers);
+      let body;
+      try { body = JSON.parse(text); } catch { return json({ error: 'not json' }, 400, headers); }
+      const name = String(body?.name ?? 'Wanderer').replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, 18) || 'Wanderer';
+      const level = Math.max(3, Math.min(8, Number(body?.level) | 0));
+      const power = Math.max(100, Math.min(2000, Number(body?.power) | 0));
+      const classes = body?.classes && typeof body.classes === 'object' ? body.classes : { F: 'F', W: 'W', R: 'R', C: 'C' };
+      const relics = Array.isArray(body?.relics) ? body.relics.slice(0, 6).map(String) : [];
+      await env.DB.prepare('INSERT INTO ghosts (at, name, level, power, classes_json, relics_json) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(Date.now(), name, level, power, JSON.stringify(classes), JSON.stringify(relics)).run();
+      return new Response(null, { status: 204, headers });
+    }
+
+    if (url.pathname === '/ghosts' && request.method === 'GET') {
+      const { results } = await env.DB.prepare(
+        'SELECT id, at, name, level, power, classes_json, relics_json FROM ghosts ORDER BY power DESC, id DESC LIMIT 12',
+      ).all();
+      const ghosts = results.map((r) => ({
+        id: `live-${r.id}`,
+        name: r.name,
+        level: r.level,
+        power: r.power,
+        classes: JSON.parse(r.classes_json),
+        relics: JSON.parse(r.relics_json),
+      }));
+      return json({ ghosts }, 200, headers);
+    }
+
+    if (url.pathname === '/spire' && request.method === 'POST') {
+      if (!PLAYERS.includes(origin)) return json({ error: 'origin' }, 403, headers);
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+      if (env.UPLOADS && !(await env.UPLOADS.limit({ key: ip })).success) return json({ error: 'slow down' }, 429, headers);
+      const text = await request.text();
+      if (text.length > 400) return json({ error: 'too long' }, 413, headers);
+      let body;
+      try { body = JSON.parse(text); } catch { return json({ error: 'not json' }, 400, headers); }
+      const period = String(body?.period ?? '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(period)) return json({ error: 'period' }, 400, headers);
+      const name = String(body?.name ?? 'Wanderer').replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, 18) || 'Wanderer';
+      const floor = Math.max(1, Math.min(999, Number(body?.floor) | 0));
+      const rounds = Math.max(1, Math.min(999, Number(body?.rounds) | 0));
+      await env.DB.prepare('INSERT INTO spire_runs (at, period, name, floor, rounds) VALUES (?, ?, ?, ?, ?)')
+        .bind(Date.now(), period, name, floor, rounds).run();
+      return new Response(null, { status: 204, headers });
+    }
+
+    if (url.pathname === '/spire-leaderboard' && request.method === 'GET') {
+      const period = url.searchParams.get('period') ?? '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(period)) return json({ error: 'period' }, 400, headers);
+      const { results } = await env.DB.prepare(
+        'SELECT id, at, name, floor, rounds FROM spire_runs WHERE period = ? ORDER BY floor DESC, rounds ASC, id ASC LIMIT 20',
+      ).bind(period).all();
+      return json({ entries: results }, 200, headers);
+    }
+
     const keyed = () => !!env.READ_KEY && sameKey(request.headers.get('Authorization') ?? '', `Bearer ${env.READ_KEY}`);
 
     if (url.pathname === '/tallies' && request.method === 'GET') {

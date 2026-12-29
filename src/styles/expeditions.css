@@ -1,0 +1,79 @@
+/* Guild Hall Expeditions modal (lazy-loaded with src/ui/expeditions.js) */
+
+.ex-card {
+  width: min(760px, calc(100vw - 28px));
+  max-height: min(88dvh, 760px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ex-roster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ex-hero {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e9dec4;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ex-hero.picked {
+  border-color: rgba(240, 207, 123, 0.85);
+  background: rgba(240, 207, 123, 0.18);
+  color: #fff2cc;
+}
+
+.ex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ex-item {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(18, 16, 26, 0.78);
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.ex-item h3 {
+  margin: 0 0 3px;
+  font-family: var(--display, Cinzel, serif);
+  font-size: 15px;
+  color: #f6e7c1;
+}
+
+.ex-item p {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(235, 224, 200, 0.78);
+}
+
+.ex-btn {
+  padding: 7px 13px;
+  border-radius: 8px;
+  border: 1px solid rgba(240, 207, 123, 0.65);
+  background: rgba(240, 207, 123, 0.18);
+  color: #fff2cc;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ex-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

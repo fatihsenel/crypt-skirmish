@@ -28,6 +28,41 @@ export function replayLabel(r, round) {
   el('replay-step').disabled = !r.paused || r.over;
   el('replay-play').hidden = !r.link;
   el('replay-speed').textContent = `${REPLAY_SPEEDS[r.speed]}×`;
+  const scrub = el('replay-scrub');
+  if (scrub && r.log) {
+    scrub.max = String(Math.max(0, r.log.length));
+    scrub.value = String(Math.min(r.at ?? 0, r.log.length));
+  }
+  const fork = el('replay-fork');
+  if (fork) fork.disabled = !!r.over;
+}
+
+/** Mount interactive Replay Theater controls (timeline scrubber + Fork From Here button) onto #replay-bar. */
+export function mountReplayTheater({ onSeek, onFork } = {}) {
+  const bar = el('replay-bar');
+  if (!bar || el('replay-fork')) return;
+  const scrub = document.createElement('input');
+  scrub.id = 'replay-scrub';
+  scrub.type = 'range';
+  scrub.min = '0';
+  scrub.max = '0';
+  scrub.value = '0';
+  scrub.title = 'Scrub to any command in this fight';
+  scrub.setAttribute('aria-label', 'Replay timeline scrubber');
+  scrub.style.cssText = 'width:110px;accent-color:#f0cf7b;cursor:pointer;margin:0 4px';
+  scrub.addEventListener('change', () => onSeek?.(Number(scrub.value)));
+
+  const fork = document.createElement('button');
+  fork.id = 'replay-fork';
+  fork.type = 'button';
+  fork.textContent = '⚡ Fork here';
+  fork.title = 'Take live control of the fight from this exact turn';
+  fork.style.cssText = 'border:1px solid rgba(240,207,123,0.55);background:rgba(240,207,123,0.16);color:#f7e4b2;border-radius:6px;padding:3px 9px;font-size:12px;font-weight:600;cursor:pointer';
+  fork.addEventListener('click', () => onFork?.());
+
+  const exitBtn = el('replay-exit');
+  if (exitBtn) exitBtn.before(scrub, fork);
+  else bar.append(scrub, fork);
 }
 
 /** The line under the label: how much of the fight's record has played. */

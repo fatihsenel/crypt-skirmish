@@ -227,6 +227,11 @@ export function tileCommand(game, u, t, selected, { unitAt, spellTarget }) {
     return why ? { toast: why } : { cmd: { type: 'brazier', x: t.x, z: t.z } };
   }
 
+  if (['floodgate', 'obelisk', 'shrine'].includes(game.grid.props.get(key(t.x, t.z))?.kind)) {
+    const why = game.shrineProblem(u, t.x, t.z);
+    return why ? { toast: why } : { cmd: { type: 'shrine', x: t.x, z: t.z } };
+  }
+
   if (game.grid.props.get(key(t.x, t.z))?.kind === 'lever') {
     const why = game.leverProblem(u, t.x, t.z);
     return why ? { toast: why } : { cmd: { type: 'lever', x: t.x, z: t.z } };

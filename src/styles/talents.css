@@ -1,0 +1,118 @@
+/* 3-Tier Hero Talent Trees modal (lazy-loaded by src/ui/talents.js). */
+
+#talents .tl-card {
+  width: min(740px, calc(100vw - 24px));
+  max-height: min(90vh, 760px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+  padding: 20px 22px 22px;
+  background: radial-gradient(ellipse at top, rgba(217, 174, 86, 0.08), transparent 55%), rgb(20, 16, 24);
+  border: 1px solid #c9b07a44;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.84);
+}
+
+#talents .tl-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+#talents .tl-tab {
+  padding: 8px 6px;
+  border-radius: 9px;
+  border: 1px solid #ffffff1a;
+  background: rgba(255, 255, 255, 0.04);
+  color: #bfb5a5;
+  font: 700 11.5px var(--display, Cinzel, serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+#talents .tl-tab.active {
+  border-color: #f0cf7b;
+  background: linear-gradient(180deg, rgba(230, 193, 92, 0.2), rgba(0, 0, 0, 0.24));
+  color: #f9e4a6;
+  box-shadow: 0 0 0 1px #f0cf7b44;
+}
+
+#talents .tl-tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#talents .tl-tier {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  border: 1px solid #ffffff12;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+#talents .tl-tier-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 10.5px var(--display, Cinzel, serif);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #d9b86c;
+}
+
+#talents .tl-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#talents .tl-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid #ffffff1a;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(0, 0, 0, 0.25)), #17131e;
+  color: #efe6d6;
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
+}
+#talents .tl-opt:hover { border-color: #c9b07a88; transform: translateY(-1px); }
+#talents .tl-opt.active {
+  border-color: #f0cf7b;
+  background: linear-gradient(180deg, rgba(230, 193, 92, 0.18), rgba(0, 0, 0, 0.28)), #201a15;
+  box-shadow: 0 0 0 1px #f0cf7b44, 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+#talents .tl-opt-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#talents .tl-opt h4 {
+  margin: 0;
+  font: 700 14px var(--display, Cinzel, serif);
+  color: #f7ebd2;
+}
+#talents .tl-check {
+  font-size: 11px;
+  font-weight: 700;
+  color: #9e9485;
+}
+#talents .tl-opt.active .tl-check { color: #f6dc8d; }
+#talents .tl-opt p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #bfb5a5;
+}
+
+@media (max-width: 640px) {
+  #talents .tl-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #talents .tl-pair { grid-template-columns: 1fr; }
+  #talents .tl-card { padding: 14px; max-height: 92dvh; }
+}

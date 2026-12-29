@@ -1,0 +1,112 @@
+/* Party Momentum HUD & 2-Hero Synchro Burst modal (lazy-loaded with src/ui/synchro.js) */
+
+#synchro-hud {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 188px);
+  right: 16px;
+  z-index: 34;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(15, 13, 22, 0.88);
+  border: 1px solid rgba(240, 207, 123, 0.35);
+  color: #f3e4c2;
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
+}
+
+#synchro-hud.ready {
+  border-color: rgba(240, 207, 123, 0.95);
+  background: linear-gradient(135deg, rgba(240, 207, 123, 0.26), rgba(147, 51, 234, 0.26));
+  box-shadow: 0 0 22px rgba(240, 207, 123, 0.45);
+  animation: synPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes synPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+.syn-bar {
+  width: 68px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.syn-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #60c8ff, #c084fc, #f0cf7b);
+  transition: width 0.25s ease;
+}
+
+.syn-card {
+  width: min(740px, calc(100vw - 28px));
+  max-height: min(88dvh, 720px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.syn-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.syn-opt {
+  text-align: left;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(18, 16, 28, 0.78);
+  padding: 13px 14px;
+  color: #f3e4c2;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: border-color 0.15s, transform 0.12s;
+}
+
+.syn-opt:hover:not(:disabled) {
+  border-color: rgba(240, 207, 123, 0.85);
+  transform: translateY(-1px);
+}
+
+.syn-opt:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.syn-opt h3 {
+  margin: 0;
+  font-family: var(--display, Cinzel, serif);
+  font-size: 15px;
+  color: #f0cf7b;
+}
+
+.syn-opt-sub {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #c084fc;
+}
+
+.syn-opt p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(235, 224, 200, 0.82);
+}
+
+@media (max-width: 640px) {
+  .syn-grid { grid-template-columns: 1fr; }
+  #synchro-hud { bottom: calc(env(safe-area-inset-bottom, 0px) + 210px); right: 10px; }
+}

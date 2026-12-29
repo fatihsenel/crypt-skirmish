@@ -29,8 +29,8 @@ const ARENA = {
 };
 
 describe('RULES 16: Elemental Terrain Engine', () => {
-  it('bumps RULES to 16', () => {
-    expect(RULES).toBe(16);
+  it('supports RULES 16+', () => {
+    expect(RULES).toBeGreaterThanOrEqual(16);
   });
 
   it('Lightning + Water: electrifies connected water puddle under rules 16, not rules 15', () => {

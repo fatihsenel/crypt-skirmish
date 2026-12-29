@@ -79,10 +79,16 @@ export class Spellcasting {
     return { ...roll, bonus: (roll.bonus ?? 0) + mod, total: roll.total + mod, affinity: mod };
   }
 
-  /** Rules 16, Pact of Blood: +2 damage on damaging hero spells. */
+  /** Rules 16, Pact of Blood (+2) & Rules 17, Overchannel (+3) / Wrath of Nature (+2) on damaging hero spells. */
   pactSpellBonus(caster, roll) {
-    if (this.rules < 16 || caster.team !== 'heroes' || !this.pacts?.has('bloodPact')) return roll;
-    return { ...roll, bonus: (roll.bonus ?? 0) + 2, total: roll.total + 2 };
+    if (this.rules < 16 || caster.team !== 'heroes') return roll;
+    let bonus = 0;
+    if (this.pacts?.has('bloodPact')) bonus += 2;
+    if (this.rules >= 17 && caster.talents?.has('overchannel')) bonus += 3;
+    if (this.rules >= 17 && caster.talents?.has('wrathOfNature')) bonus += 2;
+    if (this.rules >= 18 && (caster.rune === 'voltaic' || caster.rune === 'embercore')) bonus += 2;
+    if (this.rules >= 18 && (this.weather === 'storm' || this.weather === 'blizzard' || this.weather === 'ashfall')) bonus += 2;
+    return bonus ? { ...roll, bonus: (roll.bonus ?? 0) + bonus, total: roll.total + bonus } : roll;
   }
 
   /** Mass Healing Word: up to six hurt allies (or self) within range and sight. */

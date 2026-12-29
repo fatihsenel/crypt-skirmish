@@ -54,3 +54,26 @@ CREATE TABLE IF NOT EXISTS echoes (
 );
 CREATE INDEX IF NOT EXISTS echoes_period ON echoes (mode, period, id);
 CREATE INDEX IF NOT EXISTS echoes_at ON echoes (at);
+
+-- Async PvP Champion Ghost squads for Champion Trials (POST /ghost, GET /ghosts).
+CREATE TABLE IF NOT EXISTS ghosts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  level INTEGER NOT NULL,
+  power INTEGER NOT NULL,
+  classes_json TEXT NOT NULL,
+  relics_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ghosts_power ON ghosts (power DESC, id DESC);
+
+-- Abyssal Spire weekly floor ascension rankings (POST /spire, GET /spire-leaderboard).
+CREATE TABLE IF NOT EXISTS spire_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  period TEXT NOT NULL,
+  name TEXT NOT NULL,
+  floor INTEGER NOT NULL,
+  rounds INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS spire_rank ON spire_runs (period, floor DESC, rounds ASC, id ASC);

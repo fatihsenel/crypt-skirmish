@@ -179,6 +179,20 @@ export function createPreview(deps) {
       return;
     }
     const prop = game.grid.props.get(key(hovered.x, hovered.z));
+    if (prop && ['floodgate', 'obelisk', 'shrine'].includes(prop.kind)) {
+      const why = game.shrineProblem(u, hovered.x, hovered.z);
+      if (why) return void hud.hint(why);
+      if (prop.kind === 'floodgate') {
+        const tiles = areaTiles(game.grid, prop, 2).filter((t) => !game.grid.isSolid(t.x, t.z));
+        board.setChain?.(tiles, 0x38bdf8, '🌊');
+        hud.hint('Floodgate Lever (free, once a fight): floods nearby tiles with water for Lightning & Cold combos!', true);
+      } else if (prop.kind === 'obelisk') {
+        hud.hint('Arcane Obelisk (action, once a fight): fires 2d6 chain lightning (DEX DC 14) at up to 3 foes in sight!', true);
+      } else {
+        hud.hint('Blood Shrine (bonus action, once a fight): sacrifice 25% max HP to restore a 1st-level spell slot (or +10 Temp HP)!', true, { warn: true });
+      }
+      return;
+    }
     if (prop?.kind === 'lever') {
       const why = game.leverProblem(u, hovered.x, hovered.z);
       if (why) return void hud.hint(why);
