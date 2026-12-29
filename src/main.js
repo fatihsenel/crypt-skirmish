@@ -241,6 +241,8 @@ let activeRaid = null;
 let companionVfx = null;
 /** Animated 3D Active-Hero Turn Halo & Spotlight Cone (render/turnHalo.js), else null. */
 let turnHalo = null;
+/** Ambient Abyss Wisps, Shimmering Chest Glints & Brazier Embers (render/ambientLife.js), else null. */
+let ambientLife = null;
 /** ?level=N&seed=S: the test fight's dice, for the same fight every time (the first fight only). */
 let testSeed = new URLSearchParams(location.search).has('level') && new URLSearchParams(location.search).has('seed')
   ? Number(new URLSearchParams(location.search).get('seed')) >>> 0 : null;
@@ -798,6 +800,7 @@ function openRaceModal(opener = null) {
   stage.stopVictoryOrbit?.();
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
   if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
+  if (ambientLife) { ambientLife.dispose(); ambientLife = null; }
         activeSpire = plan;
         activeWeather = plan.weather || 'none';
         sandboxPacts = [...plan.pacts];
@@ -838,6 +841,7 @@ function openSpireModal(opener = null) {
   stage.stopVictoryOrbit?.();
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
   if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
+  if (ambientLife) { ambientLife.dispose(); ambientLife = null; }
       activeSpire = plan;
       activeWeather = plan.weather || 'none';
       sandboxPacts = [...plan.pacts];
@@ -861,53 +865,100 @@ function openSpireModal(opener = null) {
   }));
 }
 
-// Mount "Runes", "Hero Talents" & "Hero Style" buttons in the Camp header (0 bytes on title).
+// Mount a single "Warband ▾" popover menu in the Camp header for secondary services (0 bytes on title).
 {
   const campBestiary = document.getElementById('camp-bestiary');
-  if (campBestiary && !document.getElementById('camp-runes')) {
-    const rBtn = document.createElement('button');
-    rBtn.id = 'camp-runes';
-    rBtn.type = 'button';
-    rBtn.className = 'quiet';
-    rBtn.textContent = 'Runeforge';
-    rBtn.addEventListener('click', () => openRuneforgeModal(rBtn));
-    campBestiary.before(rBtn);
-  }
-  if (campBestiary && !document.getElementById('camp-bounties')) {
-    const bBtn = document.createElement('button');
-    bBtn.id = 'camp-bounties';
-    bBtn.type = 'button';
-    bBtn.className = 'quiet';
-    bBtn.textContent = 'Bounties';
-    bBtn.addEventListener('click', () => openBountiesModal(bBtn));
-    campBestiary.before(bBtn);
-  }
-  if (campBestiary && !document.getElementById('camp-expeditions')) {
-    const eBtn = document.createElement('button');
-    eBtn.id = 'camp-expeditions';
-    eBtn.type = 'button';
-    eBtn.className = 'quiet';
-    eBtn.textContent = 'Expeditions';
-    eBtn.addEventListener('click', () => openExpeditionsModal(eBtn));
-    campBestiary.before(eBtn);
-  }
-  if (campBestiary && !document.getElementById('camp-talents')) {
-    const tBtn = document.createElement('button');
-    tBtn.id = 'camp-talents';
-    tBtn.type = 'button';
-    tBtn.className = 'quiet';
-    tBtn.textContent = 'Talents';
-    tBtn.addEventListener('click', () => openTalentsModal(tBtn));
-    campBestiary.before(tBtn);
-  }
-  if (campBestiary && !document.getElementById('camp-style')) {
-    const btn = document.createElement('button');
-    btn.id = 'camp-style';
-    btn.type = 'button';
-    btn.className = 'quiet';
-    btn.textContent = 'Hero Style';
-    btn.addEventListener('click', () => openCosmeticsModal(btn));
-    campBestiary.before(btn);
+  if (campBestiary && !document.getElementById('camp-warband-wrap')) {
+    const wrap = document.createElement('div');
+    wrap.id = 'camp-warband-wrap';
+    wrap.className = 'camp-menu-wrap';
+
+    const trigger = document.createElement('button');
+    trigger.id = 'camp-warband';
+    trigger.type = 'button';
+    trigger.setAttribute('aria-haspopup', 'true');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.innerHTML = 'Warband <span class="chev" aria-hidden="true">▾</span>';
+
+    const menu = document.createElement('div');
+    menu.id = 'camp-warband-menu';
+    menu.className = 'camp-menu';
+    menu.setAttribute('role', 'menu');
+    menu.hidden = true;
+
+    const items = [
+      {
+        id: 'camp-runes',
+        title: 'Runeforge',
+        desc: 'Socket & craft runes',
+        svg: '<path d="M12 2L4 7v10l8 5 8-5V7l-8-5zm0 3.2L17 8.3v7.4l-5 3.1-5-3.1V8.3l5-3.1zm-1 3.3v7h2v-7h-2z"/>',
+        open: (el) => openRuneforgeModal(el),
+      },
+      {
+        id: 'camp-talents',
+        title: 'Talents',
+        desc: '3-tier hero skill trees',
+        svg: '<path d="M12 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm14 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm-8-6v3.5L6.5 14.5l1.4 1.4 4.1-3.1 4.1 3.1 1.4-1.4-4.5-3V8h-2z"/>',
+        open: (el) => openTalentsModal(el),
+      },
+      {
+        id: 'camp-bounties',
+        title: 'Bounties',
+        desc: 'Slayer contracts',
+        svg: '<path d="M12 2a7 7 0 0 0-7 7c0 2.7 1.5 5 3.8 6.2V18h6.4v-2.8C17.5 14 19 11.7 19 9a7 7 0 0 0-7-7zm-2.5 8.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM9 20h6v2H9v-2z"/>',
+        open: (el) => openBountiesModal(el),
+      },
+      {
+        id: 'camp-expeditions',
+        title: 'Expeditions',
+        desc: 'Idle guild missions',
+        svg: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.2 5.8-2.3 6.1-6.1 2.3 2.3-6.1 6.1-2.3zM12 10.8a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/>',
+        open: (el) => openExpeditionsModal(el),
+      },
+      {
+        id: 'camp-style',
+        title: 'Hero Style',
+        desc: 'Outfits & titles',
+        svg: '<path d="M12 2l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 15.4 6.8 18.2l1-5.9-4.3-4.1 5.9-.9L12 2z"/>',
+        open: (el) => openCosmeticsModal(el),
+      },
+    ];
+
+    const closeMenu = () => {
+      if (menu.hidden) return;
+      menu.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+    };
+
+    for (const item of items) {
+      const btn = document.createElement('button');
+      btn.id = item.id;
+      btn.type = 'button';
+      btn.className = 'camp-menu-item';
+      btn.setAttribute('role', 'menuitem');
+      btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${item.svg}</svg><span><b>${item.title}</b><small>${item.desc}</small></span>`;
+      btn.addEventListener('click', () => {
+        closeMenu();
+        item.open(trigger);
+      });
+      menu.append(btn);
+    }
+
+    trigger.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const opening = menu.hidden;
+      menu.hidden = !opening;
+      trigger.setAttribute('aria-expanded', String(opening));
+    });
+    document.addEventListener('click', (ev) => {
+      if (!wrap.contains(ev.target)) closeMenu();
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') closeMenu();
+    });
+
+    wrap.append(trigger, menu);
+    campBestiary.before(wrap);
   }
 }
 
@@ -992,6 +1043,7 @@ function openSandboxModal(opener = null) {
   stage.stopVictoryOrbit?.();
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
   if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
+  if (ambientLife) { ambientLife.dispose(); ambientLife = null; }
       activeSpire = null;
       activeWeather = weather || 'none';
       sandboxPacts = [...pacts];
@@ -1106,6 +1158,7 @@ function backToTitle() {
   stage.stopVictoryOrbit?.();
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
   if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
+  if (ambientLife) { ambientLife.dispose(); ambientLife = null; }
   minimap?.setOpen(false);
   import('./ui/gauntlet.js').then((u) => u.updateGauntletHud(null)).catch(() => {});
   import('./ui/synchro.js').then((m) => m.updateMomentumHud(null)).catch(() => {});
@@ -1778,10 +1831,14 @@ function startFight(resume, watch = null) {
   if (activeRaid && nodeId === activeRaid.arena.id) applyMythicRaid(game, activeRaid);
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
   if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
+  if (ambientLife) { ambientLife.dispose(); ambientLife = null; }
   stage.stopVictoryOrbit?.();
   import('./render/turnHalo.js').then((m) => {
     turnHalo = m.createTurnHalo(stage);
     if (game?.current) turnHalo?.focus(game.current, liftAt(game.current.x, game.current.z));
+  }).catch(() => {});
+  import('./render/ambientLife.js').then((m) => {
+    if (game) ambientLife = m.createAmbientLife(stage, game, { width: game.grid.width, height: game.grid.height });
   }).catch(() => {});
   if (game.companion) {
     const cId = game.companion;
@@ -1932,7 +1989,18 @@ function startFight(resume, watch = null) {
       import('./render/cinematicFx.js').then((fx) => {
         fx.spawnShockwave(stage, { x: r.target.x, z: r.target.z, color: 0xf0cf7b, maxRadius: 1.9, duration: 420 });
       }).catch(() => {});
+      import('./render/d20Crit.js').then((d) => d.showD20Roll({ value: 20, label: 'NAT 20 CRIT!', color: 0xd9a441 })).catch(() => {});
+    } else if (r.fumble) {
+      import('./render/d20Crit.js').then((d) => d.showD20Roll({ value: 1, label: 'NAT 1 FUMBLE!', color: 0xdc2626 })).catch(() => {});
     }
+  });
+  game.on('deathSave', (r) => {
+    if (!r?.d20) return;
+    import('./render/d20Crit.js').then((d) => d.showD20Roll({
+      value: r.d20,
+      label: r.d20 >= 10 ? 'DEATH SAVE PASSED' : 'DEATH SAVE FAILED',
+      color: r.d20 >= 10 ? 0x34d399 : 0xdc2626,
+    })).catch(() => {});
   });
   game.on('chest', (r) => {
     if (r?.x == null) return;
@@ -3365,6 +3433,7 @@ stage.tickers.add((dt) => {
     else turnHalo.focus(null);
     turnHalo.tick(dt);
   }
+  if (ambientLife) ambientLife.tick(dt);
 });
 
 /** A hero's turn as it was played: the commands the player gave, one after another. */

@@ -1565,8 +1565,13 @@ export function floatText(scene, at, text, cls) {
   obj.position.set(at.x, 1.4, at.z);
   scene.add(obj);
   const still = calm();
-  tween(1100, (t) => {
-    obj.position.y = 1.4 + (still ? 0.3 : t * 0.9); // reduced motion: fades in place
+  const isCrit = /\bcrit\b/.test(cls);
+  const spreadX = still ? 0 : (Math.random() - 0.5) * 0.28;
+  const spreadZ = still ? 0 : (Math.random() - 0.5) * 0.28;
+  tween(isCrit ? 1280 : 1100, (t) => {
+    obj.position.x = at.x + spreadX * t;
+    obj.position.z = at.z + spreadZ * t;
+    obj.position.y = 1.4 + (still ? 0.3 : t * (isCrit ? 1.15 : 0.9)); // reduced motion: fades in place
     el.style.opacity = String(t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4);
   }, easeOut).then(() => scene.remove(obj));
 }

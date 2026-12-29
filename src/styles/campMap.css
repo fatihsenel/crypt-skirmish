@@ -171,13 +171,13 @@
 [data-motion=reduce] #camp-map .ink-new,
 [data-motion=reduce] #camp-map .ink-new > * { animation-duration: 0.01s; animation-delay: 0s; }
 
-/* The camp's header buttons: the village, the Guild hall (ui/campExtras.js), the pedlar and the
-   bestiary, as brass-edged plaques, each with its sign; on a phone, four tiles in a row. The
-   Guild hall's panel is styles/guild.css. */
-#camp .camp-head { gap: 8px; padding: 10px 0 14px; margin-bottom: 12px; border-bottom: 1px solid rgba(217, 180, 90, 0.14); }
+/* The camp's header buttons: primary destinations as brass-edged plaques, plus a grouped Warband
+   popover menu for secondary services so the header stays uncluttered on every viewport. */
+#camp .camp-head { flex-wrap: wrap; gap: 8px; padding: 10px 0 14px; margin-bottom: 12px; border-bottom: 1px solid rgba(217, 180, 90, 0.14); }
 #camp .camp-head h2 { margin-right: auto; }
-#camp .camp-head > button {
-  position: relative; display: inline-flex; align-items: center; gap: 7px; margin: 0; min-height: 36px; padding: 0 14px 0 11px;
+#camp .camp-head > button,
+#camp .camp-head .camp-menu-wrap > button {
+  position: relative; display: inline-flex; align-items: center; gap: 7px; margin: 0; min-height: 36px; padding: 0 13px 0 11px;
   border-radius: 8px; border: 1px solid rgba(217, 180, 90, 0.38); white-space: nowrap;
   background: linear-gradient(180deg, rgba(255, 236, 190, 0.07), transparent 55%), linear-gradient(180deg, #2a2230, #17121b);
   box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.1), inset 0 -2px 0 rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.45);
@@ -185,7 +185,8 @@
   transition: transform 0.15s, border-color 0.15s, box-shadow 0.2s, color 0.15s;
 }
 #camp .camp-head > button[hidden] { display: none; }
-#camp .camp-head > button::before {
+#camp .camp-head > button::before,
+#camp .camp-head .camp-menu-wrap > button::before {
   content: ''; flex: none; width: 15px; height: 15px; background: var(--gold);
   -webkit-mask: var(--sign) center / contain no-repeat; mask: var(--sign) center / contain no-repeat;
   filter: drop-shadow(0 0 3px rgba(217, 180, 90, 0.35));
@@ -194,13 +195,48 @@
 #camp-yard { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='5' r='3.2'/%3E%3Cpath d='M10.8 8.8h2.4V22h-2.4zM4 11h16v2.4H4zM8 20.6h8V23H8z'/%3E%3C/svg%3E"); }
 #camp-guild { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 20 4.5V11c0 5.5-3.5 9-8 11-4.5-2-8-5.5-8-11V4.5z'/%3E%3C/svg%3E"); }
 #camp-trade { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.5 2.5h7L14 6.5h-4zM9 7.5h6c3.2 2.6 5.5 6 5.5 9 0 3.2-3.4 5-8.5 5s-8.5-1.8-8.5-5c0-3 2.3-6.4 5.5-9z'/%3E%3C/svg%3E"); }
+#camp-warband { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 3h14v13l-7 5-7-5V3zm4 4v5.5l3 2.1 3-2.1V7H9z'/%3E%3C/svg%3E"); }
 #camp-bestiary { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2.5 4.5C5 3.5 8.5 3.5 11 5v15.5c-2.5-1.4-6-1.4-8.5-.4zM21.5 4.5C19 3.5 15.5 3.5 13 5v15.5c2.5-1.4 6-1.4 8.5-.4z'/%3E%3C/svg%3E"); }
-#camp .camp-head > button:hover:not(:disabled) {
+#camp .camp-head > button:hover:not(:disabled),
+#camp .camp-head .camp-menu-wrap > button:hover:not(:disabled),
+#camp-warband[aria-expanded='true'] {
   transform: translateY(-1px); border-color: var(--gold); color: #fff3d6;
   box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.16), inset 0 -2px 0 rgba(0, 0, 0, 0.35), 0 6px 14px rgba(0, 0, 0, 0.5), 0 0 16px rgba(217, 180, 90, 0.18);
 }
-#camp .camp-head > button:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5); }
-#camp .camp-head > button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#camp .camp-head > button:active:not(:disabled),
+#camp .camp-head .camp-menu-wrap > button:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5); }
+#camp .camp-head > button:focus-visible,
+#camp .camp-head .camp-menu-wrap > button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#camp-warband .chev { font-size: 11px; opacity: 0.78; margin-left: 1px; transition: transform 0.16s; }
+#camp-warband[aria-expanded='true'] .chev { transform: rotate(180deg); opacity: 1; }
+
+/* Warband popover menu */
+.camp-menu-wrap { position: relative; display: inline-flex; }
+.camp-menu {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 30;
+  width: 348px; padding: 8px; border-radius: 12px;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+  background: linear-gradient(180deg, #231c29, #15101a);
+  border: 1px solid rgba(217, 180, 90, 0.42);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.72), 0 0 24px rgba(217, 180, 90, 0.12), inset 0 1px 0 rgba(255, 240, 200, 0.12);
+}
+.camp-menu[hidden] { display: none; }
+.camp-menu-item {
+  display: flex; align-items: center; gap: 10px; padding: 9px 10px; text-align: left;
+  border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.025); color: #efe3c8;
+  transition: background 0.14s, border-color 0.14s, transform 0.12s;
+}
+.camp-menu-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.camp-menu-item svg { flex: none; width: 18px; height: 18px; fill: var(--gold); filter: drop-shadow(0 0 4px rgba(217, 180, 90, 0.3)); }
+.camp-menu-item span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.camp-menu-item b { font: 700 12px var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: #f6e7c4; }
+.camp-menu-item small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.camp-menu-item:hover {
+  background: rgba(217, 180, 90, 0.12); border-color: rgba(217, 180, 90, 0.48); transform: translateY(-1px);
+}
+.camp-menu-item:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+
 /* The bestiary is a book to read, not a place to go: a quieter plaque, its count in plain figures. */
 #camp .camp-head > #camp-bestiary { border-color: rgba(255, 255, 255, 0.13); background: rgba(255, 255, 255, 0.025); box-shadow: none; color: #cfc4b0; font-variant-numeric: tabular-nums; }
 #camp .camp-head > #camp-bestiary::before { background: #b8ab92; filter: none; }
@@ -211,14 +247,71 @@
   content: ''; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%;
   border: 2px solid #17121b; background: var(--gold); box-shadow: 0 0 6px var(--gold);
 }
-[data-motion=reduce] #camp .camp-head > button { transition: none; transform: none; }
+[data-motion=reduce] #camp .camp-head > button,
+[data-motion=reduce] #camp .camp-head .camp-menu-wrap > button,
+[data-motion=reduce] .camp-menu-item { transition: none; transform: none; }
+@media (max-width: 1120px) {
+  /* Keep the Camp card clear of the fixed top-right HUD toolbar on tablet/narrow desktop. */
+  #camp { padding-top: 58px; }
+}
+@media (max-width: 900px) and (min-width: 601px) {
+  /* Fit all 4 primary plaques cleanly on one row on tablets (768px). */
+  #camp .camp-head { gap: 6px; }
+  #camp .camp-head .wide { display: none; }
+  #camp .camp-head > button,
+  #camp .camp-head .camp-menu-wrap > button { padding: 0 10px 0 9px; font-size: 11.5px; }
+}
 @media (max-width: 600px) {
   /* The title takes a row of its own and the plaques share the next, each its sign over its name. */
-  #camp .camp-head { flex-wrap: wrap; row-gap: 10px; padding-top: 4px; }
+  #camp .camp-head { position: relative; flex-wrap: wrap; align-items: stretch; row-gap: 10px; padding-top: 4px; }
   #camp .camp-head h2 { flex-basis: 100%; }
-  #camp .camp-head > button {
-    flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 5px; min-height: 60px; padding: 8px 4px 7px;
+  #camp .camp-head > button,
+  #camp .camp-head .camp-menu-wrap {
+    flex: 1 1 0; min-width: 0;
+  }
+  #camp .camp-head .camp-menu-wrap { position: static; }
+  #camp .camp-head > button,
+  #camp .camp-head .camp-menu-wrap > button {
+    width: 100%; height: 100%; flex-direction: column; justify-content: center; gap: 5px; min-height: 60px; padding: 8px 4px 7px;
     white-space: normal; text-align: center; font-size: 10.5px; line-height: 1.15; letter-spacing: 0.05em;
   }
-  #camp .camp-head > button::before { width: 20px; height: 20px; }
+  #camp .camp-head > button::before,
+  #camp .camp-head .camp-menu-wrap > button::before { width: 20px; height: 20px; }
+  #camp-warband .chev { display: none; }
+  .camp-menu { left: 0; right: 0; width: auto; top: calc(100% + 4px); grid-template-columns: 1fr; }
 }
+
+/* Living Camp Map node pulse rings (Item 6) */
+@keyframes campNodePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(240, 207, 123, 0.45); filter: drop-shadow(0 0 3px rgba(240, 207, 123, 0.35)); }
+  50%      { box-shadow: 0 0 0 7px rgba(240, 207, 123, 0); filter: drop-shadow(0 0 9px rgba(240, 207, 123, 0.85)); }
+}
+.camp-map .node.available,
+.camp-map .node.next,
+#camp-map .node.next,
+#camp-map .node.open {
+  animation: campNodePulse 2.4s ease-in-out infinite;
+}
+[data-motion=reduce] .camp-map .node.available,
+[data-motion=reduce] .camp-map .node.next,
+[data-motion=reduce] #camp-map .node.next,
+[data-motion=reduce] #camp-map .node.open { animation: none; }
+
+/* Impact Numbers 2.0 (Item 5 — loaded with main.js, off title budget) */
+@keyframes impactPop {
+  0%   { transform: scale(0.55); }
+  38%  { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+.float-text > span { animation: impactPop 0.28s cubic-bezier(0.2, 0.9, 0.25, 1.2) both; }
+.float-text.heal > span { text-shadow: 0 2px 6px #000, 0 0 14px rgba(52, 211, 153, 0.72); }
+.float-text.spell > span { text-shadow: 0 2px 6px #000, 0 0 14px rgba(96, 200, 255, 0.75); }
+.float-text.crit > span {
+  background: linear-gradient(180deg, #fffbe0 10%, #f5d37a 55%, #e2872c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 4px #000) drop-shadow(0 0 12px rgba(240, 207, 123, 0.85));
+}
+.float-text.crit > span::before { content: '✦ '; color: #ffe999; -webkit-text-fill-color: #ffe999; }
+[data-motion=reduce] .float-text > span { animation: none; }

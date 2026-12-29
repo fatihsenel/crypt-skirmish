@@ -93,10 +93,11 @@
 .float-text.warn { color: var(--monster); font-size: calc(15px * var(--t)); }
 
 .float-text {
-  font: 700 calc(20px * var(--t)) var(--display);
-  text-shadow: 0 2px 4px #000, 0 0 2px #000;
+  font: 800 calc(21px * var(--t)) var(--display);
+  text-shadow: 0 2px 5px #000, 0 0 3px #000;
+  letter-spacing: 0.02em;
   pointer-events: none;
 }
 .float-text.dmg { color: var(--hit); }
-.float-text.crit { color: var(--crit); font-size: calc(24px * var(--t)); }
-.float-text.miss { color: var(--miss); font-size: calc(16px * var(--t)); }
+.float-text.crit { color: var(--crit); font-size: calc(27px * var(--t)); }
+.float-text.miss { color: var(--miss); font-size: calc(16px * var(--t)); opacity: 0.85; }

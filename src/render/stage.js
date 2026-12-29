@@ -321,6 +321,24 @@ export function createStage(container, { width, height }) {
   for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'touchmove']) {
     window.addEventListener(type, touched, { capture: true, passive: true });
   }
+  // Living Title & Camp Diorama Parallax: subtle camera drift following pointer on menu backdrops.
+  let parallaxX = 0;
+  let parallaxZ = 0;
+  if (!coarse) {
+    window.addEventListener('pointermove', (ev) => {
+      if (!backdrop || calm()) return;
+      const nx = (ev.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+      const ny = (ev.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+      const nextX = nx * 0.45;
+      const nextZ = ny * 0.45;
+      camera.position.x += (nextX - parallaxX);
+      camera.position.z += (nextZ - parallaxZ);
+      parallaxX = nextX;
+      parallaxZ = nextZ;
+      invalidate();
+      later(0);
+    }, { passive: true });
+  }
   keepAwake(1000);
 
   /** Menu mode: `'title'` (slow dim backdrop, no AO/shadows), `'camp'` (single frame), or `false`. */
