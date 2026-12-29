@@ -924,7 +924,8 @@ export class Board {
     this.teleport = new TileLayer(this.group, overlay(0xb07cff, 0.28), 0.9, 0.012);
     this.danger = new TileLayer(this.group, overlay(0xff3b3b, 0.55), 0.3, 0.017); // provoking steps
     this.allies = new TileLayer(this.group, overlay(0x4ade80, 0.4), 0.92, 0.013); // heal targets
-    this.layers = [this.reach, this.path, this.hover, this.targets, this.active, this.cone, this.teleport, this.danger, this.allies];
+    this.chain = new TileLayer(this.group, overlay(0x38bdf8, 0.5), 0.94, 0.0165); // rules 16: elemental chain preview
+    this.layers = [this.reach, this.path, this.hover, this.targets, this.active, this.cone, this.teleport, this.danger, this.allies, this.chain];
     // Where the monsters could hurt a hero next turn (the Threats toggle). Drawn under the
     // other highlights, and left alone by clearHighlights: main.js sets them on their own.
     this.threatMelee = new TileLayer(this.group, stripes(THREAT_COLORS.normal.melee, 0.6, 4, 'crosshatch'), 0.98, 0.0104);
@@ -1204,8 +1205,15 @@ export class Board {
     this.fogDirty = true;
   }
 
+  /** Rules 16: highlight tiles that will chain-react from an elemental spell or brazier preview. */
+  setChain(tiles, color = 0x38bdf8) {
+    this.chain.material.color.setHex(color);
+    this.chain.set(tiles);
+  }
+
   /** Spell ice (Ice Storm's) gets the striped sheet; it and a room's own black ice (`frozen`, act six) get frost. */
-  setIce(keys) {
+  setIce(keys, frozen = null) {
+    if (frozen) this.frozen = new Set(frozen);
     this.ice.set([...keys].map((k) => {
       const [x, z] = k.split(',').map(Number);
       return { x, z };
@@ -1622,9 +1630,18 @@ export class Board {
     if (kind === 'lever') return this.addLever(x, z);
     if (kind === 'gong') return this.addGong(x, z);
     if (kind === 'captive') return this.addCaptive(x, z);
-    if (kind === 'barrel') {
-      if (!kitPiece('barrel_small', 0.5, -0.12, -0.1)) box(0.5, 0.5, 0x6b4a2c);
-      else if (hash(x, z, 6) > 0.4) kitPiece('barrel_small', 0.36, 0.24, 0.2);
+    if (kind === 'barrel' || kind === 'keg') {
+      if (!kitPiece('barrel_small', 0.5, -0.12, -0.1)) box(0.5, 0.5, kind === 'keg' ? 0x8a2420 : 0x6b4a2c);
+      else if (kind === 'barrel' && hash(x, z, 6) > 0.4) kitPiece('barrel_small', 0.36, 0.24, 0.2);
+      if (kind === 'keg') {
+        const band = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.24, 0.14, 14),
+          new THREE.MeshStandardMaterial({ color: 0xc92a2a, emissive: 0x5c0f0f, emissiveIntensity: 0.5, roughness: 0.45 }),
+        );
+        band.position.set(x - 0.12, 0.26, z - 0.1);
+        band.raycast = () => {};
+        parts.push(band);
+      }
     } else if (kind === 'crate') {
       if (!kitPiece('box_small', 0.55)) box(0.55, 0.55, 0x7a5a34);
       else if (hash(x, z, 7) > 0.55) kitPiece('box_small', 0.32, 0.04, -0.02, 0.55);
@@ -1642,8 +1659,8 @@ export class Board {
     this.group.add(...parts);
     const cell = this.addToCell(x, z, ...parts);
     for (const c of this.candles) c.cell ??= cell;
-    if (kind === 'barrel' || kind === 'crate') (this.propParts ??= new Map()).set(key(x, z), parts);
-    if (kind === 'barrel' || kind === 'crate') (this.propKinds ??= new Map()).set(key(x, z), kind);
+    if (kind === 'barrel' || kind === 'crate' || kind === 'keg') (this.propParts ??= new Map()).set(key(x, z), parts);
+    if (kind === 'barrel' || kind === 'crate' || kind === 'keg') (this.propKinds ??= new Map()).set(key(x, z), kind);
     if (kind === 'column') {
       const meshes = [];
       for (const p of parts) p.traverse((o) => {

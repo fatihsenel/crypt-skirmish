@@ -20,10 +20,12 @@ import { hash } from './dice.js';
  * the Paladin, high ground (ledges), and the shadow, the hobgoblin and the kobold. 12: heights in
  * steps, cliffs and ladders, raised ground hiding what lies past it, no melee across a cliff and
  * falls of 1d6 a step. 13: class paths and snares. 14: hero bonds (Shield of Comrades and
- * Tandem Strike) and multi-phase bosses at half HP. A saved fight, replay or
- * link carries the number it began under (none means 1), so it plays back by its own rules.
+ * Tandem Strike) and multi-phase bosses at half HP. 15: camp scouting, falling ceilings and
+ * spreading blazes. 16: elemental terrain combos (electrified water, ignited grease, burning
+ * webs, frozen water, melted ice, blasted props) and Draft Gauntlet Cursed Pacts. A saved fight,
+ * replay or link carries the number it began under (none means 1), so it plays back by its own rules.
  */
-export const RULES = 15;
+export const RULES = 16;
 
 /**
  * New Game+ 2 and deeper: each room's strongest monster is an elite with one of these traits

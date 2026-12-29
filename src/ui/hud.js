@@ -1654,6 +1654,16 @@ export class Hud {
           active: selected?.kind === 'caltrops',
         }));
       }
+      if (game.rules >= 16 && u.oils > 0) {
+        more.push(button({
+          kind: 'oil', id: 'oil', name: ITEMS.oil.name, cls: 'act',
+          sub: `action · ${u.oils} left`,
+          tip: { kind: 'Action', chips: [`${u.oils} left`, '3×3 slick · flammable', '20 ft'], desc: ITEMS.oil.desc, how: this.howTo('a floor tile within 20 ft') },
+          problem: supplyWhy,
+          disabled: !!supplyWhy,
+          active: selected?.kind === 'oil',
+        }));
+      }
       // Rules 13: a Trapper's snares.
       if (u.passives.includes('snare')) {
         const left = SNARES - (u.snares ?? 0);
@@ -1844,7 +1854,7 @@ export class Hud {
       this.handlers.onChoose({ kind: 'readySpell', id });
     }
     else if (kind === 'attack') this.handlers.onChoose({ kind, attack: this.current.attacks[Number(id)] });
-    else if (['shove', 'push', 'grapple', 'help', 'feed', 'flask', 'caltrops', 'snare', 'torch', 'light', 'smash', 'bar', 'disarm', 'owl', 'free', 'ready', 'smite', 'rebuke', 'dungeon'].includes(kind)) this.handlers.onChoose({ kind });
+    else if (['shove', 'push', 'grapple', 'help', 'feed', 'flask', 'caltrops', 'oil', 'snare', 'torch', 'light', 'smash', 'bar', 'disarm', 'owl', 'free', 'ready', 'smite', 'rebuke', 'dungeon'].includes(kind)) this.handlers.onChoose({ kind });
     else if (kind === 'spell' || kind === 'action') this.handlers.onChoose({ kind, id });
     else if (kind === 'scroll') this.handlers.onChoose({ kind: 'spell', id: ITEMS[id].spell, scroll: id }); // rules 10
   }

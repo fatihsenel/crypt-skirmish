@@ -957,6 +957,16 @@ export function createAnimations(app) {
     await wait(300);
   }
 
+  /** Rules 16: an Oil Flask hurled onto a tile, splashing a 3x3 flammable slick. */
+  async function playOil(r) {
+    await view(r.unit).turnTowards(r.x, r.z);
+    sfx.chest?.();
+    burstFx(stage.scene, { x: r.x, z: r.z }, { colors: [0x5a4408, 0x3b2a04, 0x8a6c1a], count: 16, speed: 0.9, size: 0.04, y: 0.08, life: 450 });
+    app.board().setGrease(app.game().grease.keys());
+    for (const s of r.saves ?? []) view(s.unit)?.updateStatus();
+    await wait(300);
+  }
+
   /** Rules 7: a torch tossed onto a tile, or the Light cantrip set on one. */
   async function playLight(r) {
     await view(r.unit).turnTowards(r.x, r.z);
@@ -1632,6 +1642,7 @@ export function createAnimations(app) {
       case 'feed': return playFeed(r);
       case 'flask': return playFlask(r);
       case 'caltrops': return playCaltrops(r);
+      case 'oil': return playOil(r);
       case 'torch': return playLight(r);
       case 'smash': return playSmash(r);
       case 'bar': return playBar(r);

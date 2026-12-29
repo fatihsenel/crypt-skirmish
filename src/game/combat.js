@@ -6,10 +6,11 @@ import { rollDice, rollExpr, parseDice, abilityMod } from './dice.js';
 import { Grid, key, gridDistance, pathFrom } from './grid.js';
 import { createUnit, applyLevel, applyStyle, applyPath, classOf, TEMPLATES } from './units.js';
 import { applyItems, ITEMS, readsScroll } from './items.js';
-import { ACTIONS, STANDARD_ACTIONS, SPELLS, coneTiles, directionTo } from './abilities.js';
+import { ACTIONS, STANDARD_ACTIONS, SPELLS, coneTiles, areaTiles, directionTo } from './abilities.js';
 import { Spellcasting, NOISE, dexSaveDamage } from './spells.js';
 import { RULES, ELITE_TRAITS, ELITE_REGEN, ELITE_BARBS, eliteTrait } from './elites.js';
 import { bondKey, cleanBonds, isBonded } from './bonds.js';
+import { connectedTiles, breakableOn, ELECTRIFY_DAMAGE, IGNITE_DAMAGE, WEB_BURN_DAMAGE, KEG_DAMAGE, KEG_DC, OIL_RANGE, OIL_DC } from './elements.js';
 
 // Kept apart (elites.js) so the title's code doesn't carry the rules engine.
 export { RULES, ELITE_TRAITS, ELITE_REGEN, ELITE_BARBS, eliteTrait };
@@ -32,7 +33,7 @@ export const LIGHT_CLASSES = ['Wizard', 'Cleric', 'Sorcerer', 'Bard'];
 /** Rules 7: a `morale` monster's WIS save; on a failure it runs for MORALE_ROUNDS of its turns. */
 export const MORALE_DC = 10; export const MORALE_ROUNDS = 2;
 /** Rules 7: barrels and crates break: their hit points (a smash always hits). */
-export const PROP_HP = { barrel: 5, crate: 8 };
+export const PROP_HP = { barrel: 5, crate: 8, keg: 4 };
 /** Rules 8: the STR check a monster makes to break a barred door; each failure splinters it, 2 easier. */
 export const BAR_DC = 15; export const BAR_SPLINTER = 2;
 // Rules 9: the Wizard's or Warlock's owl familiar flies this far (60 ft) once a turn, and a monster
@@ -108,9 +109,9 @@ export const CONDITIONS = ['prone', 'poisoned', 'frightened', 'restrained', 'rot
 const TIMED = ['poisoned', 'frightened', 'restrained', 'rotting', 'mocked', 'paralyzed', 'stunned', 'petrified', 'blinded'];
 
 /** Hero fields carried from one level to the next. Level and items rebuild the rest. */
-const CARRY = ['level', 'items', 'hp', 'alive', 'slots', 'potions', 'layOnHands', 'flasks', 'caltrops', 'scrolls'];
+const CARRY = ['level', 'items', 'hp', 'alive', 'slots', 'potions', 'layOnHands', 'flasks', 'caltrops', 'oils', 'scrolls'];
 /** Rules 6: what a hero may carry from the pedlar besides potions (none: absent). */
-export const SUPPLIES = ['flasks', 'caltrops'];
+export const SUPPLIES = ['flasks', 'caltrops', 'oils'];
 
 /** Weapon attacks (not spell attacks like Fire Bolt) benefit from +1 weapons. */
 export const isWeapon = (attack) => attack.stat === 'str' || attack.stat === 'dex' || !!attack.weapon; // a druid's Shillelagh too
@@ -157,12 +158,14 @@ export class Game extends Spellcasting {
    * @param party  hero state from the previous level, keyed by hero slot (F W R C)
    */
   /** senses: false makes every monster aware from the start (the old behaviour). */
-  constructor(level, { rng = Math.random, party = null, senses = true, difficulty = null, relics = [], bonds = null, rules = RULES, scout = null } = {}) {
+  constructor(level, { rng = Math.random, party = null, senses = true, difficulty = null, relics = [], bonds = null, rules = RULES, scout = null, pacts = [] } = {}) {
     super();
     // Which rules the fight is played by (see RULES): a saved fight, replay or link keeps its own.
     this.rules = rules;
     this.levelId = String(level.id ?? '');
     this.relics = [...relics]; // the run's boss relics (items.js RELICS)
+    // Rules 16: Draft Gauntlet Cursed Pacts active for this fight.
+    this.pacts = new Set(this.rules >= 16 && Array.isArray(pacts) ? pacts : []);
     // Rules 15: the camp's scouting (roomGoals.js): 'ambush' (the heroes go first) or 'alert' (the room starts awake).
     this.scout = rules >= 15 && (scout === 'ambush' || scout === 'alert') ? scout : null;
     this.bonds = cleanBonds(bonds); // rules 14: forged hero bonds from the campaign
@@ -236,6 +239,11 @@ export class Game extends Spellcasting {
       // Rules 15: a ceiling's third number is the round it comes down by itself.
       for (const [x, z, falls] of level.ceilings ?? []) this.ceilings.set(key(x, z), { x, z, fallen: false, ...(this.rules >= 15 && falls && { falls }) });
       [...this.grid.chests.values()].forEach((c, i) => { if (level.loot10?.[i] && !c.mimic) c.loot = [...level.loot10[i]]; });
+    }
+    // Rules 16: upgrade one barrel in select rooms into an Explosive Powder Keg.
+    if (this.rules >= 16 && ['warren', 'catacombs', 'vault', 'larder', 'sanctum', 'armory'].includes(this.levelId)) {
+      const barrel = [...this.grid.props.values()].find((p) => p.kind === 'barrel');
+      if (barrel) barrel.kind = 'keg';
     }
     // Rules 11: the room's later monsters and its high ground (ledges, [x0, z0, x1, z1] each):
     // climbing up costs a tile more, a shot from up there at a foe below has advantage, and a
@@ -338,6 +346,27 @@ export class Game extends Spellcasting {
     }
     // Rules 11: a Fighter's or Paladin's fighting style (the party record's, else the class's own).
     if (this.rules >= 11) for (const u of this.units) if (u.team === 'heroes' && !u.corpse) applyStyle(u, party?.[u.slot]?.style);
+    // Rules 16: Cursed Pacts that alter hero stats or slots at fight start.
+    if (this.rules >= 16 && this.pacts.size) {
+      for (const u of this.units) {
+        if (u.team !== 'heroes' || u.corpse) continue;
+        if (this.pacts.has('arcaneOverload')) {
+          u.maxHp = Math.max(1, Math.round(u.maxHp * 0.85));
+          u.hp = Math.min(u.hp, u.maxHp);
+          if (u.slots && Object.keys(u.slots).length) u.slots[1] = (u.slots[1] ?? 0) + 1;
+        }
+        if (this.pacts.has('ironShackles')) {
+          u.speed = Math.max(2, (u.speed ?? 6) - 2);
+          (u.immune ??= []).push('prone');
+        }
+        if (this.pacts.has('bloodlust')) {
+          u.hp = Math.max(1, Math.round(u.hp * 0.85));
+        }
+        if (this.pacts.has('glassCannon')) {
+          u.critRange = Math.min(u.critRange ?? 20, 19);
+        }
+      }
+    }
     // Rules 13: a hero's second path, if the party record names one.
     if (this.rules >= 13) for (const u of this.units) if (u.team === 'heroes' && !u.corpse) applyPath(u, party?.[u.slot]?.path);
     // Rules 15: exhaustion from pressing on (the party record's, 0 to 3): at 2 a hero's speed is halved.
@@ -467,7 +496,12 @@ export class Game extends Spellcasting {
 
   toHitBonus(unit, attack) {
     const archery = unit.passives?.includes('archery') && isWeapon(attack) && !isMelee(attack) ? 1 : 0; // SRD +2, halved for balance
-    return abilityMod(unit.stats[attack.stat]) + unit.prof + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + archery + (unit.hitBonus ?? 0);
+    let pact = 0;
+    if (this?.rules >= 16 && this.pacts?.size) {
+      if (unit.team === 'heroes' && isMelee(attack) && this.pacts.has('berserkVow')) pact += 2;
+      if (unit.team === 'monsters' && this.pacts.has('vowOfGreed')) pact += 1;
+    }
+    return abilityMod(unit.stats[attack.stat]) + unit.prof + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + archery + (unit.hitBonus ?? 0) + pact;
   }
 
   /** Flat damage bonus added to an attack's dice. */
@@ -478,13 +512,19 @@ export class Game extends Spellcasting {
     const rage = unit.raging && isMelee(attack) && attack.stat === 'str' ? 2 : 0;
     const dueling = unit.passives?.includes('dueling') && isMelee(attack) ? 2 : 0;
     const ogre = attack.stat === 'str' ? unit.strDamage ?? 0 : 0; // Gauntlets of Ogre Power
-    return abilityMod(unit.stats[attack.stat]) + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + dueling + ogre + rage;
+    const pact = this?.rules >= 16 && unit.team === 'heroes' && isWeapon(attack) && this.pacts?.has('glassEdge') ? 3 : 0;
+    return abilityMod(unit.stats[attack.stat]) + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + dueling + ogre + rage + pact;
   }
 
   acOf(unit) {
     const base = unit.passives?.includes('barkskin') ? Math.max(16, unit.ac) : unit.ac; // rules 13, Barkskin
+    let pact = 0;
+    if (this?.rules >= 16 && unit.team === 'heroes' && this.pacts?.size) {
+      if (this.pacts.has('glassEdge')) pact -= 2;
+      if (this.pacts.has('ironShackles')) pact += 2;
+    }
     return base + (unit.acBonus ?? 0) + (unit.shielded ? 5 : 0) + (unit.faithFrom ? 2 : 0)
-      + (this?.bulwarked(unit) ? 1 : 0) + (this?.bondedGuard(unit) ? 1 : 0); // (`this` null: out of a fight, unitCard.js)
+      + (this?.bulwarked(unit) ? 1 : 0) + (this?.bondedGuard(unit) ? 1 : 0) + pact; // (`this` null: out of a fight, unitCard.js)
   }
 
   /** Rules 14, Shield of Comrades: +1 AC while standing adjacent to a conscious bonded partner. */
@@ -596,7 +636,8 @@ export class Game extends Spellcasting {
   }
 
   spellDC(unit) {
-    return 8 + unit.prof + abilityMod(unit.stats[unit.castStat ?? 'int']);
+    const pact = this?.rules >= 16 && unit.team === 'heroes' && this.pacts?.has('bloodPact') ? 1 : 0;
+    return 8 + unit.prof + abilityMod(unit.stats[unit.castStat ?? 'int']) + pact;
   }
 
   isAdjacentToEnemy(unit) {
@@ -1208,6 +1249,14 @@ export class Game extends Spellcasting {
       this.emit('vulnerable', { unit: target, extra: amount });
       amount *= 2;
     }
+    if (this.rules >= 16 && this.pacts?.size && amount > 0) {
+      if (target.team === 'heroes' && source?.team === 'monsters') {
+        if (this.pacts.has('glassCannon')) amount += 1;
+        if (this.pacts.has('staticAura') && this.blow?.crit) amount += 2;
+      } else if (source?.team === 'heroes' && target.team === 'monsters' && this.blow?.crit && this.pacts.has('glassCannon')) {
+        amount = Math.round(amount * 1.25);
+      }
+    }
     this.alert(target, 'hurt');
     if (target.lurks && amount > 0) target.stirred = true;
     const before = target.hp;
@@ -1308,6 +1357,24 @@ export class Game extends Spellcasting {
       for (const u of this.units) if (u.conditions?.engulfed?.by === target) this.removeCondition(u, 'engulfed', 'freed');
       if (target.conditions?.engulfed) this.removeCondition(target, 'engulfed', 'fell');
       this.emit('death', { unit: target, source, unmarked, blessing, ...(dying && { dying: true }), ...(this.rules >= 2 && !dying && target.team === 'heroes' && !target.servant && { outright: true }) });
+      if (this.rules >= 16 && this.pacts?.size && target.team === 'monsters') {
+        if (this.pacts.has('bloodlust') && source?.team === 'heroes' && source.alive) {
+          source.movesLeft = (source.movesLeft ?? 0) + 2;
+          this.heal(source, 4, source);
+        }
+        if (this.pacts.has('volatileCorpses') && !target.exploded) {
+          target.exploded = true;
+          const nearby = this.units.filter((u) => u.alive && u !== target && gridDistance(u, target) === 1);
+          if (nearby.length) {
+            const roll = rollExpr('1d8', { rng: this.rng });
+            const hits = nearby.map((u) => ({ unit: u, damage: roll.total }));
+            this.emit('elemental', { kind: 'corpseBlast', unit: target, roll, hits });
+            this.cause = 'volatile corpse';
+            this.via = 'fire';
+            for (const h of hits) this.applyDamage(h.unit, h.damage, source);
+          }
+        }
+      }
       this.checkEnd();
       // Rules 9: the skeletons a cult fanatic called fall to dust with it.
       const called = this.rules >= 9 ? this.units.filter((c) => c.alive && c.summonedBy === target.id) : [];
@@ -1534,6 +1601,9 @@ export class Game extends Spellcasting {
     if (!target.alive) return 0;
     const before = target.hp;
     if (target.healTwice) amount *= 2; // a Periapt of Wound Closure
+    if (this.rules >= 16 && target.team === 'heroes' && this.pacts?.has('berserkVow') && amount > 0) {
+      amount = Math.max(1, Math.floor(amount / 2));
+    }
     target.hp = Math.min(target.maxHp, target.hp + amount);
     const healed = target.hp - before;
     const t = this.tally(source);
@@ -2096,8 +2166,201 @@ export class Game extends Spellcasting {
       this.applyDamage(u, damage, u.team === 'monsters' ? unit : null);
     }
     this.noise(b, 4); // a crash and a roar of sparks
+    this.fireCombo(unit, tiles, caught);
     this.updateAwareness();
     return result;
+  }
+
+  // --- Elemental Terrain Engine (rules 16) -------------------------------------------
+  /** Rules 16: lightning hitting water arcs through connected water tiles. */
+  electrifyWater(caster, tiles, exclude = new Set()) {
+    if (this.rules < 16 || !this.grid.water.size) return null;
+    const puddle = connectedTiles(this.grid.water, tiles);
+    if (!puddle.length) return null;
+    const keys = new Set(puddle.map((t) => t.key));
+    const victims = this.units.filter((u) => u.alive && !u.flies && !exclude.has(u.id) && keys.has(key(u.x, u.z)));
+    const dc = this.spellDC(caster);
+    const roll = victims.length ? rollExpr(ELECTRIFY_DAMAGE, { rng: this.rng }) : { rolls: [], bonus: 0, total: 0 };
+    const saves = victims.length ? this.areaSaves(victims, dc, roll.total) : [];
+    const ev = { kind: 'electrify', caster, tiles: puddle, dc, roll, saves };
+    this.emit('elemental', ev);
+    if (saves.length) {
+      this.cause = 'electrified water';
+      this.via = 'spell';
+      for (const s of saves) this.applyDamage(s.unit, s.damage, caster);
+    }
+    return ev;
+  }
+
+  /** Rules 16: fire ignites connected grease, burns away webs on restrained targets, and melts ice. */
+  fireCombo(caster, tiles, targets = []) {
+    if (this.rules < 16) return [];
+    const events = [];
+    // 1. Ignite connected grease slick -> blazing coals + 2d6 fire (DEX save for half)
+    if (this.grease.size && tiles?.length) {
+      const slick = connectedTiles(this.grease, tiles);
+      if (slick.length) {
+        const slickKeys = new Set(slick.map((t) => t.key));
+        for (const k of slickKeys) this.grease.delete(k);
+        (this.fire ??= []).push({ by: caster, turns: BURN_TURNS, tiles: slickKeys });
+        const victims = this.units.filter((u) => u.alive && !u.flies && slickKeys.has(key(u.x, u.z)));
+        const dc = Math.max(SPILL_DC, this.spellDC(caster));
+        const roll = victims.length ? rollExpr(IGNITE_DAMAGE, { rng: this.rng }) : { rolls: [], bonus: 0, total: 0 };
+        const saves = victims.length ? this.areaSaves(victims, dc, roll.total) : [];
+        const ev = { kind: 'ignite', caster, tiles: slick, dc, roll, saves };
+        this.emit('elemental', ev);
+        events.push(ev);
+        if (saves.length) {
+          this.cause = 'ignited grease';
+          this.via = 'fire';
+          for (const s of saves) {
+            s.unit.burnTurn = this.turnId();
+            this.applyDamage(s.unit, s.damage, caster);
+          }
+        }
+      }
+    }
+    // 2. Melt black ice & Ice Storm patches on fire tiles
+    if (tiles?.length && (this.frozen.size || this.ice?.length)) {
+      const melted = [];
+      for (const t of tiles) {
+        const k = key(t.x, t.z);
+        let hit = false;
+        if (this.frozen.delete(k)) hit = true;
+        if (this.ice?.length) {
+          for (const patch of this.ice) if (patch.tiles.delete(k)) hit = true;
+        }
+        if (hit) melted.push({ x: t.x, z: t.z, key: k });
+      }
+      if (this.ice?.length) this.ice = this.ice.filter((p) => p.tiles.size > 0);
+      if (melted.length) {
+        const ev = { kind: 'melt', caster, tiles: melted };
+        this.emit('elemental', ev);
+        events.push(ev);
+      }
+    }
+    // 3. Burn away webs/roots on restrained creatures hit by fire (+1d6 bonus fire damage)
+    const seen = new Set();
+    for (const u of targets ?? []) {
+      if (!u?.alive || seen.has(u.id) || !this.has(u, 'restrained')) continue;
+      seen.add(u.id);
+      this.removeCondition(u, 'restrained', 'burned');
+      const roll = rollExpr(WEB_BURN_DAMAGE, { rng: this.rng });
+      const ev = { kind: 'burnWeb', caster, unit: u, roll, damage: roll.total };
+      this.emit('elemental', ev);
+      events.push(ev);
+      this.cause = 'burning webs';
+      this.via = 'fire';
+      this.applyDamage(u, roll.total, caster);
+    }
+    // 4. Detonate any Explosive Powder Kegs touched by fire
+    for (const p of breakableOn(this.grid.props, tiles ?? [])) {
+      if (p.prop === 'keg') {
+        const kegEv = this.detonateKeg(caster, p.x, p.z);
+        if (kegEv) events.push(kegEv);
+      }
+    }
+    return events;
+  }
+
+  /** Rules 16: detonate an Explosive Powder Keg at (x, z) for a 3x3 3d6 fire blast. */
+  detonateKeg(caster, x, z) {
+    if (this.rules < 16) return null;
+    const k = key(x, z);
+    const prop = this.grid.props.get(k);
+    if (prop?.kind !== 'keg') return null;
+    this.grid.props.delete(k);
+    const tiles = areaTiles(this.grid, { x, z }, 1);
+    const victims = this.units.filter((u) => u.alive && tiles.some((t) => t.x === u.x && t.z === u.z));
+    const roll = rollExpr(KEG_DAMAGE, { rng: this.rng });
+    const saves = victims.length ? this.areaSaves(victims, KEG_DC, roll.total) : [];
+    (this.fire ??= []).push({ by: caster, turns: BURN_TURNS, tiles: new Set(tiles.map((t) => key(t.x, t.z))) });
+    const ev = { kind: 'kegBlast', caster, x, z, tiles, dc: KEG_DC, roll, saves };
+    this.emit('elemental', ev);
+    if (saves.length) {
+      this.cause = 'powder keg';
+      this.via = 'fire';
+      for (const s of saves) {
+        s.unit.burnTurn = this.turnId();
+        this.applyDamage(s.unit, s.damage, caster);
+      }
+    }
+    this.noise({ x, z }, 6);
+    this.fireCombo(caster, tiles, victims);
+    return ev;
+  }
+
+  /** Rules 16: why `unit` can't throw an Oil Flask at (x, z), or null. */
+  oilProblem(unit, x, z) {
+    if (this.over) return 'The battle is over';
+    if (this.rules < 16) return 'This fight began before oil flasks';
+    if (!(unit.oils > 0)) return 'No oil flasks left';
+    if (unit.actionUsed) return 'Action already used this turn';
+    if (unit.turned) return 'Turned: can only flee';
+    if (!this.grid.inBounds(x, z) || this.grid.isSolid(x, z) || this.grid.blocksSight(x, z)) return 'Pick a floor tile';
+    if (gridDistance(unit, { x, z }) > OIL_RANGE) return `Too far: ${OIL_RANGE * 5} ft at most`;
+    if (!this.grid.lineOfSight(unit.x, unit.z, x, z)) return 'No clear throw';
+    return null;
+  }
+
+  /** Rules 16: throw an Oil Flask at (x, z), coating a 3x3 oil slick (or igniting immediately if thrown on coals). */
+  throwOil(unit, x, z) {
+    const problem = this.oilProblem(unit, x, z);
+    if (problem) return { ok: false, reason: problem };
+    unit.actionUsed = true;
+    unit.oils--;
+    this.reveal(unit, 'attack');
+    const tiles = areaTiles(this.grid, { x, z }, 1);
+    for (const t of tiles) this.grease.set(key(t.x, t.z), OIL_DC);
+    const victims = tiles.map((t) => this.unitAt(t.x, t.z)).filter((u) => u?.alive && !u.flies);
+    const saves = victims.map((v) => this.save(v, 'dex', OIL_DC));
+    const result = { ok: true, kind: 'oil', unit, x, z, tiles, dc: OIL_DC, saves };
+    this.emit('oil', result);
+    for (const s of saves) {
+      if (!s.success) this.addCondition(s.unit, 'prone', { by: unit });
+      this.alert(s.unit, 'hurt');
+    }
+    const burning = this.burningTiles();
+    if (tiles.some((t) => burning.has(key(t.x, t.z)))) this.fireCombo(unit, tiles, []);
+    this.noise({ x, z }, 3);
+    this.updateAwareness();
+    return result;
+  }
+
+  /** Rules 16: cold magic freezes water tiles into walkable black ice. */
+  freezeWater(caster, tiles) {
+    if (this.rules < 16 || !this.grid.water.size || !tiles?.length) return null;
+    const newly = [];
+    for (const t of tiles) {
+      const k = key(t.x, t.z);
+      if (this.grid.water.has(k) && !this.frozen.has(k)) {
+        this.frozen.add(k);
+        newly.push({ x: t.x, z: t.z, key: k });
+      }
+    }
+    if (!newly.length) return null;
+    const ev = { kind: 'freeze', caster, tiles: newly };
+    this.emit('elemental', ev);
+    return ev;
+  }
+
+  /** Rules 16: heavy AoE blasts shatter barrels, crates, and detonate powder kegs in the area. */
+  blastProps(caster, tiles) {
+    if (this.rules < 16 || !tiles?.length) return null;
+    const props = breakableOn(this.grid.props, tiles);
+    if (!props.length) return null;
+    const plain = [];
+    for (const p of props) {
+      if (p.prop === 'keg') this.detonateKeg(caster, p.x, p.z);
+      else {
+        this.grid.props.delete(p.key);
+        plain.push(p);
+      }
+    }
+    if (!plain.length) return null;
+    const ev = { kind: 'blastProps', caster, props: plain };
+    this.emit('elemental', ev);
+    return ev;
   }
 
   // --- levers and portcullises ------------------------------------------------------
@@ -2711,6 +2974,9 @@ export class Game extends Spellcasting {
       const hpBefore = target.hp;
       if (damage) this.applyDamage(target, damage, attacker);
       this.blow = null;
+      if (this.rules >= 16 && (attack.projectile === 'fire' || attack.name === 'Fire Bolt')) {
+        this.fireCombo(attacker, [{ x: target.x, z: target.z }], [target]);
+      }
       // Rules 13: a Deep warlock's blast drags the foe in; a blow below half HP sends one stepping away.
       if (attack.projectile === 'eldritch' && attacker.passives.includes('deepGrasp')) result.pulled = this.deepGrasp(attacker, target);
       if (damage) result.shadowStep = this.shadowStep(target, attacker, hpBefore);
@@ -2839,6 +3105,7 @@ export class Game extends Spellcasting {
       this.via = 'ranged';
       this.applyDamage(target, roll.total, unit);
       if (target.alive) this.addCondition(target, 'burning', { by: unit, dc: FLASK_DC });
+      this.fireCombo(unit, [{ x: target.x, z: target.z }], [target]);
     }
     this.noise(unit);
     this.updateAwareness();
@@ -3028,7 +3295,16 @@ export class Game extends Spellcasting {
     const damage = Math.max(1, roll.total + (weapon.addMod === false ? 0 : abilityMod(unit.stats[weapon.stat])));
     prop.hp = unit.passives.includes('crush') ? 0 : (prop.hp ?? PROP_HP[prop.kind]) - damage; // rules 13: a Breaker's blow
     const broken = prop.hp <= 0;
-    if (broken) this.grid.props.delete(k);
+    if (broken) {
+      if (prop.kind === 'keg' && this.rules >= 16) {
+        const result = { ok: true, kind: 'smash', unit, x, z, prop: prop.kind, weapon, roll, damage, hp: 0, broken: true };
+        this.emit('smash', result);
+        this.detonateKeg(unit, x, z);
+        this.updateAwareness();
+        return result;
+      }
+      this.grid.props.delete(k);
+    }
     const result = { ok: true, kind: 'smash', unit, x, z, prop: prop.kind, weapon, roll, damage, hp: Math.max(0, prop.hp), broken };
     this.emit('smash', result);
     this.noise(unit);
@@ -3062,6 +3338,16 @@ export class Game extends Spellcasting {
     if (u.familiar) {
       u.owlUsed = false;
       for (const o of this.units) if (o.owlHelp === u.id) o.owlHelp = null;
+    }
+    if (this.rules >= 16 && this.pacts?.has('staticAura') && u.team === 'heroes' && u.alive && !u.servant) {
+      const adj = this.enemiesOf(u).filter((e) => gridDistance(e, u) === 1);
+      if (adj.length) {
+        const hits = adj.map((unit) => ({ unit, damage: 3 }));
+        this.emit('elemental', { kind: 'staticAura', unit: u, hits });
+        this.cause = 'Storm Conduit';
+        this.via = 'spell';
+        for (const h of hits) this.applyDamage(h.unit, h.damage, u);
+      }
     }
     if (u.team !== 'monsters' || !u.alive || u.unaware || u.turned) return;
     if (this.has(u, 'paralyzed') || this.has(u, 'stunned') || this.has(u, 'petrified')) return;

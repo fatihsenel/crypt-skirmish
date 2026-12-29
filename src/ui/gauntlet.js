@@ -1,0 +1,224 @@
+// Draft Gauntlet & Boss Rush modal UI + live in-fight Gauntlet HUD (lazy-loaded by src/main.js).
+// Uses .overlay + .overlay-card + .close-x from src/styles/overlays.css for consistent framing.
+
+import '../styles/gauntlet.css';
+import { Overlay } from './overlay.js';
+import { HERO_CODES } from '../game/campaign.js';
+import { TEMPLATES, classOf } from '../game/units.js';
+import {
+  PACTS, draftOffers, currentGauntletRoom, gauntletScore, pactMultiplier, loadBestGauntlet,
+} from '../game/gauntlet.js';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+let panel = null;
+let el = null;
+let hudEl = null;
+
+function ensurePanel() {
+  if (panel) return panel;
+  el = document.createElement('section');
+  el.id = 'gauntlet';
+  el.className = 'overlay';
+  el.hidden = true;
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-labelledby', 'gt-head');
+  el.innerHTML = '<div class="overlay-card gt-card"></div>';
+  document.body.append(el);
+  panel = new Overlay(el);
+  return panel;
+}
+
+/** Update or hide the live Gauntlet / Boss Rush HUD pill during combat. */
+export function updateGauntletHud(run) {
+  if (typeof document === 'undefined') return;
+  if (!run) {
+    if (hudEl) hudEl.hidden = true;
+    return;
+  }
+  if (!hudEl) {
+    hudEl = document.createElement('div');
+    hudEl.id = 'gauntlet-hud';
+    document.body.append(hudEl);
+  }
+  const total = run.rooms.length;
+  const label = run.variant === 'bossRush'
+    ? `Boss Rush · ${run.roomIndex + 1}/${total}`
+    : `Gauntlet · Room ${run.roomIndex + 1}/${total}`;
+  const mult = pactMultiplier(run.pacts);
+  const score = gauntletScore(run).total;
+  const pactChips = run.pacts.map((id) => {
+    const p = PACTS[id];
+    const tip = p ? `${p.boon} | Curse: ${p.curse}` : id;
+    return `<span title="${esc(tip)}" style="padding:1px 6px;border-radius:6px;background:#8f232344;border:1px solid #d96b6b66;color:#ffc4ba;font-size:10.5px">☠ ${esc(p?.name?.replace(/^Pact of (the )?|^Vow of (the )?/, '') ?? id)}</span>`;
+  }).join('');
+  hudEl.hidden = false;
+  hudEl.innerHTML = `<strong style="color:#f0cf7b;font-family:var(--display,Cinzel,serif);letter-spacing:0.04em">${esc(label)}</strong>`
+    + `<span style="opacity:0.75">·</span><span>${score.toLocaleString()} pts</span>`
+    + (mult > 1 ? `<span style="padding:1px 6px;border-radius:999px;background:#8f232344;color:#ffb8b8;font-weight:600">${mult.toFixed(2)}×</span>` : '')
+    + pactChips;
+}
+
+function pipsHtml(run) {
+  const total = run.rooms.length;
+  const isBossRush = run.variant === 'bossRush';
+  return Array.from({ length: total }, (_, i) => {
+    const done = i < run.cleared;
+    const now = i === run.roomIndex && run.phase !== 'won' && run.phase !== 'lost';
+    const boss = isBossRush || i === total - 1;
+    const cls = `gt-pip${done ? ' done' : ''}${now ? ' now' : ''}${boss ? ' boss' : ''}`;
+    const text = isBossRush ? `Boss ${i + 1}` : (boss ? `Room ${i + 1} · Boss` : `Room ${i + 1}`);
+    return `<span class="${cls}">${text}</span>`;
+  }).join('');
+}
+
+function partyBarHtml(run) {
+  const heroes = HERO_CODES.map((code) => {
+    const rec = run.party[code];
+    const t = TEMPLATES[classOf(code, rec)];
+    return `<span class="gt-hero-chip">${esc(t.cls)} Lv${rec.level ?? 3} · ${rec.hp ?? '?'} HP</span>`;
+  }).join('');
+  const pacts = run.pacts.map((id) => `<span class="gt-pact-chip">☠ ${esc(PACTS[id]?.name ?? id)}</span>`).join('');
+  return `<div class="gt-party">${heroes}${pacts}</div>`;
+}
+
+/** Open the 3-card Draft Gauntlet / Boss Rush choice overlay before a room. */
+export function openGauntletDraft(run, {
+  opener = null, onPick, onReroll, onAbandon, onLeaderboard, onBossRush, onSandbox, onCosmetics,
+}) {
+  const p = ensurePanel();
+  const card = el.querySelector('.gt-card');
+  const offers = draftOffers(run);
+  const nextRoom = currentGauntletRoom(run);
+  const mult = pactMultiplier(run.pacts);
+  const best = loadBestGauntlet();
+  const isBossRush = run.variant === 'bossRush';
+  const total = run.rooms.length;
+  const rerolls = run.rerolls ?? 0;
+
+  card.innerHTML = `
+    <header class="gt-head">
+      <div class="gt-head-text">
+        <p class="gt-kicker">${isBossRush ? `Boss Rush · Boss ${run.roomIndex + 1} of ${total}` : `Draft Gauntlet · Room ${run.roomIndex + 1} of ${total}`}</p>
+        <h2 id="gt-head">${run.step === 0 ? (isBossRush ? 'Prepare for the Boss Rush' : 'Choose Your Opening Edge') : 'Draft 1 of 3 Upgrades'}</h2>
+        <p class="gt-sub">Next battle: <b>${esc(nextRoom.name)}</b>${isBossRush || run.roomIndex === total - 1 ? ' (Boss)' : ''}</p>
+      </div>
+      <button type="button" class="close-x" data-close aria-label="Close">✕</button>
+    </header>
+    <div class="gt-progress">
+      <div class="gt-pips">${pipsHtml(run)}</div>
+      <div class="gt-meta">
+        <span>${run.rounds} rounds</span>
+        ${mult > 1 ? `<span class="gt-mult">${mult.toFixed(2)}× Score</span>` : ''}
+        ${best ? `<span>Best: ${best.score.toLocaleString()}</span>` : ''}
+      </div>
+    </div>
+    <div class="gt-choices">
+      ${offers.map((c, idx) => `
+        <button type="button" class="gt-pick kind-${c.kind}" data-pick="${idx}">
+          <span class="gt-badge">${esc(c.badge)}</span>
+          <h3>${esc(c.title)}</h3>
+          <p class="gt-subline">${esc(c.subtitle)}</p>
+          <p class="gt-desc">${esc(c.desc)}</p>
+          <span class="gt-cta">${c.kind === 'pact' ? 'Seal this pact →' : 'Draft & enter room →'}</span>
+        </button>
+      `).join('')}
+    </div>
+    ${partyBarHtml(run)}
+    <footer class="gt-foot">
+      <div class="gt-actions">
+        ${rerolls > 0 ? `<button type="button" data-action="reroll">🎲 Reroll Draft (${rerolls} left)</button>` : ''}
+        ${!isBossRush && run.step === 0 ? '<button type="button" data-action="bossRush">⚔ Boss Rush (6 Bosses)</button>' : ''}
+        <button type="button" class="quiet" data-action="sandbox">Custom Sandbox</button>
+        <button type="button" class="quiet" data-action="cosmetics">Hero Style</button>
+        <button type="button" class="quiet" data-action="board">Leaderboard</button>
+        <button type="button" class="quiet" data-action="abandon">Abandon</button>
+      </div>
+      <span class="muted" style="font-size:12px">Pick 1 card to march straight into ${esc(nextRoom.name)}.</span>
+    </footer>
+  `;
+
+  card.onclick = (ev) => {
+    const pickBtn = ev.target.closest('button[data-pick]');
+    if (pickBtn) {
+      const chosen = offers[Number(pickBtn.dataset.pick)];
+      if (chosen) {
+        p.close();
+        onPick?.(chosen);
+      }
+      return;
+    }
+    const act = ev.target.closest('button[data-action]')?.dataset.action;
+    if (act === 'reroll') {
+      onReroll?.();
+    } else if (act === 'bossRush') {
+      p.close();
+      onBossRush?.(ev.target);
+    } else if (act === 'sandbox') {
+      p.close();
+      onSandbox?.(ev.target);
+    } else if (act === 'cosmetics') {
+      onCosmetics?.(ev.target);
+    } else if (act === 'abandon') {
+      p.close();
+      onAbandon?.();
+    } else if (act === 'board') {
+      onLeaderboard?.(ev.target);
+    }
+  };
+
+  p.open(opener);
+}
+
+/** Open the Draft Gauntlet / Boss Rush victory or defeat summary overlay with score breakdown. */
+export function openGauntletSummary(run, { opener = null, onRestart, onTitle, onLeaderboard }) {
+  const p = ensurePanel();
+  const card = el.querySelector('.gt-card');
+  const sc = gauntletScore(run);
+  const won = run.phase === 'won';
+  const best = loadBestGauntlet();
+  const isBossRush = run.variant === 'bossRush';
+  const total = run.rooms.length;
+
+  card.innerHTML = `
+    <header class="gt-head">
+      <div class="gt-head-text">
+        <p class="gt-kicker">${isBossRush ? 'Boss Rush' : 'Draft Gauntlet'} · ${won ? 'Cleared' : 'Run Ended'}</p>
+        <h2 id="gt-head">${won ? (isBossRush ? 'All 6 Bosses Vanquished!' : 'Victory in the Gauntlet!') : `Fallen in ${isBossRush ? 'Boss' : 'Room'} ${run.roomIndex + 1}`}</h2>
+        <p class="gt-sub">${run.cleared} of ${total} cleared · ${run.rounds} total rounds · ${run.downed} hero fall${run.downed === 1 ? '' : 's'}</p>
+      </div>
+      <button type="button" class="close-x" data-close aria-label="Close">✕</button>
+    </header>
+    <div class="gt-score-box">
+      <div class="gt-stat"><span>Final Score</span><b>${sc.total.toLocaleString()}</b></div>
+      <div class="gt-stat"><span>Pact Multiplier</span><b>${sc.mult.toFixed(2)}×</b></div>
+      <div class="gt-stat"><span>Speed Bonus</span><b>+${sc.speedPts.toLocaleString()}</b></div>
+      <div class="gt-stat"><span>Personal Best</span><b>${(best?.score ?? sc.total).toLocaleString()}</b></div>
+    </div>
+    ${run.history.length ? `<p class="gt-sub"><b>Drafted:</b> ${run.history.map(esc).join(' · ')}</p>` : ''}
+    ${partyBarHtml(run)}
+    <footer class="gt-foot">
+      <div class="gt-actions">
+        <button type="button" class="primary" data-action="restart">${isBossRush ? 'New Boss Rush' : 'New Gauntlet'}</button>
+        <button type="button" data-action="board">Leaderboard</button>
+        <button type="button" class="quiet" data-action="title">Back to title</button>
+      </div>
+    </footer>
+  `;
+
+  card.onclick = (ev) => {
+    const act = ev.target.closest('button[data-action]')?.dataset.action;
+    if (act === 'restart') {
+      p.close();
+      onRestart?.();
+    } else if (act === 'title') {
+      p.close();
+      onTitle?.();
+    } else if (act === 'board') {
+      onLeaderboard?.(ev.target);
+    }
+  };
+
+  p.open(opener);
+}

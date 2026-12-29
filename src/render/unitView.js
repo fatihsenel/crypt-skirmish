@@ -14,6 +14,7 @@ import { liftAt } from './board.js';
 import { dissolvable, edgeColor } from './dissolve.js';
 import { rimLight, contactShadow } from './rim.js';
 import { baseSpec } from './bases.js';
+import { loadCosmetics, BASE_TRIMS, WEAPON_AURAS } from '../game/cosmetics.js';
 import { bounceLight } from './bounce.js';
 import { ghostly } from './ghostly.js';
 import { SpellLight } from './lights.js';
@@ -193,19 +194,34 @@ export class UnitView {
     // A hero's relic, attuned gear and (from level 5) cape and clasp (regalia.js); the relic is hung by main.js.
     this.regalia = unit.team === 'heroes' && !unit.servant && this.rig ? regalia(this.model.root, unit) : null;
     this.weaponGlint = null;
-    if (unit.team === 'heroes' && this.rig?.blade) {
-      const wt = weaponTint(unit);
-      if (wt) {
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: glintTexture(), color: wt, transparent: true, opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending,
-        }));
-        sp.position.copy(this.rig.blade.tip);
-        sp.scale.setScalar(unit.items?.includes('weaponPlus2') ? 0.28 : 0.22);
-        sp.renderOrder = 3;
-        sp.raycast = () => {};
-        sp.userData.outline = true;
-        this.rig.blade.holder.add(sp);
-        this.weaponGlint = { sp, base: sp.scale.x };
+    if (unit.team === 'heroes' && !unit.servant) {
+      const cos = loadCosmetics();
+      const trim = BASE_TRIMS[cos.baseTrim];
+      if (trim && cos.baseTrim !== 'obsidian') {
+        const rim = new THREE.Mesh(
+          new THREE.TorusGeometry(0.415, 0.018, 8, 28),
+          new THREE.MeshStandardMaterial({ color: trim.hex, emissive: trim.hex, emissiveIntensity: 0.35, metalness: 0.7, roughness: 0.28 }),
+        );
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = 0.068;
+        rim.raycast = () => {};
+        this.base.add(rim);
+      }
+      if (this.rig?.blade) {
+        const auraHex = WEAPON_AURAS[cos.weaponAura]?.hex ?? null;
+        const wt = weaponTint(unit) ?? auraHex;
+        if (wt) {
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: glintTexture(), color: wt, transparent: true, opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending,
+          }));
+          sp.position.copy(this.rig.blade.tip);
+          sp.scale.setScalar(unit.items?.includes('weaponPlus2') ? 0.28 : 0.22);
+          sp.renderOrder = 3;
+          sp.raycast = () => {};
+          sp.userData.outline = true;
+          this.rig.blade.holder.add(sp);
+          this.weaponGlint = { sp, base: sp.scale.x };
+        }
       }
     }
     // `tilt` lays the figure down while it is prone.

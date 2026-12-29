@@ -165,6 +165,11 @@ export function tileCommand(game, u, t, selected, { unitAt, spellTarget }) {
     return why ? { toast: why } : { cmd: { type: 'caltrops', x: t.x, z: t.z } };
   }
 
+  if (selected?.kind === 'oil') {
+    const why = game.oilProblem(u, t.x, t.z);
+    return why ? { toast: why } : { cmd: { type: 'oil', x: t.x, z: t.z } };
+  }
+
   if (selected?.kind === 'snare') { // rules 13
     const why = game.snareProblem(u, t.x, t.z);
     return why ? { toast: why } : { cmd: { type: 'snare', x: t.x, z: t.z } };

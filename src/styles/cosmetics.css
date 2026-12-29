@@ -1,0 +1,70 @@
+/* Hero Cosmetics modal (lazy-loaded by src/ui/cosmetics.js). */
+
+#cosmetics .cos-card {
+  width: min(560px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+  padding: 20px 22px;
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.76);
+}
+
+#cosmetics h3 {
+  margin: 4px 0 6px;
+  font: 700 12px var(--display, inherit);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #d9b86c;
+}
+
+#cosmetics .cos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+#cosmetics .cos-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid #ffffff1c;
+  background: rgba(255, 255, 255, 0.04);
+  color: #efe6d6;
+  text-align: left;
+  cursor: pointer;
+}
+#cosmetics .cos-opt:hover:not(:disabled) { border-color: #e6c15c; }
+#cosmetics .cos-opt.active {
+  border-color: #f0cf7b;
+  background: linear-gradient(180deg, rgba(230, 193, 92, 0.16), rgba(0, 0, 0, 0.2));
+  box-shadow: 0 0 0 1px #f0cf7b44;
+}
+#cosmetics .cos-opt:disabled { opacity: 0.48; cursor: not-allowed; }
+
+#cosmetics .cos-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+}
+#cosmetics .cos-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+#cosmetics .cos-lock {
+  font-size: 11px;
+  color: #a99f90;
+}
+
+@media (max-width: 520px) {
+  #cosmetics .cos-card { padding: 14px 14px 16px; max-height: 92dvh; }
+  #cosmetics .cos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #cosmetics .cos-opt { min-height: 52px; padding: 9px 10px; }
+}

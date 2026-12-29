@@ -47,7 +47,7 @@ export const DAILY_CAP = 1000;
 const MAX_UNPACKED = 200_000;
 const DIFFICULTIES = ['story', 'normal', 'hard'];
 const MODES = ['campaign', 'daily', 'weekly'];
-const BOARD_MODES = ['daily', 'weekly'];
+const BOARD_MODES = ['daily', 'weekly', 'gauntlet'];
 export const SCORE_CAP = 500;
 export const ECHO_CAP = 500;
 

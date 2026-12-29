@@ -28,7 +28,7 @@ export const loadWonRun = () => {
 /** The camp's handlers, filled in by main.js. */
 export const later = {};
 let main = null;
-const EAGER = new Set(['onContinue', 'onNewCampaign', 'onDaily', 'onWeekly', 'onEndless']);
+const EAGER = new Set(['onContinue', 'onNewCampaign', 'onDaily', 'onWeekly', 'onEndless', 'onGauntlet']);
 const handOn = (name) => (...args) => {
   if (EAGER.has(name) && !later[name]) document.getElementById('loading').hidden = false;
   return main?.then(() => later[name]?.(...args));
@@ -37,7 +37,7 @@ hints(); // styled tooltips for data-hint, everywhere
 document.documentElement.dataset.text = loadSettings().text; // the Text size setting, from the title on
 export const camp = new Camp(Object.fromEntries([
   'onEnter', 'onEquip', 'onUnequip', 'onPick', 'onStyle', 'onPath', 'onNewCampaign', 'onAbandon', 'onDaily', 'onWeekly', 'onWatch',
-  'onShareFight', 'onNewGamePlus', 'onContinue', 'onTrade', 'onTown', 'onEndless', 'onEndDive', 'onCoop', 'onRaise', 'onRecruit', 'onLeaderboard', 'onSplitPotions',
+  'onShareFight', 'onNewGamePlus', 'onContinue', 'onTrade', 'onTown', 'onEndless', 'onEndDive', 'onCoop', 'onRaise', 'onRecruit', 'onLeaderboard', 'onSplitPotions', 'onGauntlet',
 ].map((name) => [name, handOn(name)])));
 
 /** #boot (inline in index.html) covers the page until the title is up. */

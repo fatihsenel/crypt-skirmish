@@ -140,6 +140,7 @@ export class Camp {
       if (b?.id === 'title-continue') this.h.onContinue();
       if (b?.id === 'title-ngplus') this.h.onNewGamePlus(b);
       if (b?.id === 'title-endless') this.h.onEndless();
+      if (b?.id === 'title-gauntlet') this.h.onGauntlet(b);
       if (b?.id === 'title-coop') this.h.onCoop(b);
       if (b?.id === 'title-daily-play') this.h.onDaily();
       if (b?.id === 'title-weekly-play') this.h.onWeekly();

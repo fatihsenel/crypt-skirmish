@@ -3,6 +3,7 @@
 // attacks, the odds of an attack or shove, a spell's targets and blast.
 
 import { key, pathFrom } from './game/grid.js';
+import { connectedTiles, breakableOn } from './game/elements.js';
 import { SPILL_DC, BURN_TURNS, PROP_HP, BAR_DC, TRAP_DC, OWL_RANGE, hitChance, diceRange } from './game/combat.js';
 import { signed, abilityMod } from './game/dice.js';
 import { SPELLS, coneTiles, lineTiles, areaTiles, directionTo } from './game/abilities.js';
@@ -27,6 +28,55 @@ export function createPreview(deps) {
 
   const pct = (p) => `${Math.round(p * 100)}%`;
   const coverText = (c) => (c ? ` +${c} cover` : '');
+  /** Rules 16: highlight connected elemental chain tiles on the 3D board & return a short hint suffix. */
+  function previewChain(kind, tiles) {
+    if (!game || game.rules < 16 || !tiles?.length) return '';
+    const notes = [];
+    let chainTiles = [];
+    let color = 0x38bdf8;
+    if (kind === 'lightning' && game.grid.water.size) {
+      const puddle = connectedTiles(game.grid.water, tiles);
+      if (puddle.length) {
+        chainTiles = puddle;
+        color = 0x38bdf8;
+        notes.push(`⚡ electrifies ${puddle.length} water tile${puddle.length === 1 ? '' : 's'}`);
+      }
+    }
+    if (kind === 'fire' || kind === 'fire+blast') {
+      if (game.grease.size) {
+        const slick = connectedTiles(game.grease, tiles);
+        if (slick.length) {
+          chainTiles = slick;
+          color = 0xff6a1a;
+          notes.push(`🔥 ignites ${slick.length} grease tile${slick.length === 1 ? '' : 's'}`);
+        }
+      }
+      if (game.frozen.size || game.ice?.length) {
+        const melt = tiles.filter((t) => game.frozen.has(key(t.x, t.z)) || game.ice?.some((p) => p.tiles.has(key(t.x, t.z))));
+        if (melt.length) {
+          if (!chainTiles.length) { chainTiles = melt; color = 0xc4e3ff; }
+          notes.push(`💨 melts ${melt.length} ice`);
+        }
+      }
+    }
+    if (kind === 'cold' && game.grid.water.size) {
+      const freeze = tiles.filter((t) => game.grid.water.has(key(t.x, t.z)) && !game.frozen.has(key(t.x, t.z)));
+      if (freeze.length) {
+        chainTiles = freeze;
+        color = 0x7dd3fc;
+        notes.push(`❄️ freezes ${freeze.length} water tile${freeze.length === 1 ? '' : 's'}`);
+      }
+    }
+    if (kind === 'blast' || kind === 'fire+blast') {
+      const props = breakableOn(game.grid.props, tiles);
+      if (props.length) {
+        if (!chainTiles.length) { chainTiles = props; color = 0xfbbf24; }
+        notes.push(`💥 shatters ${props.length} barricade${props.length === 1 ? '' : 's'}`);
+      }
+    }
+    if (chainTiles.length) board.setChain?.(chainTiles, color);
+    return notes.length ? ` · ${notes.join(' · ')}` : '';
+  }
   // The figure whose HP bar shows the hovered attack's damage: cleared on every refresh.
   let shaded = null;
   function shade(u, range) {
@@ -80,6 +130,7 @@ export function createPreview(deps) {
     if (selected?.kind === 'feed') return refreshFeed(u);
     if (selected?.kind === 'flask') return refreshFlask(u);
     if (selected?.kind === 'caltrops') return refreshCaltrops(u);
+    if (selected?.kind === 'oil') return refreshOil(u);
     if (selected?.kind === 'snare') return refreshSnare(u);
     if (selected?.kind === 'torch' || selected?.kind === 'light') return refreshLight(u, selected.kind === 'light');
     if (selected?.kind === 'smash') return refreshSmash(u);
@@ -136,10 +187,11 @@ export function createPreview(deps) {
       if (why) return void hud.hint(why);
       const tiles = game.spillTiles(u, prop);
       board.cone.set(tiles);
+      const chain = previewChain('fire', tiles);
       const caught = tiles.map((t) => visibleUnitAt(t.x, t.z)).filter(Boolean);
       hud.hint(`Tip the brazier (your action): coals land on ${tiles.length} tile${tiles.length === 1 ? '' : 's'}`
         + (caught.length ? `, catching ${listNames(caught.map((c) => c.name))} (DEX save DC ${SPILL_DC}, 2d6 fire)` : '')
-        + `, and burn whoever steps on them (1d6) for ${BURN_TURNS} turns`, true, { warn: caught.some((c) => c.team === u.team) });
+        + `, and burn whoever steps on them (1d6) for ${BURN_TURNS} turns${chain}`, true, { warn: caught.some((c) => c.team === u.team) });
       return;
     }
     if (game.grid.chests.has(key(hovered.x, hovered.z))) {
@@ -477,6 +529,7 @@ export function createPreview(deps) {
         }
         const tiles = coneTiles(game.grid, u, directionTo(u, hovered), s.range);
         board.cone.set(tiles);
+        const chain = id === 'burningHands' ? previewChain('fire', tiles) : '';
         const caught = tiles.map((t) => visibleUnitAt(t.x, t.z)).filter(Boolean);
         const allies = caught.filter((c) => c.team === u.team);
         const foes = caught.filter((c) => c.team !== u.team);
@@ -490,7 +543,7 @@ export function createPreview(deps) {
           `${s.name}: ${2 + lowestSlot(u, 1)}d6 fire, DEX save DC ${game.spellDC(u)} for half · ` +
             (foes.length ? `hits ${foes.map((f) => f.name).join(', ')}` : 'no enemies in the cone') +
             (allies.length ? (u.sculpt ? ' · Sculpt Spells: the party is spared'
-              : ` · ⚠ also burns ${allies.map((a) => a.name).join(', ')}!`) : ''),
+              : ` · ⚠ also burns ${allies.map((a) => a.name).join(', ')}!`) : '') + chain,
           true,
         );
         break;
@@ -502,6 +555,7 @@ export function createPreview(deps) {
         }
         const tiles = lineTiles(game.grid, u, hovered, s.range);
         board.cone.set(tiles);
+        const chain = id === 'lightningBolt' ? previewChain('lightning', tiles) : '';
         const caught = tiles.map((t) => visibleUnitAt(t.x, t.z)).filter(Boolean);
         const allies = caught.filter((c) => c.team === u.team);
         const foes = caught.filter((c) => c.team !== u.team);
@@ -509,7 +563,7 @@ export function createPreview(deps) {
           `${s.name}: ${s.damage} lightning in a line, DEX save DC ${game.spellDC(u)} for half · ` +
             (foes.length ? `hits ${foes.map((f) => f.name).join(', ')}` : 'no enemies in the line') +
             (allies.length ? (u.sculpt ? ' · Sculpt Spells: the party is spared'
-              : ` · ⚠ also strikes ${allies.map((a) => a.name).join(', ')}!`) : ''),
+              : ` · ⚠ also strikes ${allies.map((a) => a.name).join(', ')}!`) : '') + chain,
           true,
         );
         break;
@@ -528,6 +582,8 @@ export function createPreview(deps) {
         board.cone.set(tiles);
         board.hover.set([hovered]);
         board.setRunes(hovered, s.radius, id);
+        const chainKind = id === 'fireball' ? 'fire+blast' : id === 'callLightning' ? 'lightning' : id === 'iceStorm' ? 'cold' : id === 'shatter' ? 'blast' : null;
+        const chain = chainKind ? previewChain(chainKind, tiles) : '';
         const caught = tiles.map((t) => visibleUnitAt(t.x, t.z)).filter(Boolean);
         const allies = caught.filter((c) => c.team === u.team);
         const foes = caught.filter((c) => c.team !== u.team);
@@ -541,14 +597,14 @@ export function createPreview(deps) {
           const cost = u.storm ? 'no slot (the storm is up)' : `a ${ordinalSlot(u, 3)}-level slot, then a free bolt each turn`;
           hud.hint(`${s.name}: ${s.damage} lightning in ${s.radius * 5} ft, DEX save DC ${game.spellDC(u)} for half · ` +
             (foes.length ? `hits ${foes.map((f) => f.name).join(', ')}` : 'no enemies caught') +
-            (allies.length ? ` · ⚠ also strikes ${allies.map((a) => a.name).join(', ')}!` : '') + ` · ${cost}`, true);
+            (allies.length ? ` · ⚠ also strikes ${allies.map((a) => a.name).join(', ')}!` : '') + ` · ${cost}${chain}`, true);
           break;
         }
         hud.hint(
           `${s.name}: ${id === 'shatter' ? `${2 + lowestSlot(u, 2)}d8` : s.damage} ${{ iceStorm: 'hail and cold', shatter: 'thunder' }[id] ?? 'fire'} in ${s.radius * 5} ft, ${(s.save ?? 'dex').toUpperCase()} save DC ${game.spellDC(u)} for half · ` +
             (foes.length ? `hits ${foes.map((f) => f.name).join(', ')}` : 'no enemies caught') +
             (allies.length ? (u.sculpt ? ' · Sculpt Spells: the party is spared'
-              : ` · ⚠ also ${{ iceStorm: 'pounds', shatter: 'deafens' }[id] ?? 'burns'} ${allies.map((a) => a.name).join(', ')}!`) : ''),
+              : ` · ⚠ also ${{ iceStorm: 'pounds', shatter: 'deafens' }[id] ?? 'burns'} ${allies.map((a) => a.name).join(', ')}!`) : '') + chain,
           true,
         );
         break;
@@ -567,6 +623,24 @@ export function createPreview(deps) {
       default:
         hud.hint('');
     }
+  }
+
+  function refreshOil(u) {
+    if (!hovered) {
+      hud.hint('Oil Flask: pick a floor tile within 20 ft to coat a 3×3 flammable slick · Esc to cancel');
+      return;
+    }
+    const why = game.oilProblem(u, hovered.x, hovered.z);
+    if (why) {
+      hud.hint(`Oil Flask: ${why}`);
+      return;
+    }
+    const tiles = areaTiles(game.grid, hovered, 1);
+    board.cone.set(tiles);
+    board.hover.set([hovered]);
+    const burning = game.burningTiles();
+    const ignites = tiles.some((t) => burning.has(key(t.x, t.z)));
+    hud.hint(`Oil Flask: coats ${tiles.length} tiles in slippery oil (DEX DC 12 or prone)${ignites ? ' · 🔥 touches coals & erupts immediately!' : ' · ignite with fire!'}`, true);
   }
 
   return { refresh, visibleUnitAt, spellTargetAt };

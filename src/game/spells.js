@@ -79,6 +79,12 @@ export class Spellcasting {
     return { ...roll, bonus: (roll.bonus ?? 0) + mod, total: roll.total + mod, affinity: mod };
   }
 
+  /** Rules 16, Pact of Blood: +2 damage on damaging hero spells. */
+  pactSpellBonus(caster, roll) {
+    if (this.rules < 16 || caster.team !== 'heroes' || !this.pacts?.has('bloodPact')) return roll;
+    return { ...roll, bonus: (roll.bonus ?? 0) + 2, total: roll.total + 2 };
+  }
+
   /** Mass Healing Word: up to six hurt allies (or self) within range and sight. */
   massHealTargets(caster) {
     const s = SPELLS.massHealingWord;
@@ -284,6 +290,12 @@ export class Spellcasting {
       for (const { unit } of result.storm) this.applyDamage(unit, jolt, caster);
       if (!result.storm.length) delete result.storm;
     }
+    if (this.rules >= 16 && this.pacts?.has('bloodPact') && caster.alive && caster.hp > 1) {
+      const drain = Math.min(4, caster.hp - 1);
+      this.cause = 'Pact of Blood';
+      this.applyDamage(caster, drain, caster);
+      result.bloodPact = drain;
+    }
   }
 
   /** `readied`: the slot a readied spell was given (see castReadied); its action is long spent. */
@@ -340,24 +352,26 @@ export class Spellcasting {
       case 'burningHands': {
         const dir = directionTo(caster, target);
         const tiles = coneTiles(this.grid, caster, dir, spell.range);
-        const roll = this.affinity(caster, rollExpr(`${3 + upcast}d6`, { rng: this.rng }));
+        const roll = this.pactSpellBonus(caster, this.affinity(caster, rollExpr(`${3 + upcast}d6`, { rng: this.rng })));
         const dc = this.spellDC(caster);
         const victims = this.blastVictims(caster, tiles);
         Object.assign(result, { dir, tiles, roll, dc });
         result.saves = this.areaSaves(victims, dc, roll.total);
         this.emit('spell', result);
         for (const s of result.saves) this.applyDamage(s.unit, s.damage, caster);
+        this.fireCombo(caster, tiles, victims);
         break;
       }
       case 'lightningBolt': {
         const tiles = lineTiles(this.grid, caster, target, spell.range);
-        const roll = rollExpr(`${8 + upcast}d6`, { rng: this.rng });
+        const roll = this.pactSpellBonus(caster, rollExpr(`${8 + upcast}d6`, { rng: this.rng }));
         const dc = this.spellDC(caster);
         const victims = this.blastVictims(caster, tiles);
         Object.assign(result, { toward: { x: target.x, z: target.z }, tiles, roll, dc });
         result.saves = this.areaSaves(victims, dc, roll.total);
         this.emit('spell', result);
         for (const s of result.saves) this.applyDamage(s.unit, s.damage, caster);
+        this.electrifyWater(caster, tiles, new Set(victims.map((v) => v.id)));
         break;
       }
       case 'spiritualWeapon': {
@@ -383,20 +397,22 @@ export class Spellcasting {
       }
       case 'fireball': {
         const tiles = areaTiles(this.grid, target, spell.radius);
-        const roll = this.affinity(caster, rollExpr(`${8 + upcast}d6`, { rng: this.rng }));
+        const roll = this.pactSpellBonus(caster, this.affinity(caster, rollExpr(`${8 + upcast}d6`, { rng: this.rng })));
         const dc = this.spellDC(caster);
         const victims = this.blastVictims(caster, tiles);
         Object.assign(result, { center: { x: target.x, z: target.z }, tiles, roll, dc });
         result.saves = this.areaSaves(victims, dc, roll.total);
         this.emit('spell', result);
         for (const s of result.saves) this.applyDamage(s.unit, s.damage, caster);
+        this.fireCombo(caster, tiles, victims);
+        this.blastProps(caster, tiles);
         break;
       }
       case 'iceStorm': {
         const tiles = areaTiles(this.grid, target, spell.radius);
         const hail = rollExpr(`${2 + upcast}d8`, { rng: this.rng });
         const cold = rollExpr('4d6', { rng: this.rng });
-        const roll = { rolls: [...hail.rolls, ...cold.rolls], bonus: 0, total: hail.total + cold.total };
+        const roll = this.pactSpellBonus(caster, { rolls: [...hail.rolls, ...cold.rolls], bonus: 0, total: hail.total + cold.total });
         const dc = this.spellDC(caster);
         const victims = this.blastVictims(caster, tiles);
         Object.assign(result, { center: { x: target.x, z: target.z }, tiles, roll, dc });
@@ -404,11 +420,12 @@ export class Spellcasting {
         this.emit('spell', result);
         for (const s of result.saves) this.applyDamage(s.unit, s.damage, caster);
         this.addIce(caster, tiles);
+        this.freezeWater(caster, tiles);
         break;
       }
       case 'shatter': {
         const tiles = areaTiles(this.grid, target, spell.radius);
-        const roll = rollExpr(`${3 + upcast}d8`, { rng: this.rng });
+        const roll = this.pactSpellBonus(caster, rollExpr(`${3 + upcast}d8`, { rng: this.rng }));
         const dc = this.spellDC(caster);
         const victims = this.blastVictims(caster, tiles);
         Object.assign(result, { center: { x: target.x, z: target.z }, tiles, roll, dc });
@@ -416,12 +433,14 @@ export class Spellcasting {
         this.emit('spell', result);
         for (const s of result.saves) this.applyDamage(s.unit, s.damage, caster);
         if (this.rules >= 10) result.caveIns = this.shake(tiles); // rules 10: the ringing brings a cracked ceiling down
+        this.blastProps(caster, tiles);
         break;
       }
       case 'thunderwave': {
-        const roll = rollExpr(`${2 + upcast}d8`, { rng: this.rng });
+        const roll = this.pactSpellBonus(caster, rollExpr(`${2 + upcast}d8`, { rng: this.rng }));
         const dc = this.spellDC(caster);
         const victims = this.thunderVictims(caster);
+        const blast = areaTiles(this.grid, caster, spell.radius);
         Object.assign(result, { center: { x: caster.x, z: caster.z }, tiles: victims.map((v) => ({ x: v.x, z: v.z })), roll, dc });
         result.saves = this.areaSaves(victims, dc, roll.total, 'con');
         this.emit('spell', result);
@@ -431,6 +450,7 @@ export class Spellcasting {
           this.alert(s.unit, 'hurt');
         }
         if (this.rules >= 10 && caster.alive) result.caveIns = this.shake([caster], 1);
+        this.blastProps(caster, blast);
         break;
       }
       case 'fogCloud': { // rules 10
@@ -474,7 +494,7 @@ export class Spellcasting {
       }
       case 'callLightning': {
         const tiles = areaTiles(this.grid, target, spell.radius);
-        const roll = rollExpr(`${3 + upcast}d10`, { rng: this.rng });
+        const roll = this.pactSpellBonus(caster, rollExpr(`${3 + upcast}d10`, { rng: this.rng }));
         const dc = this.spellDC(caster);
         const victims = this.blastVictims(caster, tiles);
         caster.storm = { slot };
@@ -482,6 +502,7 @@ export class Spellcasting {
         result.saves = this.areaSaves(victims, dc, roll.total);
         this.emit('spell', result);
         for (const s of result.saves) this.applyDamage(s.unit, s.damage, caster);
+        this.electrifyWater(caster, tiles, new Set(victims.map((v) => v.id)));
         break;
       }
       case 'fear': {
@@ -547,10 +568,16 @@ export class Spellcasting {
         result.target = target;
         result.rays = this.scorchingRays(caster, target, spell.rays + upcast);
         this.emit('spell', result);
+        const hitTiles = [];
+        const hitTargets = [];
         for (const ray of result.rays) {
-          if (ray.hit) this.applyDamage(ray.target, ray.damage, caster);
-          else this.alert(ray.target, 'hurt');
+          if (ray.hit) {
+            this.applyDamage(ray.target, ray.damage, caster);
+            hitTiles.push({ x: ray.target.x, z: ray.target.z });
+            hitTargets.push(ray.target);
+          } else this.alert(ray.target, 'hurt');
         }
+        if (hitTiles.length) this.fireCombo(caster, hitTiles, hitTargets);
         break;
       }
       case 'sacredFlame': {

@@ -14,6 +14,7 @@ export const PRICES = {
   potion: 30,
   fire: 40,
   caltrops: 15,
+  oil: 20,
   scrollCureWounds: 60,
   scrollMagicMissile: 60,
   scrollFogCloud: 60,

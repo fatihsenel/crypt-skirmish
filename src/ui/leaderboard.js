@@ -88,6 +88,10 @@ export function renderScores(body, scores, ok, mode) {
     return;
   }
   if (!scores.length) {
+    if (mode === 'gauntlet') {
+      body.innerHTML = '<p class="lb-msg">No Gauntlet clears yet. Complete a 5-room Draft Gauntlet to claim #1.</p>';
+      return;
+    }
     const when = mode === 'weekly' ? 'this week’s' : 'today’s';
     body.innerHTML = `<p class="lb-msg">No winning runs yet. Clear ${when} crypt to claim #1.</p>`;
     return;
@@ -115,7 +119,9 @@ export function renderScores(body, scores, ok, mode) {
 export async function openLeaderboard({ mode, period, roomName, opener, onWatch }) {
   const p = ensurePanel();
   currentWatch = onWatch;
-  el.querySelector('#lb-head').textContent = mode === 'weekly' ? 'Weekly Elite Leaderboard' : 'Daily Crypt Leaderboard';
+  el.querySelector('#lb-head').textContent = mode === 'gauntlet'
+    ? 'Draft Gauntlet Leaderboard'
+    : mode === 'weekly' ? 'Weekly Elite Leaderboard' : 'Daily Crypt Leaderboard';
   el.querySelector('.lb-sub').textContent = `${roomName} · ${period}`;
   el.querySelector('#lb-name-input').value = loadCallsign();
   el.querySelector('.lb-saved').textContent = '';

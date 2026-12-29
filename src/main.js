@@ -7,7 +7,7 @@ import { Game, ELITE_TRAITS, RULES, TORCH } from './game/combat.js';
 import { LEVELS } from './game/maps.js';
 import { Grid } from './game/grid.js';
 import {
-  NODES, DIFFICULTIES, newCampaign, takeRest, equip, unequip, choosePick, chooseStyle, choosePath, settlePicks, serialize,
+  NODES, DIFFICULTIES, newCampaign, restedHero, takeRest, equip, unequip, choosePick, chooseStyle, choosePath, settlePicks, serialize,
   choices, START_NODE, runDifficulty, newGamePlus, fightRelics, takeEvent, eventProblem, easeRun, easeOffer, heroName,
 } from './game/campaign.js';
 import { completeFight } from './game/settle.js';
@@ -199,6 +199,10 @@ let record = null;
 let replay = null;
 /** Today's daily crypt while it's being played (see daily.js), or this week's elite crypt (weekly.js, `daily.weekly`), else null. */
 let daily = null;
+/** Active Draft Gauntlet / Boss Rush run (game/gauntlet.js), else null. */
+let gauntlet = null;
+/** Active Cursed Pacts for a Custom Arena Sandbox encounter. */
+let sandboxPacts = [];
 /** ?level=N&seed=S: the test fight's dice, for the same fight every time (the first fight only). */
 let testSeed = new URLSearchParams(location.search).has('level') && new URLSearchParams(location.search).has('seed')
   ? Number(new URLSearchParams(location.search).get('seed')) >>> 0 : null;
@@ -390,6 +394,7 @@ Object.assign(later, {
     coopMarks();
   },
   onEndless: () => startEndless(),
+  onGauntlet: (opener) => startGauntlet(opener),
   onCoop: (button) => lobby.show(button),
   onEndDive: () => endDive(),
   onAbandon: () => abandonRun(),
@@ -398,6 +403,12 @@ Object.assign(later, {
   onWeekly: () => startDaily(true),
   onLeaderboard: (mode, opener) => {
     sfx.ui();
+    if (mode === 'gauntlet') {
+      import('./ui/leaderboard.js').then((m) => m.openLeaderboard({
+        mode: 'gauntlet', period: weekKey(), roomName: '5-Room Draft Gauntlet', opener, onWatch: (rec) => watchFromTitle(rec),
+      }));
+      return;
+    }
     const plan = mode === 'weekly' ? weeklyPlan(weekKey()) : dailyPlan(dayKey());
     import('./ui/leaderboard.js').then((m) => m.openLeaderboard({
       mode, period: plan.key, roomName: levelOf(plan.node).name, opener, onWatch: (rec) => watchFromTitle(rec),
@@ -577,10 +588,119 @@ function startChallenge(rec, theirs) {
   newGame();
 }
 
+/** Open the lazy-loaded Hero Style & Miniatures modal. */
+function openCosmeticsModal(opener = null) {
+  sfx.ui();
+  import('./ui/cosmetics.js').then((m) => m.openCosmetics({ opener }));
+}
+// Mount a direct "Hero Style" button in the Camp header (0 bytes on the title bundle).
+{
+  const campBestiary = document.getElementById('camp-bestiary');
+  if (campBestiary && !document.getElementById('camp-style')) {
+    const btn = document.createElement('button');
+    btn.id = 'camp-style';
+    btn.type = 'button';
+    btn.className = 'quiet';
+    btn.textContent = 'Hero Style';
+    btn.addEventListener('click', () => openCosmeticsModal(btn));
+    campBestiary.before(btn);
+  }
+}
+
+/** Open the lazy-loaded Custom Arena Sandbox modal. */
+function openSandboxModal(opener = null) {
+  sfx.ui();
+  import('./ui/sandbox.js').then((m) => m.openSandbox({
+    opener,
+    onLaunch: ({ room, level, difficulty, relics, pacts }) => {
+      sfx.ui();
+      saving = false;
+      daily = null;
+      challenge = null;
+      gauntlet = null;
+      sandboxPacts = [...pacts];
+      const base = newCampaign(difficulty);
+      for (const code of Object.keys(base.party)) {
+        base.party[code].level = level;
+        const fresh = restedHero(code, base.party[code]);
+        base.party[code].hp = fresh.maxHp;
+        base.party[code].slots = { ...fresh.slots };
+        base.party[code].oils = 1;
+        base.party[code].flasks = 1;
+        if (fresh.layOnHands != null) base.party[code].layOnHands = fresh.layOnHands;
+      }
+      campaign = { ...base, relics: [...relics] };
+      nodeId = room;
+      camp.hide();
+      import('./ui/gauntlet.js').then((u) => u.updateGauntletHud(null)).catch(() => {});
+      newGame();
+    },
+  }));
+}
+
+/** Draft Gauntlet / Boss Rush: 5-room roguelike (or 6-boss Boss Rush) with 3-card drafts & Cursed Pacts. */
+async function startGauntlet(opener = null, fresh = false, variant = 'gauntlet') {
+  sfx.ui();
+  $loading.hidden = false;
+  const [gt, ui] = await Promise.all([import('./game/gauntlet.js'), import('./ui/gauntlet.js')]);
+  $loading.hidden = true;
+  saving = false;
+  daily = null;
+  challenge = null;
+  sandboxPacts = [];
+  const saved = !fresh ? gt.loadGauntlet() : null;
+  gauntlet = (saved && (variant === 'gauntlet' || saved.variant === variant))
+    ? saved
+    : (variant === 'bossRush' ? gt.newBossRush(newSeed()) : gt.newGauntlet(newSeed()));
+  gt.saveGauntlet(gauntlet);
+
+  const launchRoom = () => {
+    campaign = { ...newCampaign('normal'), party: structuredClone(gauntlet.party), relics: [...gauntlet.relics] };
+    nodeId = gauntlet.rooms[gauntlet.roomIndex];
+    camp.hide();
+    ui.updateGauntletHud(gauntlet);
+    newGame();
+  };
+
+  const showDraft = (btn = opener) => {
+    ui.openGauntletDraft(gauntlet, {
+      opener: btn,
+      onPick: (card) => {
+        sfx.ui();
+        gauntlet = gt.applyDraftPick(gauntlet, card);
+        gt.saveGauntlet(gauntlet);
+        launchRoom();
+      },
+      onReroll: () => {
+        sfx.ui();
+        gauntlet = gt.rerollDraft(gauntlet);
+        gt.saveGauntlet(gauntlet);
+        showDraft(null);
+      },
+      onBossRush: (b) => startGauntlet(b, true, 'bossRush'),
+      onSandbox: (b) => openSandboxModal(b),
+      onCosmetics: (b) => openCosmeticsModal(b),
+      onAbandon: () => {
+        gt.clearGauntlet();
+        gauntlet = null;
+        ui.updateGauntletHud(null);
+        backToTitle();
+      },
+      onLeaderboard: (b) => later.onLeaderboard('gauntlet', b),
+    });
+  };
+
+  if (gauntlet.phase === 'fight') return launchRoom();
+  showDraft(opener);
+}
+
 /** From a daily crypt back to the title screen, with the empty dungeon behind it. */
 function backToTitle() {
   $loading.hidden = true;
   sfx.ui();
+  gauntlet = null;
+  sandboxPacts = [];
+  import('./ui/gauntlet.js').then((u) => u.updateGauntletHud(null)).catch(() => {});
   if (coop) { // out of the room too
     coop = null;
     lobby.leave(true);
@@ -1237,9 +1357,9 @@ function startFight(resume, watch = null) {
   // Rules 15: how the camp's scouting went (roomGoals.js); a saved fight, replay or link keeps its own.
   const scout = (from ? from.scout : !daily && scoutFor(campaign, nodeId)) || null;
   const sc = scout ? { scout } : {};
-  game = new Game(level, { party, difficulty: runDifficulty(difficulty, tier), rng: seeded(seed), relics, bonds, rules, scout });
+  game = new Game(level, { party, difficulty: runDifficulty(difficulty, tier), rng: seeded(seed), relics, bonds, rules, scout, pacts: gauntlet?.pacts ?? sandboxPacts });
   game.versus = !!(coop && !coop.run && coop.fight?.versus); // Versus: a player commands the monsters (replay.js aiTurn)
-  fight = daily || challenge || watch || coop ? null : { node: nodeId, seed, ...ru, log: [], check: null, explored: [], seen: [], ...sc, ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }) };
+  fight = daily || challenge || watch || coop || gauntlet || sandboxPacts.length ? null : { node: nodeId, seed, ...ru, log: [], check: null, explored: [], seen: [], ...sc, ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }) };
   if (!watch) record = { node: nodeId, seed, ...ru, ...sc, party: structuredClone(party), difficulty, ...(tier && { tier }), ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }), log: resume ? [...resume.log] : [] };
   feats = { maxHit: 0, sneaks: 0, stayDown: false, held: false, coals: false, pinned: false, teamwork: false, edge: false };
   overviewBack?.();
@@ -1530,6 +1650,84 @@ function startFight(resume, watch = null) {
     board.setFire(r.tiles);
     hud.log('The spilled coals burn out.', 'sys');
   });
+  game.on('elemental', (r) => {
+    const lift = (x, z) => board.liftAt?.(x, z) ?? 0;
+    import('./render/elementsVfx.js').then((vfx) => {
+      if (r.kind === 'electrify') {
+        vfx.playElectrifyVfx(stage.scene, r.tiles, lift);
+        vfx.showComboBanner('⚡ ELECTRIFIED!', 'electrify');
+      } else if (r.kind === 'ignite') {
+        vfx.playIgniteVfx(stage.scene, r.tiles, lift);
+        vfx.showComboBanner('🔥 GREASE IGNITED!', 'ignite');
+      } else if (r.kind === 'burnWeb') {
+        vfx.playWebBurnVfx(stage.scene, r.unit, lift);
+        vfx.showComboBanner('🕸️ WEBS BURNED!', 'burnWeb');
+      } else if (r.kind === 'freeze') {
+        vfx.playFreezeVfx(stage.scene, r.tiles, lift);
+        vfx.showComboBanner('❄️ WATER FROZEN!', 'freeze');
+      } else if (r.kind === 'melt') {
+        vfx.playMeltVfx(stage.scene, r.tiles, lift);
+        vfx.showComboBanner('💨 ICE MELTED!', 'melt');
+      } else if (r.kind === 'corpseBlast') {
+        vfx.playIgniteVfx(stage.scene, [{ x: r.unit.x, z: r.unit.z }], lift);
+      } else if (r.kind === 'kegBlast') {
+        vfx.playIgniteVfx(stage.scene, r.tiles, lift);
+        vfx.showComboBanner('💥 POWDER KEG DETONATED!', 'ignite');
+      } else if (r.kind === 'staticAura') {
+        vfx.playElectrifyVfx(stage.scene, [{ x: r.unit.x, z: r.unit.z }, ...r.hits.map((h) => ({ x: h.unit.x, z: h.unit.z }))], lift);
+      }
+    }).catch(() => {});
+    if (r.kind === 'electrify') {
+      hud.log(`Lightning arcs across the water!${r.saves.length ? ` (${r.saves.map((s) => `${s.unit.name} ${s.damage}`).join(', ')})` : ''}`, 'spell');
+      for (const s of r.saves) {
+        view(s.unit)?.updateStatus();
+        floatText(stage.scene, s.unit, `⚡ ${s.damage}`, 'dmg');
+      }
+    } else if (r.kind === 'ignite') {
+      board.setGrease(game.grease.keys());
+      board.setFire(game.burningTiles());
+      hud.log(`The grease slick erupts in flames!${r.saves.length ? ` (${r.saves.map((s) => `${s.unit.name} ${s.damage}`).join(', ')})` : ''}`, 'spell');
+      for (const s of r.saves) {
+        view(s.unit)?.updateStatus();
+        floatText(stage.scene, s.unit, `Ignited! ${s.damage}`, 'dmg');
+      }
+    } else if (r.kind === 'burnWeb') {
+      view(r.unit)?.updateStatus();
+      floatText(stage.scene, r.unit, `Webs burned! -${r.damage}`, 'dmg');
+      hud.log(`${r.unit.name}’s webs catch fire for ${r.damage} damage and burn away.`, 'spell');
+    } else if (r.kind === 'freeze') {
+      board.setIce(game.icyTiles(), game.frozen);
+      sfx.thaw();
+      hud.log('The water freezes into black ice!', 'spell');
+    } else if (r.kind === 'melt') {
+      board.setIce(game.icyTiles(), game.frozen);
+      sfx.thaw();
+      hud.log('The fire melts the ice away.', 'sys');
+    } else if (r.kind === 'blastProps') {
+      for (const p of r.props) board.smashProp(p.x, p.z);
+      hud.log(`The blast shatters ${r.props.length === 1 ? `a ${r.props[0].prop}` : `${r.props.length} barricades`}!`, 'sys');
+    } else if (r.kind === 'corpseBlast') {
+      hud.log(`${r.unit.name}’s volatile corpse explodes for ${r.roll.total} fire damage!`, 'spell');
+      for (const h of r.hits) {
+        view(h.unit)?.updateStatus();
+        floatText(stage.scene, h.unit, `💥 ${h.damage}`, 'dmg');
+      }
+    } else if (r.kind === 'kegBlast') {
+      board.smashProp(r.x, r.z);
+      board.setFire(game.burningTiles());
+      hud.log(`A powder keg explodes in a fiery blast!${r.saves.length ? ` (${r.saves.map((s) => `${s.unit.name} ${s.damage}`).join(', ')})` : ''}`, 'spell');
+      for (const s of r.saves) {
+        view(s.unit)?.updateStatus();
+        floatText(stage.scene, s.unit, `💥 ${s.damage}`, 'dmg');
+      }
+    } else if (r.kind === 'staticAura') {
+      hud.log(`${r.unit.name}’s Storm Conduit arcs lightning (${r.hits.map((h) => `${h.unit.name} ${h.damage}`).join(', ')})!`, 'spell');
+      for (const h of r.hits) {
+        view(h.unit)?.updateStatus();
+        floatText(stage.scene, h.unit, `⚡ ${h.damage}`, 'dmg');
+      }
+    }
+  });
   game.on('mimic', (r) => hud.logMimic(r));
   game.on('mimicFound', (r) => pendingReveals.push(r));
   game.on('rider', (r) => { if (!unseen(r.target)) hud.logRider(r); });
@@ -1546,6 +1744,10 @@ function startFight(resume, watch = null) {
   // Rules 6: the pedlar's flasks and caltrops.
   game.on('flask', (r) => hud.logFlask(r));
   game.on('caltrops', (r) => hud.logCaltrops(r));
+  game.on('oil', (r) => {
+    board.setGrease(game.grease.keys());
+    hud.log(`${r.unit.name} hurls an <b>Oil Flask</b>, coating a 3×3 flammable slick!`, 'spell');
+  });
   game.on('light', (r) => hud.logLight(r));
   game.on('smash', (r) => hud.logSmash(r));
   // Rules 8: barred doors, disarmed traps and Undead Fortitude.
@@ -2052,6 +2254,73 @@ async function checkGameOver() {
     if (won && drill) markDrill(drill);
     hud.renderActionBar(game, { selected: null, busy: false });
     coach.finish(won, { onGo: leaveTraining, onAgain: () => { track(...lessonEvent(drill ? `drill-${drill}` : 'again', drill ? 'again' : 'done')); startTraining(); } });
+    return true;
+  }
+  if (gauntlet) {
+    const won = game.over === 'victory';
+    if (won) sfx.victory(); else sfx.defeat();
+    hud.renderActionBar(game, { selected: null, busy: false });
+    const [gt, ui] = await Promise.all([import('./game/gauntlet.js'), import('./ui/gauntlet.js')]);
+    const heroes = game.units.filter((u) => u.team === 'heroes' && !u.servant);
+    const downed = game.blows.filter((b) => b.down && heroes.some((h) => h.id === b.to)).length;
+    const dmgTaken = heroes.reduce((s, h) => s + Math.max(0, h.maxHp - Math.max(0, h.hp)), 0);
+    gauntlet = gt.afterGauntletRoom(gauntlet, { won, rounds: game.round, downed, dmgTaken, party: game.exportParty() });
+    if (gauntlet.phase === 'draft') {
+      gt.saveGauntlet(gauntlet);
+      ui.updateGauntletHud(gauntlet);
+      const showNextDraft = () => {
+        ui.openGauntletDraft(gauntlet, {
+          onPick: (card) => {
+            sfx.ui();
+            gauntlet = gt.applyDraftPick(gauntlet, card);
+            gt.saveGauntlet(gauntlet);
+            campaign = { ...newCampaign('normal'), party: structuredClone(gauntlet.party), relics: [...gauntlet.relics] };
+            nodeId = gauntlet.rooms[gauntlet.roomIndex];
+            ui.updateGauntletHud(gauntlet);
+            newGame();
+          },
+          onReroll: () => {
+            sfx.ui();
+            gauntlet = gt.rerollDraft(gauntlet);
+            gt.saveGauntlet(gauntlet);
+            showNextDraft();
+          },
+          onSandbox: (b) => openSandboxModal(b),
+          onCosmetics: (b) => openCosmeticsModal(b),
+          onAbandon: () => {
+            gt.clearGauntlet();
+            gauntlet = null;
+            ui.updateGauntletHud(null);
+            backToTitle();
+          },
+          onLeaderboard: (btn) => later.onLeaderboard('gauntlet', btn),
+        });
+      };
+      showNextDraft();
+    } else {
+      gt.clearGauntlet();
+      ui.updateGauntletHud(null);
+      const sc = gt.gauntletScore(gauntlet);
+      gt.saveBestGauntlet({ score: sc.total, cleared: gauntlet.cleared, rounds: gauntlet.rounds, pacts: gauntlet.pacts.length });
+      if (gauntlet.phase === 'won') {
+        import('./leaderboard.js').then(({ sendScore, loadCallsign }) => {
+          sendScore({
+            mode: 'gauntlet',
+            period: weekKey(),
+            name: loadCallsign(),
+            rounds: gauntlet.rounds,
+            downed: gauntlet.downed,
+            dmgTaken: gauntlet.dmgTaken,
+          });
+        }).catch(() => {});
+      }
+      const variant = gauntlet.variant;
+      ui.openGauntletSummary(gauntlet, {
+        onRestart: () => startGauntlet(null, true, variant),
+        onTitle: () => backToTitle(),
+        onLeaderboard: (btn) => later.onLeaderboard('gauntlet', btn),
+      });
+    }
     return true;
   }
   // A co-op fight leaves nothing behind on this device but the bestiary's blows.

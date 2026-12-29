@@ -336,7 +336,7 @@ export function heroUnit(code, rec) {
   applyItems(u, rec.items);
   applyStyle(u, rec.style); // rules 11: a Fighter's or Paladin's fighting style
   applyPath(u, rec.path); // rules 13: a second path
-  for (const f of ['hp', 'alive', 'slots', 'potions', 'layOnHands', 'flasks', 'caltrops', 'scrolls']) if (rec[f] !== undefined) u[f] = structuredClone(rec[f]);
+  for (const f of ['hp', 'alive', 'slots', 'potions', 'layOnHands', 'flasks', 'caltrops', 'oils', 'scrolls']) if (rec[f] !== undefined) u[f] = structuredClone(rec[f]);
   u.hp = Math.min(u.hp, u.maxHp);
   if (rec.name) u.name = rec.name;
   return u;
@@ -820,7 +820,7 @@ export function parseSave(text) {
       const max = rested.layOnHandsMax;
       if (max) r.layOnHands = Number.isFinite(r.layOnHands) ? Math.max(0, Math.min(max, r.layOnHands)) : max;
       else delete r.layOnHands;
-      for (const f of ['flasks', 'caltrops']) if (r[f] !== undefined && !(Number.isInteger(r[f]) && r[f] > 0 && r[f] < 100)) delete r[f];
+      for (const f of ['flasks', 'caltrops', 'oils']) if (r[f] !== undefined && !(Number.isInteger(r[f]) && r[f] > 0 && r[f] < 100)) delete r[f];
       if (r.exhaustion !== undefined && !(Number.isInteger(r.exhaustion) && r.exhaustion >= 1 && r.exhaustion <= 3)) delete r.exhaustion;
       if (r.scrolls !== undefined) {
         r.scrolls = Array.isArray(r.scrolls) ? r.scrolls.filter((id) => ITEMS[id]?.kind === 'scroll').slice(0, 20) : [];

@@ -1,0 +1,301 @@
+/* Draft Gauntlet (10-Minute Roguelike Mode) overlay — lazy-loaded by src/ui/gauntlet.js. */
+
+#gauntlet .gt-card {
+  width: min(860px, calc(100vw - 24px));
+  max-height: min(90vh, 760px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+  padding: 20px 22px 22px;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.78);
+}
+
+#gauntlet .gt-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #c9b07a2e;
+}
+
+#gauntlet .gt-head-text { flex: 1; min-width: 0; }
+#gauntlet .gt-kicker {
+  margin: 0 0 3px;
+  font: 700 11px var(--display, inherit);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e4ba67;
+}
+#gauntlet .gt-head h2 {
+  margin: 0;
+  font: 700 22px var(--display, inherit);
+  color: #f4e6c7;
+  letter-spacing: 0.04em;
+}
+#gauntlet .gt-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #bfb5a5;
+}
+
+#gauntlet .gt-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid #ffffff16;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.34);
+  font-size: 12.5px;
+  color: #dcd3c4;
+}
+
+#gauntlet .gt-pips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#gauntlet .gt-pip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #ffffff1f;
+  background: #ffffff08;
+  font-size: 11.5px;
+  color: #9e9587;
+}
+#gauntlet .gt-pip.done {
+  border-color: #79b87988;
+  background: #4d8a4d2c;
+  color: #bce4b8;
+}
+#gauntlet .gt-pip.now {
+  border-color: #e6c15c;
+  background: #e6c15c24;
+  color: #f9e4a6;
+  font-weight: 600;
+}
+#gauntlet .gt-pip.boss {
+  border-style: dashed;
+}
+
+#gauntlet .gt-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+#gauntlet .gt-mult {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #d96b6b66;
+  background: #8f232333;
+  color: #ffb8b8;
+  font-weight: 600;
+  font-size: 11.5px;
+}
+
+#gauntlet .gt-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#gauntlet .gt-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  padding: 15px 14px 14px;
+  border-radius: 12px;
+  border: 1px solid #c9b07a44;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(0, 0, 0, 0.25)), #19151d;
+  color: #efe6d6;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+#gauntlet .gt-pick:hover,
+#gauntlet .gt-pick:focus-visible {
+  transform: translateY(-2px);
+  border-color: #ebc972;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), 0 0 0 1px #ebc97255;
+  outline: none;
+}
+
+#gauntlet .gt-pick.kind-hero {
+  border-color: #6ab58d55;
+  background: linear-gradient(180deg, rgba(95, 190, 138, 0.1), rgba(0, 0, 0, 0.28)), #161a1b;
+}
+#gauntlet .gt-pick.kind-relic {
+  border-color: #e6c15c66;
+  background: linear-gradient(180deg, rgba(230, 193, 92, 0.12), rgba(0, 0, 0, 0.28)), #1c1815;
+}
+#gauntlet .gt-pick.kind-supply {
+  border-color: #6f9cd955;
+  background: linear-gradient(180deg, rgba(111, 156, 217, 0.11), rgba(0, 0, 0, 0.28)), #151821;
+}
+#gauntlet .gt-pick.kind-pact {
+  border-color: #d95a5a88;
+  background: linear-gradient(180deg, rgba(190, 48, 48, 0.2), rgba(0, 0, 0, 0.34)), #1f1317;
+}
+#gauntlet .gt-pick.kind-pact:hover,
+#gauntlet .gt-pick.kind-pact:focus-visible {
+  border-color: #ff8b78;
+  box-shadow: 0 10px 26px rgba(130, 20, 20, 0.5), 0 0 0 1px #ff8b7855;
+}
+
+#gauntlet .gt-badge {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font: 700 10px var(--display, inherit);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.09);
+  color: #e2d4b8;
+}
+#gauntlet .kind-hero .gt-badge { background: #2c634755; color: #a8ebc3; }
+#gauntlet .kind-relic .gt-badge { background: #8a6c2255; color: #f6dc8d; }
+#gauntlet .kind-supply .gt-badge { background: #294e8055; color: #b5d5ff; }
+#gauntlet .kind-pact .gt-badge { background: #8f222277; color: #ffc1b8; }
+
+#gauntlet .gt-pick h3 {
+  margin: 0;
+  font: 700 16px var(--display, inherit);
+  color: #f7ebd2;
+  line-height: 1.25;
+}
+#gauntlet .gt-pick .gt-subline {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #d8c28d;
+}
+#gauntlet .kind-pact .gt-subline { color: #b9e8b5; }
+#gauntlet .gt-pick .gt-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #c9c0b2;
+  flex: 1;
+}
+#gauntlet .kind-pact .gt-desc { color: #f2b4b4; }
+#gauntlet .gt-cta {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid #ffffff14;
+  font: 600 12px var(--display, inherit);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #e6c15c;
+}
+#gauntlet .kind-pact .gt-cta { color: #ff9c8a; }
+
+#gauntlet .gt-party {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff14;
+  font-size: 12px;
+  color: #b7ad9d;
+}
+#gauntlet .gt-hero-chip {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e2d9ca;
+}
+#gauntlet .gt-pact-chip {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(155, 36, 36, 0.25);
+  border: 1px solid rgba(220, 96, 96, 0.45);
+  color: #ffc2b8;
+}
+
+#gauntlet .gt-score-box {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid #e6c15c44;
+  background: linear-gradient(180deg, rgba(230, 193, 92, 0.1), rgba(0, 0, 0, 0.32));
+}
+#gauntlet .gt-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#gauntlet .gt-stat span {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #b5ab9a;
+}
+#gauntlet .gt-stat b {
+  font: 700 20px var(--display, inherit);
+  color: #f6dc8d;
+  font-variant-numeric: tabular-nums;
+}
+
+#gauntlet .gt-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+}
+#gauntlet .gt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  #gauntlet .gt-choices { grid-template-columns: 1fr; }
+  #gauntlet .gt-card { padding: 14px 14px 16px; max-height: 92dvh; }
+  #gauntlet .gt-head h2 { font-size: 18px; }
+  #gauntlet .gt-actions button { min-height: 40px; padding-inline: 12px; }
+}
+
+#gauntlet-hud {
+  position: fixed;
+  top: 62px;
+  left: 14px;
+  z-index: 14;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(20, 16, 24, 0.88);
+  border: 1px solid #c9b07a44;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  font-size: 11.5px;
+  color: #ece3d2;
+  max-width: min(360px, calc(100vw - 28px));
+  pointer-events: auto;
+}
+#gauntlet-hud[hidden] { display: none; }
+
+@media (max-width: 680px) {
+  #gauntlet-hud {
+    top: calc(env(safe-area-inset-top, 0px) + 112px);
+    left: 50%;
+    transform: translateX(-50%);
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: calc(100vw - 16px);
+    white-space: nowrap;
+    font-size: 11px;
+    padding: 4px 9px;
+  }
+}

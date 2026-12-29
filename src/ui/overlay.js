@@ -12,8 +12,9 @@ export function focusables(el) {
 export class Overlay {
   constructor(el) {
     this.el = el;
-    for (const b of el.querySelectorAll('[data-close]')) b.addEventListener('click', () => this.close());
-    el.addEventListener('click', (ev) => ev.target === el && this.close());
+    el.addEventListener('click', (ev) => {
+      if (ev.target === el || ev.target.closest('[data-close]')) this.close();
+    });
     document.addEventListener('keydown', (ev) => {
       if (el.hidden) return;
       if (ev.key === 'Escape') {

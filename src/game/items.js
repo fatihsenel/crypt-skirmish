@@ -18,6 +18,10 @@ export const ITEMS = {
     name: 'Caltrops', kind: 'supply', carry: 'caltrops',
     desc: 'Spread as an action on a tile within 10 ft: whoever steps on it saves (DEX 15) or takes 1 piercing and stops there. The party steps round them.',
   },
+  oil: {
+    name: 'Oil Flask', kind: 'supply', carry: 'oils',
+    desc: 'Throw as an action at a floor tile within 20 ft: coats a 3×3 oil slick (slippery like Grease) that erupts in flames when hit by fire.',
+  },
   // Rules 10: spell scrolls, one use each, carried by a hero (`scrolls`, the item ids). Only a
   // class with the spell on its list reads one (classSpells); it casts at the spell's own level
   // and costs no slot.

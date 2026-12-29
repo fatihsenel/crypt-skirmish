@@ -104,6 +104,8 @@ export function applyCommand(game, cmd) {
     }
     case 'caltrops':
       return game.scatterCaltrops(u, cmd.x, cmd.z);
+    case 'oil':
+      return game.throwOil(u, cmd.x, cmd.z);
     case 'torch': // rules 7
       return game.lightTile(u, cmd.x, cmd.z, !!cmd.spell);
     case 'smash':

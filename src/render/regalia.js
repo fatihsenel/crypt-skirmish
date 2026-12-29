@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { calm } from './tween.js';
 import { ITEMS } from '../game/items.js';
+import { loadCosmetics, CLOAK_PALETTES } from '../game/cosmetics.js';
 
 /** Each relic's colour (game/items.js RELICS). */
 export const RELIC_COLOR = { phylactery: 0x30e070, horn: 0xffa020, veil: 0x8a60ff, jar: 0xff6a20, thread: 0xffc830, scale: 0x50b8ff };
@@ -93,8 +94,10 @@ export function regalia(fig, unit, { gem = 0.06 } = {}) {
   const seed = (unit.id ?? 0) * 1.7 + (unit.code?.charCodeAt(0) ?? 0);
   // Places are in the rig's own units (the packs stand about 2.4 tall); sizes are world sizes.
 
-  // Level 5 and up: the cape takes the hero's colour and a gold clasp pins it.
-  if ((unit.level ?? 1) >= CAPE_LEVEL) {
+  // Level 5 and up (or custom Cloak Palette): the cape takes the hero's/palette's colour and a gold clasp pins it.
+  const cloakHex = CLOAK_PALETTES[loadCosmetics().cloakPalette]?.hex ?? null;
+  if ((unit.level ?? 1) >= CAPE_LEVEL || cloakHex) {
+    const dye = cloakHex ?? unit.color ?? 0x8a2a2a;
     fig.traverse((o) => {
       if (!o.isMesh || !/_Cape$/.test(o.name)) return;
       if (!o.userData.capeBase) { // its own: the dye touches only this figure
@@ -102,12 +105,12 @@ export function regalia(fig, unit, { gem = 0.06 } = {}) {
         o.userData.ownMat = true;
         o.userData.capeBase = o.material.color.clone();
       }
-      o.material.color.copy(o.userData.capeBase).lerp(new THREE.Color(unit.color ?? 0x8a2a2a), 0.55);
+      o.material.color.copy(o.userData.capeBase).lerp(new THREE.Color(dye), cloakHex ? 0.68 : 0.55);
     });
     const clasp = new THREE.Group();
     const gold = new THREE.MeshStandardMaterial({ color: 0xe0b44a, metalness: 0.85, roughness: 0.3, emissive: 0x3a2506 });
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(gem * 1.05, gem * 1.05, gem * 0.4, 16).rotateX(Math.PI / 2), gold);
-    const stone = new THREE.Mesh(new THREE.SphereGeometry(gem * 0.5, 10, 6), new THREE.MeshStandardMaterial({ color: unit.color ?? 0xaa2222, emissive: unit.color ?? 0xaa2222, emissiveIntensity: 0.35, roughness: 0.25 }));
+    const stone = new THREE.Mesh(new THREE.SphereGeometry(gem * 0.5, 10, 6), new THREE.MeshStandardMaterial({ color: dye, emissive: dye, emissiveIntensity: 0.35, roughness: 0.25 }));
     stone.position.z = gem * 0.22;
     clasp.add(disc, stone);
     clasp.position.set(...SPOT.clasp);
