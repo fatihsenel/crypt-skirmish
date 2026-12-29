@@ -188,6 +188,31 @@ export function rerollDraft(prev) {
   return run;
 }
 
+/** Enter (or continue) Overdrive Endless Gauntlet after clearing Room 5 / Boss 6. */
+export function enterOverdrive(prev) {
+  const run = structuredClone(prev);
+  run.overdrive = (run.overdrive ?? 0) + 1;
+  const rng = seeded(hash(`gauntlet:overdrive:${run.seed}:${run.overdrive}`));
+  const nextBoss = pickFrom(rng, BOSS_RUSH_ROOMS);
+  run.rooms.push(nextBoss);
+  run.roomIndex = run.rooms.length - 1;
+  run.rerolls = (run.rerolls ?? 0) + 1;
+  // Restore party for the next Overdrive boss floor
+  const healRatio = run.relics.includes('jar') ? 0.75 : 0.6;
+  for (const code of HERO_CODES) {
+    const rec = run.party[code];
+    rec.level = 8;
+    const fresh = restedHero(code, rec);
+    const curHp = rec.alive ? Math.max(1, rec.hp ?? 1) : 1;
+    rec.hp = Math.min(fresh.maxHp, curHp + Math.ceil((fresh.maxHp - curHp) * healRatio));
+    rec.alive = true;
+    rec.slots = { ...fresh.slots };
+    if (fresh.layOnHands != null) rec.layOnHands = fresh.layOnHands;
+  }
+  run.phase = 'draft';
+  return run;
+}
+
 /** Current room level object for a gauntlet run. */
 export function currentGauntletRoom(run) {
   const id = run.rooms[Math.min(run.roomIndex, run.rooms.length - 1)];
@@ -418,6 +443,9 @@ export function afterGauntletRoom(prev, { won, rounds = 0, downed = 0, dmgTaken 
     return run;
   }
   run.cleared += 1;
+  if (run.overdrive) {
+    return enterOverdrive(run);
+  }
   if (run.cleared >= run.rooms.length) {
     run.phase = 'won';
     return run;
@@ -441,19 +469,19 @@ export function afterGauntletRoom(prev, { won, rounds = 0, downed = 0, dmgTaken 
   return run;
 }
 
-/** Score multiplier from active Cursed Pacts (e.g. 1.0, 1.25, 1.65). */
-export function pactMultiplier(pacts = []) {
-  return 1 + pacts.reduce((sum, id) => sum + (PACTS[id]?.scoreMult ?? 0), 0);
+/** Score multiplier from active Cursed Pacts + Overdrive floors (+0.50x each). */
+export function pactMultiplier(pacts = [], overdrive = 0) {
+  return 1 + pacts.reduce((sum, id) => sum + (PACTS[id]?.scoreMult ?? 0), 0) + overdrive * 0.5;
 }
 
 /** Calculate final Draft Gauntlet score and breakdown. */
 export function gauntletScore(run) {
   const roomsPts = run.cleared * 1000;
-  const victoryPts = run.phase === 'won' ? 1500 : 0;
+  const victoryPts = run.phase === 'won' || (run.overdrive ?? 0) > 0 ? 1500 : 0;
   const speedPts = run.cleared > 0 ? Math.max(0, 1200 - run.rounds * 35) : 0;
   const penalty = run.downed * 250 + Math.floor(run.dmgTaken * 2);
   const base = Math.max(0, roomsPts + victoryPts + speedPts - penalty);
-  const mult = pactMultiplier(run.pacts);
+  const mult = pactMultiplier(run.pacts, run.overdrive ?? 0);
   const total = Math.round(base * mult);
   return { total, base, mult, roomsPts, victoryPts, speedPts, penalty };
 }

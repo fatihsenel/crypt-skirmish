@@ -8,6 +8,7 @@ import { roomGoal, partyExhaustion, PRESS_AFTER, PRESS_GOLD } from '../game/room
 import { scoutOf, scoutProblem, roomMonsters, SCOUT_DC } from '../game/scouting.js';
 import { ITEMS, attuned, ATTUNE_MAX } from '../game/items.js';
 import { guildProblem, MISSIONS, abilityName } from '../game/guild.js';
+import { partySynergies } from '../game/synergies.js';
 import { drillsDone } from './coach.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -117,6 +118,13 @@ export function decorateCamp(camp, { together = false } = {}) {
     const names = rec.items.filter((i) => ITEMS[i]?.attune).map((i) => ITEMS[i].name);
     meta.insertAdjacentHTML('beforeend', `<span class="attuned" data-hint="Attuned to ${n} of ${ATTUNE_MAX} magic items${names.length ? `: ${esc(names.join(', '))}` : ''}">Attuned <i>${'◆'.repeat(n)}</i><s>${'◇'.repeat(Math.max(0, ATTUNE_MAX - n))}</s></span>`
       + (rec.exhaustion ? `<span class="exhaustion" data-hint="${esc(EXHAUSTION.slice(1, rec.exhaustion + 1).join('; '))}. A long rest clears it.">Exhausted ${rec.exhaustion}</span>` : ''));
+  }
+  const partyBox = document.querySelector('#camp-party');
+  if (partyBox && !partyBox.querySelector('.camp-synergies')) {
+    const syns = partySynergies(state.party, state.relics ?? []);
+    if (syns.length) {
+      partyBox.insertAdjacentHTML('beforeend', `<div class="camp-synergies" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${syns.map((s) => `<span data-hint="${esc(s.detail)}" style="padding:3px 8px;border-radius:999px;font-size:11px;border:1px solid #60c8ff44;background:rgba(56,189,248,0.12);color:#cceeff">${s.icon} ${esc(s.label)}</span>`).join('')}</div>`);
+    }
   }
 }
 

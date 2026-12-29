@@ -3,8 +3,9 @@
 
 import '../styles/sandbox.css';
 import { Overlay } from './overlay.js';
-import { NODES, nodeName, DIFFICULTIES } from '../game/campaign.js';
+import { NODES, nodeName, DIFFICULTIES, HERO_CODES } from '../game/campaign.js';
 import { PACTS, ALL_RELICS } from '../game/gauntlet.js';
+import { CLASS_CHOICES, TEMPLATES } from '../game/units.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -15,7 +16,8 @@ const PRESETS = [
     room: 'cistern',
     level: 5,
     difficulty: 'normal',
-    relics: ['horn'],
+    classes: { F: 'P', W: 'W', R: 'M', C: 'D' },
+    relics: ['horn', 'stormRod', 'tinderbox'],
     pacts: ['arcaneOverload', 'bloodPact'],
   },
   {
@@ -24,6 +26,7 @@ const PRESETS = [
     room: 'hoard',
     level: 8,
     difficulty: 'hard',
+    classes: { F: 'F', W: 'S', R: 'A', C: 'C' },
     relics: ['phylactery', 'scale', 'horn'],
     pacts: ['glassCannon'],
   },
@@ -33,7 +36,8 @@ const PRESETS = [
     room: 'sanctum',
     level: 6,
     difficulty: 'normal',
-    relics: ['thread'],
+    classes: { F: 'Z', W: 'K', R: 'R', C: 'B' },
+    relics: ['thread', 'tinderbox'],
     pacts: ['volatileCorpses', 'staticAura', 'bloodlust'],
   },
 ];
@@ -101,6 +105,25 @@ export function openSandbox({ opener = null, onLaunch }) {
         <div class="sb-seg" role="radiogroup" aria-label="Difficulty">
           ${Object.entries(DIFFICULTIES).map(([id, d]) => `<label><input type="radio" name="difficulty" value="${esc(id)}"${id === 'normal' ? ' checked' : ''} />${esc(d.name)}</label>`).join('')}
         </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sb-section-head">
+        <h3>Party Squad</h3>
+        <span class="sb-count">4 heroes</span>
+      </div>
+      <div class="sb-squad">
+        ${HERO_CODES.map((slot, idx) => `
+          <label class="sb-group">
+            <span class="sb-label">Slot ${idx + 1}</span>
+            <div class="sb-select-wrap">
+              <select name="cls_${slot}">
+                ${(CLASS_CHOICES[slot] ?? [slot]).map((c) => `<option value="${esc(c)}"${c === slot ? ' selected' : ''}>${esc(TEMPLATES[c].cls)}</option>`).join('')}
+              </select>
+            </div>
+          </label>
+        `).join('')}
       </div>
     </div>
 
@@ -177,12 +200,20 @@ export function openSandbox({ opener = null, onLaunch }) {
       form.querySelector('#sb-room').value = 'crypt';
       form.querySelector('input[name="level"][value="5"]').checked = true;
       form.querySelector('input[name="difficulty"][value="normal"]').checked = true;
+      for (const slot of HERO_CODES) {
+        const sel = form.querySelector(`select[name="cls_${slot}"]`);
+        if (sel) sel.value = slot;
+      }
     } else {
       form.querySelector('#sb-room').value = pr.room;
       const lvEl = form.querySelector(`input[name="level"][value="${pr.level}"]`);
       if (lvEl) lvEl.checked = true;
       const dfEl = form.querySelector(`input[name="difficulty"][value="${pr.difficulty}"]`);
       if (dfEl) dfEl.checked = true;
+      for (const slot of HERO_CODES) {
+        const sel = form.querySelector(`select[name="cls_${slot}"]`);
+        if (sel) sel.value = pr.classes?.[slot] ?? slot;
+      }
       for (const cb of form.querySelectorAll('input[name="relic"]')) cb.checked = pr.relics.includes(cb.value);
       for (const cb of form.querySelectorAll('input[name="pact"]')) cb.checked = pr.pacts.includes(cb.value);
     }
@@ -192,10 +223,12 @@ export function openSandbox({ opener = null, onLaunch }) {
   form.onsubmit = (ev) => {
     ev.preventDefault();
     const fd = new FormData(form);
+    const classes = Object.fromEntries(HERO_CODES.map((slot) => [slot, String(fd.get(`cls_${slot}`) || slot)]));
     const config = {
       room: String(fd.get('room') || 'crypt'),
       level: Number(fd.get('level') || 5),
       difficulty: String(fd.get('difficulty') || 'normal'),
+      classes,
       relics: fd.getAll('relic').map(String),
       pacts: fd.getAll('pact').map(String),
     };

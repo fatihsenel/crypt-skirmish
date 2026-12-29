@@ -75,8 +75,10 @@
   #minimap {
     right: 8px;
     bottom: auto;
-    top: calc(env(safe-area-inset-top, 0px) + 116px);
+    top: calc(env(safe-area-inset-top, 0px) + 156px);
     padding: 6px 8px;
+    max-width: calc(100vw - 16px);
   }
-  #minimap canvas { width: 152px; height: 116px; }
+  #minimap canvas { width: 152px; height: 112px; }
+  #minimap .mm-legend { font-size: 9.5px; gap: 4px 7px; }
 }

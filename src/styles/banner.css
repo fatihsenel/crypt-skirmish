@@ -319,3 +319,11 @@ body:has(#banner:not([hidden])) :is(#threats-toggle, #log-toggle, #photo-toggle,
 .hl-pill.heal { border-color: #6ab58d66; background: rgba(74, 173, 120, 0.14); color: #bdf2d4; }
 .hl-pill.combo { border-color: #60c8ff66; background: rgba(56, 189, 248, 0.14); color: #d4f4ff; }
 .hl-pill.pact { border-color: #e86b6b66; background: rgba(165, 38, 38, 0.22); color: #ffc7be; }
+
+@media (max-width: 680px) {
+  #help[open] {
+    max-height: calc(100dvh - 388px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}

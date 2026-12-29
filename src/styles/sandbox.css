@@ -80,6 +80,12 @@
   gap: 12px;
 }
 
+#sandbox .sb-squad {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
 #sandbox .sb-group {
   display: flex;
   flex-direction: column;
@@ -279,6 +285,7 @@
 
 @media (max-width: 680px) {
   #sandbox .sb-controls { grid-template-columns: 1fr; }
+  #sandbox .sb-squad { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #sandbox .sb-grid { grid-template-columns: 1fr; }
   #sandbox .sb-card { padding: 16px 14px; max-height: 92dvh; }
   #sandbox .sb-head h2 { font-size: 19px; }

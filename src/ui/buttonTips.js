@@ -10,18 +10,22 @@ const SHOW_FOR = 2500; // ms a long-pressed tip stays up
 const esc = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function buttonTips(row) {
-  for (const b of row.querySelectorAll('button[data-tip]')) {
+  const attach = (b) => {
+    if (b.querySelector('.corner-tip')) return;
     const { tip, desc = '', key } = b.dataset;
     b.insertAdjacentHTML('beforeend', `<span class="corner-tip" aria-hidden="true"><span class="tip-row"><b>${esc(tip)}</b>${
       key ? `<kbd>${esc(key)}</kbd>` : ''}</span>${desc ? `<small>${esc(desc)}</small>` : ''}</span>`);
     if (desc) b.setAttribute('aria-description', key ? `${desc}. Key ${key}.` : desc);
-  }
+  };
+  for (const b of row.querySelectorAll('button[data-tip]')) attach(b);
   // The card hangs from its button's right edge, shifted right if it would run off the
   // left of the screen; the arrow points at the middle of the button either way.
   const aim = (ev) => {
     const b = ev.target.closest?.('button[data-tip]');
     if (!b) return;
+    attach(b);
     const card = b.querySelector('.corner-tip');
+    if (!card) return;
     const right = b.getBoundingClientRect().right;
     const shift = Math.max(0, Math.min(8 - (right - card.offsetWidth), innerWidth - 8 - right));
     b.style.setProperty('--shift', `${Math.round(shift)}px`);

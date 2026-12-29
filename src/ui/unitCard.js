@@ -5,6 +5,7 @@ import { signed } from '../game/dice.js';
 import { SPELLS, PASSIVES, CONDITION_INFO } from '../game/abilities.js';
 import { ITEMS } from '../game/items.js';
 import { Game, ELITE_TRAITS, RULES, longReach } from '../game/combat.js';
+import { tacticsFor } from '../game/tactics.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const markOf = (u) => (u.marked === true ? 'huntersMark' : u.marked);
@@ -77,8 +78,9 @@ export function unitCard(game, u) {
     ...(u.team === 'heroes' ? u.passives.map((p) => PASSIVES[p].split(':')[0]) : []),
     ...(u.items ?? []).map((i) => ITEMS[i].name),
   ];
+  const tac = tacticsFor(u);
   return `<div class="tip-head"><b class="${u.team}">${esc(u.name)}</b><small>${esc(kind)}</small></div>
-    ${chips.length ? `<div class="tip-chips">${chips.map((c) => `<span>${esc(c)}</span>`).join('')}</div>` : ''}
+    ${chips.length ? `<div class="tip-chips">${chips.map((c) => `<span>${esc(c)}</span>`).join('')}${tac ? tac.badges.map((b) => `<span style="border-color:#e6c15c66;color:#f6dc8d">${esc(b)}</span>`).join('') : ''}</div>` : ''}
     ${status.map((t) => `<p class="tip-note">${esc(t)}</p>`).join('')}
     ${conds.length || u.marked ? `<ul class="tip-list tip-conds">${u.marked ? `<li><b>${esc(SPELLS[markOf(u)].name)}</b> <span>${esc(SPELLS[markOf(u)].desc)}</span></li>` : ''}${conds.map((c) => {
       const [name, ...rest] = (CONDITION_INFO[c] ?? cap(c)).split(': ');
@@ -88,6 +90,7 @@ export function unitCard(game, u) {
     }).join('')}</ul>` : ''}
     ${attacks.length ? `<ul class="tip-list">${attacks.map((a) => attackLine(game, u, a)).join('')}</ul>` : ''}
     ${traits.map((t) => `<p>${esc(t)}</p>`).join('')}
+    ${tac ? `<p class="tip-note" style="color:#d8c493"><b>Counter:</b> ${esc(tac.tip)}</p>` : ''}
     ${tags.length ? `<p class="tip-note">${esc(tags.join(' · '))}</p>` : ''}`;
 }
 

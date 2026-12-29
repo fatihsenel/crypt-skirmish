@@ -3,10 +3,12 @@ import { Game, RULES } from '../src/game/combat.js';
 import { seeded } from '../src/game/dice.js';
 import { key } from '../src/game/grid.js';
 import {
-  newGauntlet, newBossRush, rerollDraft, draftOffers, applyDraftPick, afterGauntletRoom, gauntletScore, PACTS, GAUNTLET_ROOMS, BOSS_RUSH_ROOMS, GAUNTLET_RELICS,
+  newGauntlet, newBossRush, rerollDraft, enterOverdrive, draftOffers, applyDraftPick, afterGauntletRoom, gauntletScore, PACTS, GAUNTLET_ROOMS, BOSS_RUSH_ROOMS, GAUNTLET_RELICS,
 } from '../src/game/gauntlet.js';
 import { BASE_TRIMS, WEAPON_AURAS, CLOAK_PALETTES, isUnlocked } from '../src/game/cosmetics.js';
 import { battleHighlights, highlightsHtml } from '../src/game/highlights.js';
+import { tacticsFor } from '../src/game/tactics.js';
+import { partySynergies } from '../src/game/synergies.js';
 import { earned } from '../src/game/achievements.js';
 import '../src/game/extraAchievements.js';
 
@@ -299,5 +301,30 @@ describe('RULES 16: Draft Gauntlet & Cursed Pacts', () => {
     foeR.x = 7; foeR.z = 3; foeR.hp = 40; foeR.maxHp = 40;
     const ev = gRod.electrifyWater(wizR, [{ x: 3, z: 3 }]);
     expect(ev.roll.rolls).toHaveLength(3);
+  });
+
+  it('provides monster tactics, party combo synergies, and Overdrive Endless scaling', () => {
+    // Monster tactics
+    expect(tacticsFor({ team: 'monsters', code: 'p' })?.badges).toContain('☀ 2× Radiant');
+    expect(tacticsFor({ team: 'heroes', code: 'F' })).toBeNull();
+
+    // Party synergies
+    const run = newGauntlet(321);
+    run.party.W.level = 5;
+    const syns = partySynergies(run.party, ['stormRod', 'tinderbox']);
+    expect(syns.some((s) => s.id === 'ignite' && s.label.includes('Oil'))).toBe(true);
+    expect(syns.some((s) => s.id === 'electrify' && s.label.includes('Stormcaller'))).toBe(true);
+
+    // Overdrive Endless scaling
+    let won = newGauntlet(555);
+    won.cleared = 5;
+    won.phase = 'won';
+    const baseScore = gauntletScore(won);
+    const od1 = enterOverdrive(won);
+    expect(od1.overdrive).toBe(1);
+    expect(od1.phase).toBe('draft');
+    expect(od1.rooms).toHaveLength(6);
+    expect(od1.party.F.level).toBe(8);
+    expect(gauntletScore(od1).mult).toBeCloseTo(baseScore.mult + 0.5);
   });
 });

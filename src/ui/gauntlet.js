@@ -11,6 +11,7 @@ import {
 import { saveRunCard } from './runCard.js';
 import { levelById } from '../game/maps.js';
 import { ITEMS } from '../game/items.js';
+import { partySynergies } from '../game/synergies.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -46,10 +47,13 @@ export function updateGauntletHud(run) {
     document.body.append(hudEl);
   }
   const total = run.rooms.length;
-  const label = run.variant === 'bossRush'
-    ? `Boss Rush · ${run.roomIndex + 1}/${total}`
-    : `Gauntlet · Room ${run.roomIndex + 1}/${total}`;
-  const mult = pactMultiplier(run.pacts);
+  const od = run.overdrive ?? 0;
+  const label = od > 0
+    ? `Overdrive +${od} · Floor ${run.roomIndex + 1}`
+    : run.variant === 'bossRush'
+      ? `Boss Rush · ${run.roomIndex + 1}/${total}`
+      : `Gauntlet · Room ${run.roomIndex + 1}/${total}`;
+  const mult = pactMultiplier(run.pacts, od);
   const score = gauntletScore(run).total;
   const pactChips = run.pacts.map((id) => {
     const p = PACTS[id];
@@ -83,7 +87,10 @@ function partyBarHtml(run) {
     return `<span class="gt-hero-chip">${esc(t.cls)} Lv${rec.level ?? 3} · ${rec.hp ?? '?'} HP</span>`;
   }).join('');
   const pacts = run.pacts.map((id) => `<span class="gt-pact-chip">☠ ${esc(PACTS[id]?.name ?? id)}</span>`).join('');
-  return `<div class="gt-party">${heroes}${pacts}</div>`;
+  const syns = partySynergies(run.party, run.relics ?? [])
+    .map((s) => `<span class="gt-hero-chip" title="${esc(s.detail)}" style="border-color:#60c8ff44;background:rgba(56,189,248,0.12);color:#cceeff">${s.icon} ${esc(s.label)}</span>`)
+    .join('');
+  return `<div class="gt-party">${heroes}${pacts}${syns}</div>`;
 }
 
 /** Open the 3-card Draft Gauntlet / Boss Rush choice overlay before a room. */
@@ -94,7 +101,8 @@ export function openGauntletDraft(run, {
   const card = el.querySelector('.gt-card');
   const offers = draftOffers(run);
   const nextRoom = currentGauntletRoom(run);
-  const mult = pactMultiplier(run.pacts);
+  const od = run.overdrive ?? 0;
+  const mult = pactMultiplier(run.pacts, od);
   const best = loadBestGauntlet();
   const isBossRush = run.variant === 'bossRush';
   const total = run.rooms.length;
@@ -103,7 +111,7 @@ export function openGauntletDraft(run, {
   card.innerHTML = `
     <header class="gt-head">
       <div class="gt-head-text">
-        <p class="gt-kicker">${isBossRush ? `Boss Rush · Boss ${run.roomIndex + 1} of ${total}` : `Draft Gauntlet · Room ${run.roomIndex + 1} of ${total}`}</p>
+        <p class="gt-kicker">${od > 0 ? `🔥 Overdrive +${od} · Endless Floor ${run.roomIndex + 1}` : isBossRush ? `Boss Rush · Boss ${run.roomIndex + 1} of ${total}` : `Draft Gauntlet · Room ${run.roomIndex + 1} of ${total}`}</p>
         <h2 id="gt-head">${run.step === 0 ? (isBossRush ? 'Prepare for the Boss Rush' : 'Choose Your Opening Edge') : 'Draft 1 of 3 Upgrades'}</h2>
         <p class="gt-sub">Next battle: <b>${esc(nextRoom.name)}</b>${isBossRush || run.roomIndex === total - 1 ? ' (Boss)' : ''}</p>
       </div>
@@ -175,7 +183,7 @@ export function openGauntletDraft(run, {
 }
 
 /** Open the Draft Gauntlet / Boss Rush victory or defeat summary overlay with score breakdown. */
-export function openGauntletSummary(run, { opener = null, onRestart, onTitle, onLeaderboard }) {
+export function openGauntletSummary(run, { opener = null, onRestart, onOverdrive, onTitle, onLeaderboard }) {
   const p = ensurePanel();
   const card = el.querySelector('.gt-card');
   const sc = gauntletScore(run);
@@ -203,7 +211,8 @@ export function openGauntletSummary(run, { opener = null, onRestart, onTitle, on
     ${partyBarHtml(run)}
     <footer class="gt-foot">
       <div class="gt-actions">
-        <button type="button" class="primary" data-action="restart">${isBossRush ? 'New Boss Rush' : 'New Gauntlet'}</button>
+        ${won && onOverdrive ? '<button type="button" class="primary" data-action="overdrive">🔥 Enter Overdrive (Endless)</button>' : ''}
+        <button type="button" class="${won && onOverdrive ? '' : 'primary'}" data-action="restart">${isBossRush ? 'New Boss Rush' : 'New Gauntlet'}</button>
         <button type="button" data-action="share">Save Share Card</button>
         <button type="button" data-action="board">Leaderboard</button>
         <button type="button" class="quiet" data-action="title">Back to title</button>
@@ -213,7 +222,10 @@ export function openGauntletSummary(run, { opener = null, onRestart, onTitle, on
 
   card.onclick = (ev) => {
     const act = ev.target.closest('button[data-action]')?.dataset.action;
-    if (act === 'restart') {
+    if (act === 'overdrive') {
+      p.close();
+      onOverdrive?.();
+    } else if (act === 'restart') {
       p.close();
       onRestart?.();
     } else if (act === 'share') {

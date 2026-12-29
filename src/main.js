@@ -623,6 +623,7 @@ const refreshMinimap = () => { if (minimap && game && board) minimap.render(game
     btn.setAttribute('aria-pressed', 'false');
     btn.dataset.tip = 'Tactical map';
     btn.dataset.desc = 'Toggle floor minimap (click to pan camera)';
+    btn.dataset.key = 'G';
     btn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6zm6-2v14m6-12v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Map</span>';
     btn.addEventListener('click', async () => {
       sfx.ui();
@@ -630,13 +631,48 @@ const refreshMinimap = () => { if (minimap && game && board) minimap.render(game
         const { Minimap } = await import('./ui/minimap.js');
         minimap = new Minimap({
           onPan: (x, z) => lookAt(x, z),
-          onToggle: (open) => btn.setAttribute('aria-pressed', String(open)),
+          onToggle: (open) => {
+            btn.setAttribute('aria-pressed', String(open));
+            if (open && innerWidth <= 680) {
+              const helpEl = document.getElementById('help');
+              if (helpEl?.open) helpEl.open = false;
+            }
+          },
         });
       }
       minimap.toggle();
       refreshMinimap();
     });
+    document.getElementById('help')?.addEventListener('toggle', (ev) => {
+      if (ev.target.open && innerWidth <= 680) minimap?.setOpen(false);
+    });
     photoBtn.before(btn);
+    window.addEventListener('keydown', (ev) => {
+      if (ev.key?.toLowerCase() !== 'g' || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      if (!game || document.querySelector('.overlay:not([hidden])')) return;
+      ev.preventDefault();
+      btn.click();
+    });
+  }
+  // Inject Elemental Combos quick reference + G shortcut into Controls panel (0 bytes on title).
+  const helpGrid = document.querySelector('#help .help-mouse .help-grid');
+  if (helpGrid && !helpGrid.querySelector('[data-mm-key]')) {
+    helpGrid.insertAdjacentHTML('beforeend', '<li data-mm-key><kbd>G</kbd>Tactical map</li>');
+  }
+  const helpBody = document.querySelector('#help .help-body');
+  if (helpBody && !helpBody.querySelector('.help-combos')) {
+    helpBody.insertAdjacentHTML('beforeend', `<div class="help-combos" style="margin-top:10px;padding-top:8px;border-top:1px solid #c9b07a24;font-size:11.5px;color:#d6ccb9">
+      <div style="font:700 10px var(--display,Cinzel,serif);letter-spacing:0.1em;text-transform:uppercase;color:#d9b86c;margin-bottom:5px">Elemental Combos</div>
+      <div style="display:grid;gap:3px;line-height:1.35">
+        <span>⚡ <b>Lightning + Water</b> · arcs 2d6 across puddle</span>
+        <span>🔥 <b>Fire + Grease/Oil</b> · ignites blazing coals (2d6)</span>
+        <span>🕸️ <b>Fire + Webs</b> · burns webs off (+1d6 fire)</span>
+        <span>❄️ <b>Cold + Water</b> · freezes into black ice</span>
+        <span>💨 <b>Fire + Ice</b> · melts ice back to water</span>
+        <span>💥 <b>Blast + Keg</b> · detonates Powder Kegs (3d6)</span>
+      </div>
+    </div>`);
   }
 }
 
@@ -645,14 +681,14 @@ function openSandboxModal(opener = null) {
   sfx.ui();
   import('./ui/sandbox.js').then((m) => m.openSandbox({
     opener,
-    onLaunch: ({ room, level, difficulty, relics, pacts }) => {
+    onLaunch: ({ room, level, difficulty, classes, relics, pacts }) => {
       sfx.ui();
       saving = false;
       daily = null;
       challenge = null;
       gauntlet = null;
       sandboxPacts = [...pacts];
-      const base = newCampaign(difficulty);
+      const base = newCampaign(difficulty, {}, classes ?? {});
       for (const code of Object.keys(base.party)) {
         base.party[code].level = level;
         const fresh = restedHero(code, base.party[code]);
@@ -688,7 +724,7 @@ async function startGauntlet(opener = null, fresh = false, variant = 'gauntlet')
   gt.saveGauntlet(gauntlet);
 
   const launchRoom = () => {
-    campaign = { ...newCampaign('normal'), party: structuredClone(gauntlet.party), relics: [...gauntlet.relics] };
+    campaign = { ...newCampaign('normal'), party: structuredClone(gauntlet.party), relics: [...gauntlet.relics], ...(gauntlet.overdrive && { tier: gauntlet.overdrive }) };
     nodeId = gauntlet.rooms[gauntlet.roomIndex];
     camp.hide();
     ui.updateGauntletHud(gauntlet);
@@ -2327,7 +2363,7 @@ async function checkGameOver() {
             else sfx.ui();
             gauntlet = gt.applyDraftPick(gauntlet, card);
             gt.saveGauntlet(gauntlet);
-            campaign = { ...newCampaign('normal'), party: structuredClone(gauntlet.party), relics: [...gauntlet.relics] };
+            campaign = { ...newCampaign('normal'), party: structuredClone(gauntlet.party), relics: [...gauntlet.relics], ...(gauntlet.overdrive && { tier: gauntlet.overdrive }) };
             nodeId = gauntlet.rooms[gauntlet.roomIndex];
             ui.updateGauntletHud(gauntlet);
             newGame();
@@ -2369,7 +2405,15 @@ async function checkGameOver() {
         }).catch(() => {});
       }
       const variant = gauntlet.variant;
-      ui.openGauntletSummary(gauntlet, {
+      const finished = gauntlet;
+      ui.openGauntletSummary(finished, {
+        onOverdrive: () => {
+          sfx.pactSeal();
+          gauntlet = gt.enterOverdrive(finished);
+          gt.saveGauntlet(gauntlet);
+          ui.updateGauntletHud(gauntlet);
+          startGauntlet(null, false, variant);
+        },
         onRestart: () => startGauntlet(null, true, variant),
         onTitle: () => backToTitle(),
         onLeaderboard: (btn) => later.onLeaderboard('gauntlet', btn),
