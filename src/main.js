@@ -26,6 +26,8 @@ import { recordLegendFight, prestigeBonusMap } from './game/legends.js';
 import { loadAwakenedRelics } from './game/artifactSets.js';
 import { pickBanter } from './game/banter.js';
 import { grantSeasonXp } from './game/seasonPass.js';
+import { mountVisualLookControl, visualLookEffects } from './ui/visualLook.js';
+import { createTrajectoryArc, createAoEDome, spawnSoulWisp } from './render/cinematicFx.js';
 import { SYNCHRO_BURSTS } from './game/synchro.js';
 import { WEATHERS } from './game/weather.js';
 import { TRIALS_ARENA, applyGhostOpponent } from './game/trials.js';
@@ -237,6 +239,8 @@ let activeChaos = false;
 let activeRaid = null;
 /** Live 3D Crypt Companion controller (render/companionVfx.js), else null. */
 let companionVfx = null;
+/** Animated 3D Active-Hero Turn Halo & Spotlight Cone (render/turnHalo.js), else null. */
+let turnHalo = null;
 /** ?level=N&seed=S: the test fight's dice, for the same fight every time (the first fight only). */
 let testSeed = new URLSearchParams(location.search).has('level') && new URLSearchParams(location.search).has('seed')
   ? Number(new URLSearchParams(location.search).get('seed')) >>> 0 : null;
@@ -791,7 +795,9 @@ function openRaceModal(opener = null) {
         gauntlet = null;
         activeGhost = null;
   activeRaid = null;
+  stage.stopVictoryOrbit?.();
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
+  if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
         activeSpire = plan;
         activeWeather = plan.weather || 'none';
         sandboxPacts = [...plan.pacts];
@@ -829,7 +835,9 @@ function openSpireModal(opener = null) {
       gauntlet = null;
       activeGhost = null;
   activeRaid = null;
+  stage.stopVictoryOrbit?.();
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
+  if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
       activeSpire = plan;
       activeWeather = plan.weather || 'none';
       sandboxPacts = [...plan.pacts];
@@ -981,7 +989,9 @@ function openSandboxModal(opener = null) {
       gauntlet = null;
       activeGhost = null;
   activeRaid = null;
+  stage.stopVictoryOrbit?.();
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
+  if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
       activeSpire = null;
       activeWeather = weather || 'none';
       sandboxPacts = [...pacts];
@@ -1093,7 +1103,9 @@ function backToTitle() {
   sandboxPacts = [];
   activeGhost = null;
   activeRaid = null;
+  stage.stopVictoryOrbit?.();
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
+  if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
   minimap?.setOpen(false);
   import('./ui/gauntlet.js').then((u) => u.updateGauntletHud(null)).catch(() => {});
   import('./ui/synchro.js').then((m) => m.updateMomentumHud(null)).catch(() => {});
@@ -1420,10 +1432,11 @@ const torchShadows = () => glowOn() && !matchMedia('(pointer: coarse)').matches;
 const applyGlow = () => {
   board?.setReflections(glowOn());
   board?.setTorchShadow(torchShadows(), game?.current);
-  return stage.setEffects({ glow: glowOn() });
+  return stage.setEffects({ glow: glowOn(), ...visualLookEffects() });
 };
-stage.setEffects({ glow: glowOn() }); // (the board, made later, takes its reflections from glowOn)
+stage.setEffects({ glow: glowOn(), ...visualLookEffects() }); // (the board, made later, takes its reflections from glowOn)
 mountSaveBackup(); // the settings' Saves: back up and load
+mountVisualLookControl(() => applyGlow());
 new SettingsPanel(settings, (key, value) => {
   settings[key] = value;
   saveSettings(settings);
@@ -1764,6 +1777,12 @@ function startFight(resume, watch = null) {
   if (activeGhost && nodeId === 'trials') applyGhostOpponent(game, activeGhost);
   if (activeRaid && nodeId === activeRaid.arena.id) applyMythicRaid(game, activeRaid);
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
+  if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
+  stage.stopVictoryOrbit?.();
+  import('./render/turnHalo.js').then((m) => {
+    turnHalo = m.createTurnHalo(stage);
+    if (game?.current) turnHalo?.focus(game.current, liftAt(game.current.x, game.current.z));
+  }).catch(() => {});
   if (game.companion) {
     const cId = game.companion;
     import('./render/companionVfx.js').then((m) => {
@@ -1814,6 +1833,12 @@ function startFight(resume, watch = null) {
           if (!res.ok) return;
           const meta = SYNCHRO_BURSTS[id];
           sfx.pactSeal();
+          stage.punch(1.3, 460);
+          stage.hitStop(75);
+          import('./render/cinematicFx.js').then((fx) => {
+            fx.spawnCastingSigil(stage, { x: game.current.x, z: game.current.z, color: 0xf0cf7b, radius: 1.05, duration: 820 });
+            fx.spawnShockwave(stage, { x: game.current.x, z: game.current.z, color: 0xc084fc, maxRadius: 4.2, duration: 620 });
+          }).catch(() => {});
           hud.log(`${meta?.icon ?? '⚡'} SYNCHRO BURST: ${meta?.name ?? id}!`, 'hit');
           floatText(stage.scene, game.current.x, 2.0, game.current.z, `${meta?.icon ?? '⚡'} ${meta?.name ?? id}!`, meta?.color ?? '#f0cf7b');
           syncStatus();
@@ -1831,12 +1856,25 @@ function startFight(resume, watch = null) {
   });
   game.on('hazardDetonate', ({ hazard, saves }) => {
     board?.setHazards([]);
+    stage.punch(1.1, 380);
+    import('./render/cinematicFx.js').then((fx) => {
+      const center = hazard?.tiles?.[0];
+      if (center) {
+        fx.spawnShockwave(stage, { x: center.x, z: center.z, color: 0xff2a4b, maxRadius: 2.8, duration: 520 });
+        fx.spawnAftermathDecal(board, { x: center.x, z: center.z, kind: 'scorch' });
+      }
+    }).catch(() => {});
     if (saves?.length) {
       hud.log(`💥 ${hazard.name} erupts across the danger zone!`, 'hit');
       for (const s of saves) floatText(stage.scene, s.unit.x, 1.6, s.unit.z, `💥 -${s.damage}`, '#ff5c77');
     }
   });
   game.on('shatter', ({ x, z, hits }) => {
+    stage.punch(1.0, 320);
+    import('./render/cinematicFx.js').then((fx) => {
+      fx.spawnShockwave(stage, { x, z, color: 0xd4c39a, maxRadius: 2.2, duration: 460 });
+      fx.spawnAftermathDecal(board, { x, z, kind: 'rubble' });
+    }).catch(() => {});
     hud.log(`🪨 Stone column shatters into rubble!${hits?.length ? ` (${hits.length} caught in blast)` : ''}`, 'hit');
     floatText(stage.scene, x, 1.5, z, '🪨 SHATTER!', '#f0cf7b');
   });
@@ -1867,18 +1905,51 @@ function startFight(resume, watch = null) {
     refreshMinimap();
   });
   game.on('death', ({ unit, dying, source }) => {
-    if (unit.team === 'monsters' && !unit.servant && !unit.summoned && !unit.fell && !dying) kills.push({ x: unit.x, z: unit.z });
+    if (unit.team === 'monsters' && !unit.servant && !unit.summoned && !unit.fell && !dying) {
+      kills.push({ x: unit.x, z: unit.z });
+      if (source && source.team === 'heroes') {
+        spawnSoulWisp(stage, { from: { x: unit.x, z: unit.z }, to: { x: source.x, z: source.z }, color: 0x60c8ff });
+      }
+    }
     if (source) killers.set(unit, source); // for the XP wisps (animate.js)
   });
   if (!watch) takeInput(); // the fight's presses count from here (play stats)
   game.on('attack', (r) => {
+    if (r.target) {
+      import('./render/cinematicFx.js').then((fx) => {
+        if (!r.hit) fx.spawnHitSparks(stage, { x: r.target.x, z: r.target.z, color: 0xfff3d1, count: 12, duration: 320 });
+        else if (r.crit) fx.spawnHitSparks(stage, { x: r.target.x, z: r.target.z, color: 0xff5c77, count: 24, duration: 480 });
+      }).catch(() => {});
+    }
     if (r.attacker.team !== 'heroes' || !r.hit) return;
     feats.maxHit = Math.max(feats.maxHit, r.damage ?? 0);
     if (r.sneak) feats.sneaks++;
     if (r.crit) {
       const quip = pickBanter('crit', r.attacker.cls);
       if (quip) hud.log(`💬 ${r.attacker.name}: "${quip}"`, 'info');
+      stage.punch(1.1, 360);
+      stage.hitStop(55);
+      import('./render/cinematicFx.js').then((fx) => {
+        fx.spawnShockwave(stage, { x: r.target.x, z: r.target.z, color: 0xf0cf7b, maxRadius: 1.9, duration: 420 });
+      }).catch(() => {});
     }
+  });
+  game.on('chest', (r) => {
+    if (r?.x == null) return;
+    import('./render/cinematicFx.js').then((fx) => fx.spawnChestBeam(stage, { x: r.x, z: r.z })).catch(() => {});
+  });
+  game.on('combo', (r) => {
+    if (!r?.tiles?.length) return;
+    const kind = r.combo === 'electrify' ? 'lightning' : r.combo === 'freeze' ? 'frost' : 'fire';
+    import('./render/elementalGround.js').then((eg) => {
+      for (const t of r.tiles.slice(0, 6)) eg.spawnElementalTileShader(stage, { x: t.x, z: t.z, kind, duration: 2800 });
+    }).catch(() => {});
+  });
+  game.on('spell', (r) => {
+    if (!r?.caster) return;
+    import('./render/cinematicFx.js').then((fx) => {
+      fx.spawnCastingSigil(stage, { x: r.caster.x, z: r.caster.z, color: 0x60c8ff, radius: 0.72, duration: 680 });
+    }).catch(() => {});
   });
   // A Relentless elite finished in the round it clung on at 1 HP.
   let clung = null;
@@ -2725,7 +2796,35 @@ const preview = createPreview({
   busy: () => busy, touching: () => controls.touching, view: (u) => view(u),
 });
 /** Redraw the highlights and the hint for the current hero, selection and hovered tile. */
-function refresh() { preview.refresh(); }
+const trajectoryArc = createTrajectoryArc(stage);
+const aoeDome = createAoEDome(stage);
+function refresh() {
+  preview.refresh();
+  const u = game?.current;
+  if (!u || !hovered || u.team !== 'heroes' || busy || game.over) {
+    trajectoryArc.hide();
+    aoeDome.hide();
+    return;
+  }
+  const kind = selected?.kind;
+  const isRangedAtk = kind === 'attack' && (selected.attack?.reach ?? 1) > 1;
+  const isSpell = kind === 'spell';
+  const isFlask = kind === 'action' && (selected.id === 'oil' || selected.id === 'fire');
+  if (isRangedAtk || isSpell || isFlask) {
+    const col = isFlask ? 0xff8a3d : isSpell ? 0x60c8ff : 0xf0cf7b;
+    trajectoryArc.show({ x: u.x, z: u.z }, hovered, col);
+    const sp = isSpell ? SPELLS[selected.id] : null;
+    if (isFlask || (sp && (sp.radius || sp.area))) {
+      const r = sp?.radius ? sp.radius + 0.5 : 1.5;
+      aoeDome.show({ x: hovered.x, z: hovered.z, radius: r, color: isFlask ? 0xff7b29 : 0x60c8ff });
+    } else {
+      aoeDome.hide();
+    }
+  } else {
+    trajectoryArc.hide();
+    aoeDome.hide();
+  }
+}
 /** The unit on a tile, unless it's a monster lurking out of sight. */
 function visibleUnitAt(x, z) { return preview.visibleUnitAt(x, z); }
 /** The unit (or corpse) a unit-targeted spell would hit on tile t. */
@@ -2934,6 +3033,7 @@ async function checkGameOver() {
   hud.renderActionBar(game, { selected: null, busy: false });
   if (game.over === 'victory') {
     sfx.victory();
+    stage.startVictoryOrbit?.();
     if (end.final) bannerSkull('laugh');
     if (!end.final) {
       board.lightStairs();
@@ -3260,6 +3360,11 @@ mountReplayTheater({
 stage.tickers.add((dt) => {
   if (weatherVfx) weatherVfx.tick(dt);
   if (companionVfx) companionVfx.tick(dt);
+  if (turnHalo) {
+    if (game?.current && !game.over) turnHalo.focus(game.current, liftAt(game.current.x, game.current.z));
+    else turnHalo.focus(null);
+    turnHalo.tick(dt);
+  }
 });
 
 /** A hero's turn as it was played: the commands the player gave, one after another. */

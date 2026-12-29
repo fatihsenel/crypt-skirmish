@@ -7,8 +7,18 @@ import { SYNCHRO_LIST } from '../game/synchro.js';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 let hudBtn = null;
+let hudObserver = null;
 let panel = null;
 let el = null;
+
+function positionMomentumHud() {
+  if (!hudBtn || hudBtn.hidden) return;
+  const bar = document.getElementById('actionbar');
+  const rect = bar?.getBoundingClientRect();
+  if (rect && rect.height > 0) {
+    hudBtn.style.bottom = `${Math.max(12, Math.round(window.innerHeight - rect.top + 8))}px`;
+  }
+}
 
 function ensurePanel() {
   if (panel) return panel;
@@ -37,6 +47,12 @@ export function updateMomentumHud(game, { onClick } = {}) {
     hudBtn.id = 'synchro-hud';
     hudBtn.type = 'button';
     document.body.append(hudBtn);
+    window.addEventListener('resize', positionMomentumHud, { passive: true });
+    const bar = document.getElementById('actionbar');
+    if (bar && typeof ResizeObserver !== 'undefined') {
+      hudObserver = new ResizeObserver(positionMomentumHud);
+      hudObserver.observe(bar);
+    }
   }
   const pct = Math.max(0, Math.min(100, game.momentum ?? 0));
   const ready = pct >= 100;
@@ -48,6 +64,7 @@ export function updateMomentumHud(game, { onClick } = {}) {
     <span class="syn-bar"><span class="syn-fill" style="width:${pct}%"></span></span>
     <span style="font-variant-numeric:tabular-nums;font-weight:600">${pct}%</span>
   `;
+  requestAnimationFrame(positionMomentumHud);
 }
 
 /** Open the 2-Hero Synchro Burst chooser modal. */

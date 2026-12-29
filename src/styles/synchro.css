@@ -4,7 +4,7 @@
   position: fixed;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 188px);
   right: 16px;
-  z-index: 34;
+  z-index: 15;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -108,5 +108,12 @@
 
 @media (max-width: 640px) {
   .syn-grid { grid-template-columns: 1fr; }
-  #synchro-hud { bottom: calc(env(safe-area-inset-bottom, 0px) + 210px); right: 10px; }
+  #synchro-hud {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 236px);
+    right: 10px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    gap: 6px;
+  }
+  .syn-bar { width: 50px; }
 }

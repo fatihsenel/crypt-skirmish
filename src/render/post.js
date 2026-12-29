@@ -12,9 +12,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
-// Bloom: only light well above white glows (flames, coals, spell bolts, a burning rim), not the
-// lit floor or the highlights.
-const BLOOM = { strength: 0.75, radius: 0.5, threshold: 0.72 };
+// Bloom: selective HDR glow on flames, coals, spells, shrines, phylacteries, and 3D companions.
+const BLOOM = { strength: 0.92, radius: 0.56, threshold: 0.65 };
 
 // The plain render clears to the background colour as it is; here it is drawn into the target
 // and tone-mapped with everything else, which would darken it to black. So the background is
@@ -63,6 +62,9 @@ const GradeShader = {
       c = mix(vec3(l), c, sat * (1.0 - 0.55 * punch));
       c = (c - 0.5) * contrast + 0.5;
       c *= mix(tint * tint, tint, clamp(l * 2.0, 0.0, 1.0)); // the shadows take more of it
+      // Subtle gothic corner vignette so the lit dungeon diorama pops at center stage
+      float vig = 1.0 - smoothstep(0.42, 0.98, length(vUv - 0.5) * 1.25) * 0.28;
+      c *= vig;
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), t.a);
     }`,
 };

@@ -442,14 +442,32 @@ export function createStage(container, { width, height }) {
   };
   /** Back to the usual corner, at once (a new fight). */
   const turnHome = () => {
+    stopVictoryOrbit();
     turnTicket++;
     done();
     placeAt(HOME);
   };
+  /** Smooth slow camera orbit around the dungeon diorama on victory (auto-stops on drag/click). */
+  let orbitTick = null;
+  const stopVictoryOrbit = () => {
+    if (!orbitTick) return;
+    tickers.delete(orbitTick);
+    orbitTick = null;
+  };
+  const startVictoryOrbit = () => {
+    if (calm() || orbitTick) return;
+    orbitTick = (dt) => {
+      rotateBy(Math.min(0.05, dt || 0.016) * 0.22);
+      keepAwake(200);
+    };
+    tickers.add(orbitTick);
+    renderer.domElement.addEventListener('pointerdown', stopVictoryOrbit, { once: true });
+    renderer.domElement.addEventListener('wheel', stopVictoryOrbit, { once: true, passive: true });
+  };
   /** The diagonal the camera stands on: { x: ±1, z: ±1 } (view.js). */
   const view = () => viewOf(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
 
-  return { scene, camera, renderer, controls, tickers, shake, hitStop, fit, setInsets, perf, render, setEffects, setMood, setBackdrop, refresh, warp, punch, turn, finishTurn, turnHome, view, dom: renderer.domElement };
+  return { scene, camera, renderer, controls, tickers, shake, hitStop, fit, setInsets, perf, render, setEffects, setMood, setBackdrop, refresh, warp, punch, turn, finishTurn, turnHome, startVictoryOrbit, stopVictoryOrbit, view, dom: renderer.domElement };
 }
 
 /**

@@ -51,10 +51,11 @@ const FRAG = /* glsl */`
   }
   void main() {
     if (vA < 0.004) discard;
-    // Where the two webs cross the light gathers brightest.
+    // Where the two webs cross the light gathers brightest, plus shimmering torchlight specular glints.
     float a = web(vXZ * 2.2, time * 0.9);
     float b = web(vXZ * 3.3 + 7.3, time * 1.25);
-    float k = min(a * 0.55 + b * 0.35 + a * b * 0.9, 1.0);
+    float glint = pow(max(0.0, sin(vXZ.x * 7.5 + time * 2.1) * cos(vXZ.y * 7.5 - time * 1.7)), 6.0) * 0.45;
+    float k = min(a * 0.58 + b * 0.38 + a * b * 0.95 + glint, 1.0);
     gl_FragColor = vec4(color * k * vA, 1.0);
     #include <colorspace_fragment>
   }`;

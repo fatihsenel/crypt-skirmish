@@ -32,6 +32,7 @@ import { sconce } from './sconces.js';
 import { Moths } from './moths.js';
 import { Glowcaps } from './glowcaps.js';
 import { Weather } from './weather.js';
+import { createTorchHaloSprite } from './cinematicFx.js';
 import { Water } from './water.js';
 import { stoneGrain } from './grain.js';
 import { FLAME_GEO, flameMaterial, flameShader, flameTime } from './flame.js';
@@ -1679,7 +1680,20 @@ export class Board {
         new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: kind === 'phylactery' ? 1.0 : 0.75, metalness: 0.35, roughness: 0.3 }),
       );
       spire.position.set(x, kind === 'obelisk' ? 0.68 : kind === 'phylactery' ? 0.62 : 0.48, z);
-      parts.push(plinth, spire);
+      const runeGeo = new THREE.RingGeometry(0.36, 0.45, 24);
+      runeGeo.rotateX(-Math.PI / 2);
+      const rune = new THREE.Mesh(
+        runeGeo,
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
+      );
+      rune.position.set(x, 0.04, z);
+      const pillarGeo = new THREE.CylinderGeometry(0.14, 0.34, 1.85, 12, 1, true);
+      const pillar = new THREE.Mesh(
+        pillarGeo,
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
+      );
+      pillar.position.set(x, 0.96, z);
+      parts.push(plinth, spire, rune, pillar);
     } else if (kind === 'barrel' || kind === 'keg') {
       if (!kitPiece('barrel_small', 0.5, -0.12, -0.1)) box(0.5, 0.5, kind === 'keg' ? 0x8a2420 : 0x6b4a2c);
       else if (kind === 'barrel' && hash(x, z, 6) > 0.4) kitPiece('barrel_small', 0.36, 0.24, 0.2);
@@ -2274,6 +2288,11 @@ export class Board {
     const light = new THREE.PointLight(colors.light, 6, 7, 1.6);
     const out = lamp ? 0.5 : 0.3; // a lamp's light stands off its holder, so it doesn't glare on it
     light.position.copy(flame.position).add(new THREE.Vector3(dx * out, 0.2, dz * out));
+    const halo = createTorchHaloSprite(colors.light, 1.15);
+    if (halo) {
+      halo.position.copy(flame.position).add(new THREE.Vector3(0, 0.06, 0));
+      this.group.add(halo);
+    }
     this.group.add(holder, flame, light);
     const cell = this.addToCell(x, z, holder, flame);
     this.torches.push({ light, seed: x * 7.3 + z * 3.1, cell, flame, size, home: light.position.clone(), floor: new THREE.Vector3(x + dx * 1.1, 0.2, z + dz * 1.1) });
@@ -2910,7 +2929,7 @@ export class Board {
     for (const l of [...this.layers, this.threatMelee, this.threatRanged, this.threatFar, this.spot, this.heard]) l.material.visible = on;
   }
 
-  /** Rules 19: render pulsing crimson danger tiles for telegraphed Boss Hazard Zones. */
+  /** Rules 19: render glowing 3D crimson warning rune circles + beams for telegraphed Boss Hazard Zones. */
   setHazards(hazards = []) {
     if (this.hazardGroup) {
       this.group.remove(this.hazardGroup);
@@ -2919,14 +2938,23 @@ export class Board {
     }
     if (!hazards?.length) return;
     const grp = new THREE.Group();
-    const geo = new THREE.PlaneGeometry(0.88, 0.88);
-    geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshBasicMaterial({ color: 0xff2a4b, transparent: true, opacity: 0.42, depthWrite: false });
+    const ringGeo = new THREE.RingGeometry(0.32, 0.45, 24);
+    ringGeo.rotateX(-Math.PI / 2);
+    const innerGeo = new THREE.RingGeometry(0.14, 0.22, 6);
+    innerGeo.rotateX(-Math.PI / 2);
+    const beamGeo = new THREE.CylinderGeometry(0.28, 0.42, 1.25, 12, 1, true);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xff2a4b, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xff2a4b, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
     for (const hz of hazards) {
       for (const t of hz.tiles ?? []) {
-        const m = new THREE.Mesh(geo, mat);
-        m.position.set(t.x, liftAt(t.x, t.z) + 0.04, t.z);
-        grp.add(m);
+        const ly = liftAt(t.x, t.z);
+        const outer = new THREE.Mesh(ringGeo, ringMat);
+        outer.position.set(t.x, ly + 0.045, t.z);
+        const inner = new THREE.Mesh(innerGeo, ringMat);
+        inner.position.set(t.x, ly + 0.05, t.z);
+        const beam = new THREE.Mesh(beamGeo, beamMat);
+        beam.position.set(t.x, ly + 0.65, t.z);
+        grp.add(outer, inner, beam);
       }
     }
     this.hazardGroup = grp;
