@@ -27,6 +27,8 @@ import { loadAwakenedRelics } from './game/artifactSets.js';
 import { pickBanter } from './game/banter.js';
 import { grantSeasonXp } from './game/seasonPass.js';
 import { loadCallings } from './game/callings.js';
+import { availableDuoUltimates, executeDuoUltimate, gainDuoBond } from './game/duoBonds.js';
+import { chooseGambitStep, loadGambits } from './game/gambits.js';
 import { consumePendingEventBoon } from './game/cryptEvents.js';
 import { getActiveNemesis, applyNemesisToFight, promoteNemesisFromFight, claimNemesisVengeance } from './game/nemesis.js';
 import { scoreDailyDungeon, recordDailyDungeonRun } from './game/dailyDungeon.js';
@@ -932,6 +934,21 @@ function openGrimoireModal(opener = null) {
   import('./ui/grimoire.js').then((m) => m.openGrimoireModal({ opener }));
 }
 
+/** Open the lazy-loaded Fire Emblem-style Hero Bonds, Campfire Skits & Duo Ultimates modal. */
+function openDuoBondsModal(opener = null) {
+  sfx.ui();
+  import('./ui/duoBonds.js').then((m) => m.openDuoBondsModal({
+    opener,
+    onReward: (res) => hud.toast(`🔥 Campfire Skit watched! +${res.shards} Runeshards & +${res.seasonXp} Season XP`, 'news'),
+  }));
+}
+
+/** Open the lazy-loaded FFXII-style Tactical Gambits editor modal. */
+function openGambitsModal(opener = null) {
+  sfx.ui();
+  import('./ui/gambits.js').then((m) => m.openGambitsModal({ opener }));
+}
+
 /** Launch a Custom Dungeon Forge blueprint (local playtest or Community Gallery map). */
 async function launchForgeBlueprint(bp, communityMap = null) {
   const { blueprintToLevel } = await import('./game/dungeonForge.js');
@@ -1187,6 +1204,20 @@ function openSpireModal(opener = null) {
         desc: 'Lore & % mastery',
         svg: '<path d="M6 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h13v-2H6V4h13V2H6zm3 4v2h8V6H9zm0 4v2h8v-2H9zm0 4v2h5v-2H9z"/>',
         open: (el) => openGrimoireModal(el),
+      },
+      {
+        id: 'camp-bonds',
+        title: 'Hero Bonds',
+        desc: 'Skits & Duo Ultimates',
+        svg: '<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>',
+        open: (el) => openDuoBondsModal(el),
+      },
+      {
+        id: 'camp-gambits',
+        title: 'Gambits',
+        desc: 'Auto-turn AI rules',
+        svg: '<path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.51.4 1.05.71 1.63.94l.36 2.54c.05.24.25.42.5.42h3.84c.25 0 .45-.18.5-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/>',
+        open: (el) => openGambitsModal(el),
       },
     ];
 
@@ -1561,6 +1592,7 @@ function backToTitle() {
 }
 
 function showCamp(report) {
+  syncTacticalDock(true);
   const fromFight = !$banner.hidden;
   const lost = fromFight && game?.over === 'defeat';
   if (fromFight) pageTurn('camp'); // from a fight's end, a page turns in over it
@@ -2198,7 +2230,14 @@ function startFight(resume, watch = null) {
   const callings = !from && rules >= 25 ? loadCallings() : null;
   const eventBoon = !from && rules >= 25 ? consumePendingEventBoon() : null;
   tacticalStats = { assists: 0, wallBreaks: 0, overkills: 0 };
-  game = new Game(level, { party, difficulty: runDifficulty(difficulty, tier), rng: seeded(seed), relics, bonds, rules, scout, pacts: gauntlet?.pacts ?? sandboxPacts, talents, runes, weather, chaos, companion, prestige, awakened, callings, eventBoon });
+  const isHourglass = !!resume?._hourglass;
+  hourglassUsed = isHourglass;
+  autoTurning = false;
+  const bootOpts = isHourglass && fightBoot
+    ? { ...fightBoot.opts, party: structuredClone(fightBoot.opts.party) }
+    : { party: structuredClone(party), difficulty: runDifficulty(difficulty, tier), relics: [...relics], bonds: bonds ? { ...bonds } : null, rules, scout, pacts: gauntlet?.pacts ?? sandboxPacts, talents, runes, weather, chaos, companion, prestige, awakened, callings, eventBoon };
+  if (!isHourglass) fightBoot = { level, seed, opts: { ...bootOpts, party: structuredClone(bootOpts.party) } };
+  game = new Game(level, { ...bootOpts, rng: seeded(seed) });
   if (activeGhost && nodeId === 'trials') applyGhostOpponent(game, activeGhost);
   if (activeRaid && nodeId === activeRaid.arena.id) applyMythicRaid(game, activeRaid);
   if (activePuzzle && activePuzzleApply && nodeId === activePuzzleLevel?.id) activePuzzleApply(game, activePuzzle);
@@ -2884,6 +2923,7 @@ function startFight(resume, watch = null) {
   });
   game.on('assist', (r) => {
     tacticalStats.assists++;
+    gainDuoBond(r.ally.slot, r.by.slot, 1);
     sfx.assist();
     hud.log(`<b class="heroes">${r.ally.name}</b> follows up on ${r.by.name}’s ${r.condition} with a <b>Coordinated Assist Strike</b>!`, 'sys');
     floatText(stage.scene, r.ally, '⚡ ASSIST!', 'crit');
@@ -3177,11 +3217,11 @@ function startFight(resume, watch = null) {
 function replaySaved(saved) {
   try {
     const r = replayFight(game, saved.log);
-    // A co-op log has no check, and may hold a turn's end that came after the fight was decided.
-    if (saved.coop ? !r.ok && !game.over : !r.ok || r.check !== saved.check) return false;
+    // A co-op log or Chrono Hourglass rewind has no check, and may hold a turn's end that came after the fight was decided.
+    if (saved.coop || saved._hourglass ? !r.ok && !game.over : !r.ok || r.check !== saved.check) return false;
     if (fight) {
       fight.log = [...saved.log];
-      fight.check = saved.check;
+      fight.check = r.check;
     }
     return true;
   } catch (err) {
@@ -3397,6 +3437,161 @@ const threats = createThreats({
 });
 const drawThreats = () => threats.draw();
 
+// --- Items 1, 4, 6: Combat Tactical Dock (Duo Ultimate, Chrono Hourglass, Gambit Auto-Turn) ---
+let hourglassUsed = false;
+let autoTurning = false;
+let fightBoot = null;
+let tacticalDock = null;
+let dockObserver = null;
+
+function positionTacticalDock() {
+  if (!tacticalDock || tacticalDock.hidden) return;
+  const bar = document.getElementById('actionbar');
+  const rect = bar?.getBoundingClientRect();
+  if (rect && rect.height > 0) {
+    tacticalDock.style.bottom = `${Math.max(12, Math.round(window.innerHeight - rect.top + 8))}px`;
+  }
+}
+
+function ensureTacticalDock() {
+  if (tacticalDock || typeof document === 'undefined') return tacticalDock;
+  tacticalDock = document.createElement('div');
+  tacticalDock.id = 'tactical-dock';
+  tacticalDock.hidden = true;
+  tacticalDock.setAttribute('aria-label', 'Tactical tools');
+  tacticalDock.innerHTML = `
+    <button id="duo-btn" type="button" class="tac-pill tac-duo" hidden></button>
+    <button id="hourglass-btn" type="button" class="tac-pill tac-hourglass" title="Rewind the last turn once per fight">⏳ Hourglass</button>
+    <button id="auto-turn-btn" type="button" class="tac-pill tac-auto" title="Execute active hero's turn using FFXII Tactical Gambits">🤖 Auto-Turn</button>
+  `;
+  document.body.append(tacticalDock);
+  window.addEventListener('resize', positionTacticalDock, { passive: true });
+  const bar = document.getElementById('actionbar');
+  if (bar && typeof ResizeObserver !== 'undefined') {
+    dockObserver = new ResizeObserver(positionTacticalDock);
+    dockObserver.observe(bar);
+  }
+  tacticalDock.querySelector('#duo-btn').addEventListener('click', triggerActiveDuo);
+  tacticalDock.querySelector('#hourglass-btn').addEventListener('click', rewindWithHourglass);
+  tacticalDock.querySelector('#auto-turn-btn').addEventListener('click', runGambitAutoTurn);
+  return tacticalDock;
+}
+
+function syncTacticalDock(forceHide = false) {
+  if (typeof document === 'undefined') return;
+  const dock = forceHide ? tacticalDock : ensureTacticalDock();
+  if (!dock) return;
+  if (forceHide || !game || game.over || replay || camp.open) {
+    dock.hidden = true;
+    return;
+  }
+  dock.hidden = false;
+  const u = game.current;
+  const heroTurn = isHeroTurn() && !busy && !autoTurning;
+  const duoBtn = dock.querySelector('#duo-btn');
+  const duos = heroTurn ? availableDuoUltimates(game, u) : [];
+  if (duos.length) {
+    const d = duos[0];
+    duoBtn.hidden = false;
+    duoBtn.textContent = `${d.tech.icon} ${d.tech.name}`;
+    duoBtn.title = `Duo Ultimate with ${d.partner.name} (Rank ${d.rank}): ${d.tech.desc}`;
+  } else {
+    duoBtn.hidden = true;
+  }
+  const hgBtn = dock.querySelector('#hourglass-btn');
+  const canRewind = heroTurn && !hourglassUsed && !coop && (record?.log?.length ?? 0) > 0 && !!fightBoot;
+  hgBtn.disabled = !canRewind;
+  hgBtn.textContent = hourglassUsed ? '⏳ Used' : '⏳ Hourglass';
+
+  const autoBtn = dock.querySelector('#auto-turn-btn');
+  autoBtn.disabled = !heroTurn || !!coop;
+  autoBtn.classList.toggle('running', autoTurning);
+  autoBtn.textContent = autoTurning ? '⚙ Running…' : '🤖 Auto-Turn';
+  requestAnimationFrame(positionTacticalDock);
+}
+
+function triggerActiveDuo() {
+  if (!game || game.over || !isHeroTurn() || busy || autoTurning) return;
+  const u = game.current;
+  const duos = availableDuoUltimates(game, u);
+  if (!duos.length) return;
+  const { pair, tech, partner } = duos[0];
+  const res = executeDuoUltimate(game, u, partner, pair);
+  if (!res.ok) { hud.toast(res.reason); return; }
+  sfx.pactSeal();
+  stage.punch(1.35, 480);
+  stage.hitStop(80);
+  import('./render/cinematicFx.js').then((fx) => {
+    fx.spawnCastingSigil(stage, { x: u.x, z: u.z, color: 0xf0cf7b, radius: 1.05, duration: 840 });
+    fx.spawnShockwave(stage, { x: u.x, z: u.z, color: 0xff8a3d, maxRadius: 4.0, duration: 640 });
+  }).catch(() => {});
+  hud.log(`${tech.icon} <b>DUO ULTIMATE — ${tech.name}!</b> ${u.name} × ${partner.name} unleash their bond!`, 'crit');
+  floatText(stage.scene, u.x, 2.0, u.z, `${tech.icon} ${tech.name}!`, tech.accent);
+  floatText(stage.scene, partner.x, 1.9, partner.z, `💞 ${u.name}!`, '#f6e09a');
+  for (const h of res.hits) {
+    floatText(stage.scene, h.unit.x, 1.6, h.unit.z, `-${h.damage}`, tech.accent);
+    view(h.unit)?.sync(h.unit);
+  }
+  for (const hl of res.healed) {
+    if (hl.amount > 0) floatText(stage.scene, hl.unit.x, 1.6, hl.unit.z, `+${hl.amount}`, 'heal');
+    view(hl.unit)?.sync(hl.unit);
+  }
+  triggerActionCam({ x: u.x, z: u.z, label: `${tech.icon} ${tech.name}`, accent: tech.accent, slowMo: 0.32, holdMs: 620 });
+  syncStatus();
+  hud.renderInitiative(game);
+  refresh();
+  checkGameOver();
+}
+
+function rewindWithHourglass() {
+  if (!game || game.over || !isHeroTurn() || busy || autoTurning || hourglassUsed || coop || replay || !record?.log?.length || !fightBoot) return;
+  let cut = record.log.length - 1;
+  while (cut > 0 && record.log[cut - 1]?.type !== 'end') cut--;
+  if (cut === record.log.length - 1 && cut > 0) {
+    cut--;
+    while (cut > 0 && record.log[cut - 1]?.type !== 'end') cut--;
+  }
+  const trimmed = record.log.slice(0, cut);
+  startFight({ ...record, log: trimmed, _hourglass: true });
+  sfx.discover();
+  if (game?.current) {
+    import('./render/cinematicFx.js').then((fx) => {
+      fx.spawnShockwave(stage, { x: game.current.x, z: game.current.z, color: 0x60c8ff, maxRadius: 3.4, duration: 540 });
+    }).catch(() => {});
+    floatText(stage.scene, game.current.x, 1.9, game.current.z, '⏳ REWOUND', '#60c8ff');
+  }
+  hud.log('⏳ <b>Chrono Hourglass</b> turns back time to the previous turn!', 'sys');
+  hud.toast('⏳ Chrono Hourglass turned! Rewound turn cleanly.', 'news');
+  refresh();
+}
+
+async function runGambitAutoTurn() {
+  if (!game || game.over || !isHeroTurn() || busy || autoTurning || coop || replay) return;
+  const g = game;
+  const u = game.current;
+  autoTurning = true;
+  syncTacticalDock();
+  try {
+    const gambits = loadGambits();
+    for (let stepIdx = 0; stepIdx < 8; stepIdx++) {
+      if (game !== g || game.over || !isHeroTurn() || game.current !== u) break;
+      const step = chooseGambitStep(game, u, gambits, { unseen });
+      if (!step || step.cmd.type === 'end') {
+        endHeroTurn();
+        break;
+      }
+      if (step.rule) hud.log(`⚙ <b>Gambit</b> [${step.rule.icon} ${step.rule.action}] → ${u.name}`, 'sys');
+      const r = await heroCommand(step.cmd);
+      if (!r?.ok || game !== g || game.over) break;
+      await wait(120);
+    }
+    if (game === g && !game.over && isHeroTurn() && game.current === u && !busy) endHeroTurn();
+  } finally {
+    autoTurning = false;
+    syncTacticalDock();
+  }
+}
+
 // --- hover previews: the path, the odds, the blast (see preview.js) --------------------
 const preview = createPreview({
   hud, unseen, isHeroTurn, threats,
@@ -3408,6 +3603,7 @@ const trajectoryArc = createTrajectoryArc(stage);
 const aoeDome = createAoEDome(stage);
 function refresh() {
   preview.refresh();
+  syncTacticalDock();
   const u = game?.current;
   if (!u || !hovered || u.team !== 'heroes' || busy || game.over) {
     trajectoryArc.hide();
@@ -3415,6 +3611,17 @@ function refresh() {
     return;
   }
   const kind = selected?.kind;
+  if (kind === 'push') {
+    const foe = visibleUnitAt(hovered.x, hovered.z);
+    if (foe && foe.team !== u.team && !game.shoveProblem(u, foe, true)) {
+      const to = game.pushTo(u, foe);
+      if (to) {
+        trajectoryArc.show({ x: foe.x, z: foe.z }, { x: to.x, z: to.z }, to.fall ? 0xff4d4d : 0xf0cf7b);
+        aoeDome.hide();
+        return;
+      }
+    }
+  }
   const isRangedAtk = kind === 'attack' && (selected.attack?.reach ?? 1) > 1;
   const isSpell = kind === 'spell';
   const isFlask = kind === 'action' && (selected.id === 'oil' || selected.id === 'fire');

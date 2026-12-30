@@ -9,6 +9,7 @@ import { signed, abilityMod } from './game/dice.js';
 import { SPELLS, coneTiles, lineTiles, areaTiles, directionTo } from './game/abilities.js';
 import { tips } from './ui/tips.js';
 import { listNames } from './threats.js';
+import { attackPreviewBadges, shovePreviewBadges } from './game/tacticalPreview.js';
 
 /**
  * `deps`: hud, unseen(u), isHeroTurn(), threats, and getters for the controller's state:
@@ -169,10 +170,12 @@ export function createPreview(deps) {
         const drops = barbs && barbs >= u.hp + (u.tempHp ?? 0);
         const cut = barbs ? ` · its barbs cut you for ${barbs} on a hit${drops ? ', enough to drop you' : ''}` : '';
         const o = game.attackOdds(u, foe, atk);
+        const tb = attackPreviewBadges(game, u, foe, o);
         if (atk.damage) shade(foe, o);
         const bonus = game.damageBonus(u, atk);
         const dmg = atk.damage ? `, ${atk.damage}${bonus ? signed(bonus) : ''} damage (${o.min}–${o.max})` : '';
-        hud.hint(`${atk.name} → ${foe.name}: ${pct(o.chance)} to hit (${signed(game.toHitBonus(u, atk))} vs AC ${game.acOf(foe)}${coverText(o.cover)})${dmg}${modsText(m)}${cut}`, true, { warn: !!drops });
+        const badgeStr = tb.badges.length ? ` · ${tb.badges.join(' · ')}` : '';
+        hud.hint(`${atk.name} → ${foe.name}: ${pct(o.chance)} to hit (${signed(game.toHitBonus(u, atk))} vs AC ${game.acOf(foe)}${coverText(o.cover)})${dmg}${badgeStr}${modsText(m)}${cut}`, true, { warn: !!drops || tb.lethal || tb.staggerBreak });
       } else {
         hud.hint(`${foe.name}: ${game.attackProblem(u, foe, atk ?? u.attacks[0])}`);
       }
@@ -442,8 +445,10 @@ export function createPreview(deps) {
     const to = push && !why ? game.pushTo(u, foe) : null;
     board.hover.set(to ? [hovered, { x: to.x, z: to.z }] : [hovered]);
     const win = !push ? 'it is knocked prone' : to?.fall ? 'it goes over the edge' : to?.tumble ? 'it tumbles down the stairs (1d6, prone)' : 'it is pushed 5 ft back';
+    const sb = why ? { badges: [], lethal: false, staggerBreak: false } : shovePreviewBadges(game, u, foe, push, to);
+    const badgeStr = sb.badges.length ? ` · ${sb.badges.join(' · ')}` : '';
     hud.hint(why ? `${foe.name}: ${why}`
-      : `${name} → ${foe.name}: Athletics ${signed(game.shoveBonus(u))} vs their ${signed(game.shoveResist(foe))}; win and ${win}`, !why);
+      : `${name} → ${foe.name}: Athletics ${signed(game.shoveBonus(u))} vs their ${signed(game.shoveResist(foe))}; win and ${win}${badgeStr}`, !why, { warn: sb.lethal || sb.staggerBreak });
   }
 
   /** The unit on a tile, unless it's a monster lurking out of sight. */
