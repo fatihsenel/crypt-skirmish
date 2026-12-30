@@ -43,8 +43,84 @@ function felled(app, team) {
   app.checkGameOver();
 }
 
+/** Optional ?perf=1 real-time FPS, frame-time & WebGL draw-call profiler overlay (0 overhead when off). */
+function installPerfHud(stage) {
+  if (typeof window === 'undefined' || !new URLSearchParams(location.search).has('perf')) return;
+  const renderer = stage?.renderer;
+  if (!renderer) return;
+
+  const box = document.createElement('aside');
+  box.id = 'perf-hud';
+  box.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:99999;pointer-events:none;padding:8px 10px;border-radius:8px;background:rgba(10,8,16,0.88);border:1px solid rgba(96,200,255,0.45);color:#dff6ff;font:600 11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;box-shadow:0 6px 20px rgba(0,0,0,0.55)';
+  box.textContent = 'PERF: sampling…';
+  document.body.append(box);
+
+  let frameCalls = 0;
+  let frameTris = 0;
+  let lastCalls = 0;
+  let lastTris = 0;
+  let drawsInWindow = 0;
+  let passesInFrame = 0;
+  let lastPasses = 0;
+
+  const origRender = renderer.render.bind(renderer);
+  renderer.render = (...args) => {
+    const out = origRender(...args);
+    frameCalls += renderer.info.render.calls;
+    frameTris += renderer.info.render.triangles;
+    passesInFrame++;
+    return out;
+  };
+  stage.tickers.add(() => {
+    drawsInWindow++;
+  });
+
+  const samples = [];
+  let prev = performance.now();
+  let lastPaint = prev;
+
+  const loop = (now) => {
+    const dt = now - prev;
+    prev = now;
+    if (dt > 0 && dt < 1000) samples.push({ t: now, dt });
+    if (frameCalls > 0) {
+      lastCalls = frameCalls;
+      lastTris = frameTris;
+      lastPasses = passesInFrame;
+      frameCalls = 0;
+      frameTris = 0;
+      passesInFrame = 0;
+    }
+    const cutoff = now - 2000;
+    while (samples.length && samples[0].t < cutoff) samples.shift();
+
+    if (now - lastPaint >= 400 && samples.length >= 2) {
+      const spanSec = Math.max(0.1, (samples[samples.length - 1].t - samples[0].t) / 1000);
+      const rafFps = Math.round(samples.length / spanSec);
+      const drawFps = Math.round((drawsInWindow / Math.max(0.1, (now - lastPaint) / 1000)));
+      drawsInWindow = 0;
+      const dts = samples.map((s) => s.dt).sort((a, b) => a - b);
+      const avg = dts.reduce((a, b) => a + b, 0) / dts.length;
+      const p95 = dts[Math.min(dts.length - 1, Math.floor(dts.length * 0.95))];
+      const max = dts[dts.length - 1];
+      const mem = renderer.info.memory;
+      const dpr = renderer.getPixelRatio();
+      box.textContent = [
+        `RAF: ${rafFps} fps | StageDraw: ${drawFps} fps | DPR: ${dpr}`,
+        `Frame: avg ${avg.toFixed(1)}ms · p95 ${p95.toFixed(1)}ms · max ${max.toFixed(1)}ms`,
+        `WebGL: ${lastCalls} calls · ${lastPasses} passes · ${(lastTris / 1000).toFixed(1)}k tris`,
+        `Mem: ${mem.geometries} geo · ${mem.textures} tex · ${stage.tickers.size} tickers`,
+      ].join('\n');
+      lastPaint = now;
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
 /** window.__debug, from the controller's state and actions in `app` (see main.js). */
 export function installDebug(app) {
+  installPerfHud(app.stage);
   window.__debug = {
     game: app.game,
     /** How many tiles each threat layer shows right now, and whose zone it is. */

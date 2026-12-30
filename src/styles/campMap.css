@@ -313,6 +313,21 @@
   color: transparent;
   filter: drop-shadow(0 2px 4px #000) drop-shadow(0 0 12px rgba(240, 207, 123, 0.85));
 }
+
+/* Rules 26: Poise & Stagger Break badges (off title budget) */
+.unit-label .tag.poise {
+  background: rgba(24, 19, 10, 0.88);
+  border: 1px solid rgba(240, 207, 123, 0.55);
+  color: #f6dc8d;
+  letter-spacing: 0.04em;
+}
+.unit-label .tag.staggered {
+  background: rgba(120, 20, 32, 0.92);
+  border: 1px solid rgba(255, 196, 86, 0.85);
+  color: #fff3cc;
+  font-weight: 700;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.55);
+}
 .float-text.crit > span::before { content: '✦ '; color: #ffe999; -webkit-text-fill-color: #ffe999; }
 [data-motion=reduce] .float-text > span { animation: none; }
 

@@ -125,24 +125,30 @@ export class Floors {
     this.seams = new Map(); // tile key -> mesh
     this.oil = new Map(); // tile key -> mesh
     const g = board.grid;
-    // Damp stone: every dry floor tile beside the water, darkened toward it.
-    for (const k of g.water) {
-      const [wx, wz] = k.split(',').map(Number);
-      for (const [dx, dz] of DIRS) {
-        const x = wx + dx;
-        const z = wz + dz;
-        if (!this.floor(x, z)) continue;
-        const mesh = new THREE.Mesh(GEO, new THREE.MeshStandardMaterial({
-          map: dampTex(), transparent: true, depthWrite: false, roughness: 0.35, metalness: 0.05,
-          polygonOffset: true, polygonOffsetFactor: -1,
-        }));
-        mesh.position.set(x, this.liftAt(x, z) + 0.0082, z);
-        mesh.rotation.y = Math.atan2(dx, dz); // the texture's wet edge toward the water
-        mesh.renderOrder = -1;
-        mesh.raycast = () => {};
-        board.group.add(mesh);
-        board.addToCell(x, z, mesh);
+    // Damp stone: every dry floor tile beside the water, darkened toward it (batched into 1 InstancedMesh).
+    if (g.water.size) {
+      const dampMat = new THREE.MeshStandardMaterial({
+        map: dampTex(), transparent: true, depthWrite: false, roughness: 0.35, metalness: 0.05,
+        polygonOffset: true, polygonOffsetFactor: -1,
+      });
+      const m4 = new THREE.Matrix4();
+      const pos = new THREE.Vector3();
+      const quat = new THREE.Quaternion();
+      const up = new THREE.Vector3(0, 1, 0);
+      const one = new THREE.Vector3(1, 1, 1);
+      for (const k of g.water) {
+        const [wx, wz] = k.split(',').map(Number);
+        for (const [dx, dz] of DIRS) {
+          const x = wx + dx;
+          const z = wz + dz;
+          if (!this.floor(x, z)) continue;
+          pos.set(x, this.liftAt(x, z) + 0.0082, z);
+          quat.setFromAxisAngle(up, Math.atan2(dx, dz));
+          m4.compose(pos, quat, one);
+          board.queueInst('damp', x, z, GEO, dampMat, m4, { renderOrder: -1, noAO: true, noReflect: true });
+        }
       }
+      board.flushInstanced();
     }
   }
 

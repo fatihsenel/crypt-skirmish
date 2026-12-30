@@ -193,6 +193,8 @@ class TileLayer {
       this.mesh.renderOrder = 2;
       this.mesh.frustumCulled = false;
       this.mesh.raycast = () => {};
+      this.mesh.userData.noAO = true;
+      this.mesh.userData.noReflect = true;
       this.parent.add(this.mesh);
       this.cap = cap;
     }
@@ -348,31 +350,17 @@ function rippleMap() {
 }
 let waterMat = null;
 const waterMaterial = () => (waterMat ??= new THREE.MeshStandardMaterial({
-  color: 0x1c4a5e, transparent: true, opacity: 1, roughness: 0.12, metalness: 0.2, emissive: 0x08202c,
-  normalMap: rippleMap(), normalScale: new THREE.Vector2(0.35, 0.35), vertexColors: true,
+  color: 0x1c4a5e, transparent: true, opacity: 0.78, roughness: 0.12, metalness: 0.2, emissive: 0x08202c,
+  normalMap: rippleMap(), normalScale: new THREE.Vector2(0.35, 0.35), depthWrite: false,
 }));
 
-/**
- * A water tile's sheet, deeper toward the pool's middle: each corner's colour and alpha come from
- * how many of the four tiles round it are water, so the floor shows through the shallows at the
- * edge and the middle goes dark and still.
- */
-function waterSheet(grid, x, z) {
-  const geo = WATER_GEO.clone();
-  const pos = geo.attributes.position;
-  const colors = new Float32Array(pos.count * 4);
-  const wet = (tx, tz) => grid.water.has(key(tx, tz));
-  for (let i = 0; i < pos.count; i++) {
-    const cx = x + Math.sign(pos.getX(i)) * 0.5;
-    const cz = z + Math.sign(pos.getZ(i)) * 0.5;
-    let n = 0;
-    for (const [ox, oz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) if (wet(Math.round(cx + ox), Math.round(cz + oz))) n++;
-    const deep = Math.max(0, (n - 1) / 3); // 0 on the shore, 1 with water all round
-    const light = 1.45 - deep * 0.75;
-    colors.set([light * 0.95, light, light * 0.98, 0.42 + deep * 0.48], i * 4);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 4));
-  return geo;
+/** Per-tile water brightness: brighter in the shallows at the shore, deeper in the pool's middle. */
+function waterTileColor(grid, x, z) {
+  let n = 0;
+  for (const [dx, dz] of DIRS4) if (grid.water.has(key(x + dx, z + dz))) n++;
+  const deep = n / 4; // 0 isolated shore .. 1 surrounded by water
+  const light = 1.32 - deep * 0.52;
+  return new THREE.Color(light * 0.94, light, light * 0.98);
 }
 
 let shoreMap = null;
@@ -710,15 +698,14 @@ export class Board {
     this.ao = new Map(); // tile key -> its strips of shade
     for (let z = 0; z < grid.height; z++) for (let x = 0; x < grid.width; x++) this.addAO(x, z);
 
-    // Shallow water: a dark, glossy sheet just over the floor.
+    // Shallow water: a dark, glossy instanced sheet over every water tile (1 draw call total).
     const shoreMat = new THREE.MeshBasicMaterial({ map: shoreTexture(), transparent: true, depthWrite: false, opacity: 0.5 });
     for (const k of grid.water) {
       const [x, z] = k.split(',').map(Number);
-      const sheet = new THREE.Mesh(waterSheet(grid, x, z), waterMaterial());
-      sheet.position.set(x, 0.035, z);
-      sheet.receiveShadow = true;
-      this.group.add(sheet);
-      this.addToCell(x, z, sheet);
+      _tmpM4.makeTranslation(x, 0.035, z);
+      this.queueInst('water', x, z, WATER_GEO, waterMaterial(), _tmpM4, {
+        receiveShadow: true, notFloor: true, noAO: true, noReflect: true, color: waterTileColor(grid, x, z),
+      });
       // A pale line where the water meets dry stone, lapping in and out (the board's tick).
       for (const [dx, dz] of DIRS4) {
         if (grid.water.has(key(x + dx, z + dz))) continue;
@@ -726,7 +713,7 @@ export class Board {
         _tmpQuat.setFromAxisAngle(_tmpScale.set(0, 1, 0), Math.atan2(-dx, -dz));
         _tmpScale.set(1, 1, 1);
         _tmpM4.compose(_tmpPos, _tmpQuat, _tmpScale);
-        this.queueInst('shore', x, z, SHORE_GEO, shoreMat, _tmpM4, { shorePhase: (x + z) * 0.7, notFloor: true });
+        this.queueInst('shore', x, z, SHORE_GEO, shoreMat, _tmpM4, { shorePhase: (x + z) * 0.7, notFloor: true, noAO: true, noReflect: true });
       }
     }
 
@@ -736,7 +723,7 @@ export class Board {
       if (grid.links.has(k)) continue;
       const [x, z] = k.split(',').map(Number);
       _tmpM4.makeTranslation(x, 0.006, z);
-      this.queueInst('lower-shade', x, z, WATER_GEO, LOWER_MAT, _tmpM4);
+      this.queueInst('lower-shade', x, z, WATER_GEO, LOWER_MAT, _tmpM4, { noAO: true, noReflect: true });
     }
     this.flushInstanced();
     this.ghost = { which: null, k: 0, target: 0 }; // the floor a figure leaves by the stairs (focusFloor)
@@ -1337,7 +1324,7 @@ export class Board {
         _tmpQuat.setFromAxisAngle(_tmpScale.set(0, 1, 0), Math.atan2(-dx, -dz));
         _tmpScale.set(1, 1, 1);
         _tmpM4.compose(_tmpPos, _tmpQuat, _tmpScale);
-        entries.push({ type: 'inst', record: this.queueInst('ao', x, z, AO_GEO, aoMaterial(), _tmpM4, { renderOrder: -1 }) });
+        entries.push({ type: 'inst', record: this.queueInst('ao', x, z, AO_GEO, aoMaterial(), _tmpM4, { renderOrder: -1, noAO: true, noReflect: true }) });
       }
     }
     if (entries.length) this.ao.set(k, entries);
@@ -1396,7 +1383,7 @@ export class Board {
     const cell = this.ensureCell(x, z);
     let batch = this._batches.get(batchKey);
     if (!batch) {
-      batch = { geo, material, castShadow: !!opts.castShadow, receiveShadow: !!opts.receiveShadow, renderOrder: opts.renderOrder ?? 0, dither: !!opts.dither, pickable: !!opts.pickable, notFloor: !!opts.notFloor, noAO: !!opts.noAO, items: [] };
+      batch = { geo, material, castShadow: !!opts.castShadow, receiveShadow: !!opts.receiveShadow, renderOrder: opts.renderOrder ?? 0, dither: !!opts.dither, pickable: !!opts.pickable, notFloor: !!opts.notFloor, noAO: !!opts.noAO, noReflect: !!opts.noReflect, items: [] };
       this._batches.set(batchKey, batch);
     }
     const rec = { cell, matrix: matrix.clone(), color: opts.color ?? null, tile: opts.tile ?? null, shorePhase: opts.shorePhase ?? null, wallRec: opts.wallRec ?? null, entry: null };
@@ -1428,6 +1415,7 @@ export class Board {
       mesh.frustumCulled = false;
       if (b.notFloor) mesh.userData.notFloor = true;
       if (b.noAO) mesh.userData.noAO = true;
+      if (b.noReflect) mesh.userData.noReflect = true;
       if (b.pickable) {
         mesh.userData.tiles = b.items.map((it) => it.tile);
         this.raised.push(mesh);

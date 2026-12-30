@@ -45,7 +45,7 @@ describe('RULES = 25: Crypt Events, Callings, Nemesis & Daily 3-Room Dungeon', (
   });
 
   it('bumps RULES to 25', () => {
-    expect(RULES).toBe(25);
+    expect(RULES).toBeGreaterThanOrEqual(25);
   });
 
   it('1. Interactive Crypt Choice Events resolve skill checks and apply boons at fight start', () => {

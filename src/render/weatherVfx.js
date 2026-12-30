@@ -37,6 +37,8 @@ export function createWeatherVfx(stage, weatherId, width = 16, height = 14) {
   });
   const points = new THREE.Points(geo, mat);
   points.name = `weather-${weatherId}`;
+  points.userData.noAO = true;
+  points.userData.noReflect = true;
   stage.scene.add(points);
 
   const prevFog = stage.scene.fog?.color?.getHex?.() ?? null;

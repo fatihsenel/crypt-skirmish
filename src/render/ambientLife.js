@@ -30,9 +30,11 @@ export function createAmbientLife(stage, game, { width = 14, height = 12 } = {})
   if (!stage?.scene || !game) return null;
   const group = new THREE.Group();
   group.name = 'ambient-life';
+  group.userData.noAO = true;
+  group.userData.noReflect = true;
   stage.scene.add(group);
 
-  // 1. Spectral Abyss Wisps drifting beyond the dungeon rim
+  // 1. Spectral Abyss Wisps drifting beyond the dungeon rim (single InstancedMesh = 1 draw call)
   const wispCount = 8;
   const wisps = [];
   const wispGeo = new THREE.SphereGeometry(0.09, 8, 8);
@@ -43,16 +45,24 @@ export function createAmbientLife(stage, game, { width = 14, height = 12 } = {})
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
+  const wispMesh = new THREE.InstancedMesh(wispGeo, wispMat, wispCount);
+  wispMesh.frustumCulled = false;
+  wispMesh.raycast = () => {};
+  wispMesh.userData.noAO = true;
+  wispMesh.userData.noReflect = true;
+  group.add(wispMesh);
+  const wispM4 = new THREE.Matrix4();
   const cx = width * 0.5;
   const cz = height * 0.5;
   const radX = width * 0.5 + 2.4;
   const radZ = height * 0.5 + 2.4;
   for (let i = 0; i < wispCount; i++) {
-    const m = new THREE.Mesh(wispGeo, wispMat);
     const angle = (i / wispCount) * Math.PI * 2;
-    group.add(m);
-    wisps.push({ mesh: m, angle, speed: 0.16 + (i % 3) * 0.05, bob: 0.4 + (i % 4) * 0.35, phase: i * 1.3 });
+    wisps.push({ angle, speed: 0.16 + (i % 3) * 0.05, bob: 0.4 + (i % 4) * 0.35, phase: i * 1.3 });
+    wispM4.makeTranslation(cx + Math.cos(angle) * radX, 0.6, cz + Math.sin(angle) * radZ);
+    wispMesh.setMatrixAt(i, wispM4);
   }
+  wispMesh.instanceMatrix.needsUpdate = true;
 
   // 2. Shimmering golden star-glints over every unopened chest
   const tex = getStarTexture();
@@ -71,6 +81,8 @@ export function createAmbientLife(stage, game, { width = 14, height = 12 } = {})
       const sp = new THREE.Sprite(mat);
       sp.position.set(ch.x, 0.72, ch.z);
       sp.scale.set(0.7, 0.7, 1);
+      sp.userData.noAO = true;
+      sp.userData.noReflect = true;
       group.add(sp);
       chestGlints.push({ key: k, chest: ch, sprite: sp, mat, phase: ch.x * 1.7 + ch.z });
     }
@@ -108,6 +120,8 @@ export function createAmbientLife(stage, game, { width = 14, height = 12 } = {})
       blending: THREE.AdditiveBlending,
     });
     emberPts = new THREE.Points(emberGeo, emberMat);
+    emberPts.userData.noAO = true;
+    emberPts.userData.noReflect = true;
     group.add(emberPts);
   }
 
@@ -116,14 +130,17 @@ export function createAmbientLife(stage, game, { width = 14, height = 12 } = {})
     const step = Math.min(0.05, dt || 0.016);
     t += step;
     if (calm()) return;
-    for (const w of wisps) {
+    for (let i = 0; i < wisps.length; i++) {
+      const w = wisps[i];
       w.angle += w.speed * step;
-      w.mesh.position.set(
+      wispM4.makeTranslation(
         cx + Math.cos(w.angle) * radX,
         0.6 + Math.sin(t * 1.2 + w.phase) * w.bob,
         cz + Math.sin(w.angle) * radZ,
       );
+      wispMesh.setMatrixAt(i, wispM4);
     }
+    wispMesh.instanceMatrix.needsUpdate = true;
     for (const g of chestGlints) {
       if (g.chest.opened) { g.sprite.visible = false; continue; }
       const pulse = 0.45 + 0.55 * Math.abs(Math.sin(t * 2.4 + g.phase));
@@ -147,6 +164,7 @@ export function createAmbientLife(stage, game, { width = 14, height = 12 } = {})
 
   const dispose = () => {
     stage.scene.remove(group);
+    wispMesh.dispose();
     wispGeo.dispose();
     wispMat.dispose();
     for (const g of chestGlints) g.mat.dispose();

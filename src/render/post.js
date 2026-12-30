@@ -258,7 +258,13 @@ export function createPost(renderer, scene, camera) {
   warp.enabled = false;
   composer.addPass(warp);
   const warps = []; // { at: Vector3, kind, radius, start, ms }
-  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
+  // Bloom is a soft glow; running its 5-mip blur chain at half resolution matches GTAO at a quarter of the pixel cost.
+  const bloom = new UnrealBloomPass(
+    new THREE.Vector2(Math.max(1, Math.ceil(size.x / 2)), Math.max(1, Math.ceil(size.y / 2))),
+    BLOOM.strength, BLOOM.radius, BLOOM.threshold,
+  );
+  const bloomFit = bloom.setSize.bind(bloom);
+  bloom.setSize = (w, h) => bloomFit(Math.max(1, Math.ceil(w / 2)), Math.max(1, Math.ceil(h / 2)));
   composer.addPass(bloom);
   // The camera is orthographic: depth is linear, and the shader must be told.
   const bokeh = new BokehPass(scene, camera, { focus: 50, aperture: 0.0035, maxblur: 0.009 });

@@ -124,6 +124,9 @@ export class Water {
     }));
     this.light.raycast = () => {};
     this.light.renderOrder = 1;
+    this.light.userData.noAO = true;
+    this.light.userData.noReflect = true;
+    this.group.userData.noReflect = true;
     this.group.add(this.light);
   }
 

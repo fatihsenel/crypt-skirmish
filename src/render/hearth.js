@@ -293,6 +293,8 @@ export function mountHearth(box, state) {
   R.outputColorSpace = THREE.SRGBColorSpace;
   R.shadowMap.enabled = true;
   R.shadowMap.type = THREE.PCFShadowMap;
+  R.shadowMap.autoUpdate = false;
+  R.shadowMap.needsUpdate = true;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x07060a);
   scene.fog = new THREE.Fog(0x07060a, 3.4, 6.2);
@@ -412,6 +414,7 @@ export function mountHearth(box, state) {
   let last = 0;
   let checked = 0;
   let dirty = true;
+  let shadowFrame = 0;
   const camp = document.getElementById('camp');
   const shown = () => !camp.hidden && !document.hidden && el.isConnected && !el.hidden;
   const frame = (now) => {
@@ -420,10 +423,13 @@ export function mountHearth(box, state) {
       return;
     }
     requestAnimationFrame(frame);
+    // Pause Hearth GPU rendering while an opaque modal overlay covers Camp.
+    if (document.querySelector('.overlay:not([hidden])')) return;
     const still = calm();
     if (now - last < (still ? 500 : 33) && !dirty) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
+    const wasDirty = dirty;
     dirty = false;
     if (now - checked > 1000) {
       checked = now;
@@ -432,6 +438,7 @@ export function mountHearth(box, state) {
       sky.set(state());
       dress(state());
     }
+    R.shadowMap.needsUpdate = wasDirty || (++shadowFrame % 6 === 0);
     const t = now / 1000;
     time.value = still ? 0 : t;
     sky.tick(still ? 0 : t);

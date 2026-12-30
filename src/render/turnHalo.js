@@ -52,6 +52,13 @@ export function createTurnHalo(stage) {
   const cone = new THREE.Mesh(coneGeo, coneMat);
   cone.position.y = 1.22;
 
+  for (const m of [outer, inner, cone]) {
+    m.userData.noAO = true;
+    m.userData.noReflect = true;
+    m.raycast = () => {};
+  }
+  group.userData.noAO = true;
+  group.userData.noReflect = true;
   group.add(outer, inner, cone);
   stage.scene.add(group);
 

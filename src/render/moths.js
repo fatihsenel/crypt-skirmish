@@ -53,6 +53,8 @@ export class Moths {
   /** `torches`: the board's ({ flame, cell }); `liftAt(x, z)`: the floor's height there. */
   constructor(board, torches, liftAt) {
     this.group = new THREE.Group();
+    this.group.userData.noAO = true;
+    this.group.userData.noReflect = true;
     board.group.add(this.group);
     this.moths = [];
     for (const [n, t] of torches.entries()) {
@@ -60,6 +62,8 @@ export class Moths {
       for (let i = 0; i < count; i++) {
         const g = new THREE.Mesh(WINGS, new THREE.MeshBasicMaterial({ color: 0xcfc2a2, side: THREE.DoubleSide, transparent: true }));
         g.raycast = () => {};
+        g.userData.noAO = true;
+        g.userData.noReflect = true;
         this.group.add(g);
         this.moths.push({ g, mat: g.material, t, ph: Math.random() * 20, r: 0.16 + Math.random() * 0.14, speed: 1.6 + Math.random() * 1.2, dir: Math.random() < 0.5 ? 1 : -1 });
       }

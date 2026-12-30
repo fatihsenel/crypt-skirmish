@@ -15,6 +15,7 @@ import { dissolvable, edgeColor } from './dissolve.js';
 import { rimLight, contactShadow } from './rim.js';
 import { baseSpec } from './bases.js';
 import { loadCosmetics, BASE_TRIMS, WEAPON_AURAS } from '../game/cosmetics.js';
+import { poisePipsText } from '../game/stagger.js';
 import { bounceLight } from './bounce.js';
 import { ghostly } from './ghostly.js';
 import { SpellLight } from './lights.js';
@@ -884,6 +885,8 @@ export class UnitView {
       u.shieldWall && u.alive && ['ward', 'Shield Wall +2'],
       u.tethered && u.alive && ['focus', 'Tethered'],
       u.nemesis && u.alive && ['raging', '☠ NEMESIS'],
+      u.staggered > 0 && u.alive && ['staggered', '⚡ STAGGERED +50%'],
+      u.maxPoise > 0 && !u.staggered && u.alive && ['poise', `Poise ${poisePipsText(u.poise, u.maxPoise)}`],
       u.conditions?.engulfed && ['restrained', 'Engulfed'],
       u.conditions?.restrained && !u.conditions.engulfed && ['restrained', u.conditions.restrained.by?.code === 'D' ? 'Entangled' : u.conditions.restrained.by?.lair === 'hands' ? 'Grasped' : 'Webbed'],
       u.conditions?.pit && ['prone', 'In a pit'],

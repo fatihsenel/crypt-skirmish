@@ -12,7 +12,7 @@
 
 export const MAX_PLAYERS = 4;
 export const MAX_SPECTATORS = 12;
-export const BEACON_KINDS = ['move', 'focus', 'warn'];
+export const BEACON_KINDS = ['move', 'focus', 'warn', 'push', 'heal', 'emote'];
 export const MAX_LOG = 4000; // commands in one fight
 export const MAX_RUN_LOG = 40_000; // in a whole run (its fights and the camp between them)
 export const MAX_MESSAGE = 4096; // characters
@@ -245,10 +245,29 @@ export class RoomCore {
       case 'ready': // rebuilt after a refused command
         this.blocked.delete(id);
         return { out: [] };
-      case 'beacon': { // tactical tile ping broadcast to everyone in the room
+      case 'beacon': { // tactical tile ping, planning arrow, or emote broadcast to everyone in the room
         if (!this.fight || !Number.isInteger(msg.x) || msg.x < 0 || msg.x > 64
           || !Number.isInteger(msg.z) || msg.z < 0 || msg.z > 64 || !BEACON_KINDS.includes(msg.kind)) return { out: [] };
-        return { out: [{ to: '*', msg: { t: 'beacon', x: msg.x, z: msg.z, kind: msg.kind, by: id, name: p.name } }] };
+        const hasFrom = Number.isInteger(msg.fromX) && msg.fromX >= 0 && msg.fromX <= 64
+          && Number.isInteger(msg.fromZ) && msg.fromZ >= 0 && msg.fromZ <= 64;
+        const emote = typeof msg.emote === 'string'
+          ? msg.emote.replace(/[^\p{L}\p{N} !?.,'’-]/gu, '').trim().slice(0, 32)
+          : '';
+        return {
+          out: [{
+            to: '*',
+            msg: {
+              t: 'beacon',
+              x: msg.x,
+              z: msg.z,
+              kind: msg.kind,
+              by: id,
+              name: p.name,
+              ...(hasFrom && { fromX: msg.fromX, fromZ: msg.fromZ }),
+              ...(emote && { emote }),
+            },
+          }],
+        };
       }
       case 'cmd': {
         const fits = !this.blocked.has(id) && this.fight && msg.g === this.game && msg.at === this.log.length

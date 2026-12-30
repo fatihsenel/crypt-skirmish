@@ -204,9 +204,9 @@ export function createStage(container, { width, height }) {
     shakeEnd = clock.elapsedTime + shakeLen;
   };
   // Redrawing the shadows is over half of a frame's work. Every frame while a tween moves
-  // figures or props; during pointer hover or camera pan, and when idle, every SHADOW_EVERY-th
-  // frame so shadows keep up without re-rendering depth on static scenes.
-  const SHADOW_EVERY = 4;
+  // figures or props; while idle on static scenes, every SHADOW_EVERY-th frame so shadows
+  // keep up without re-rendering depth maps unnecessarily.
+  const SHADOW_EVERY = 12;
   let stillFrames = 0;
   const draw = () => {
     if (veiled()) return;
@@ -321,12 +321,14 @@ export function createStage(container, { width, height }) {
   for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'touchmove']) {
     window.addEventListener(type, touched, { capture: true, passive: true });
   }
-  // Living Title & Camp Diorama Parallax: subtle camera drift following pointer on menu backdrops.
+  // Living Title Diorama Parallax: subtle camera drift following pointer on title backdrop only
+  // (never wakes Camp or modal overlays, and never dirties shadow maps).
   let parallaxX = 0;
   let parallaxZ = 0;
   if (!coarse) {
     window.addEventListener('pointermove', (ev) => {
-      if (!backdrop || calm()) return;
+      if (backdrop !== 'title' || calm()) return;
+      if (document.querySelector('.overlay:not([hidden])')) return;
       const nx = (ev.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
       const ny = (ev.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
       const nextX = nx * 0.45;
@@ -335,7 +337,7 @@ export function createStage(container, { width, height }) {
       camera.position.z += (nextZ - parallaxZ);
       parallaxX = nextX;
       parallaxZ = nextZ;
-      invalidate();
+      backdropDrawn = false;
       later(0);
     }, { passive: true });
   }
@@ -474,7 +476,7 @@ export function createStage(container, { width, height }) {
   };
   const startVictoryOrbit = () => {
     if (calm() || orbitTick) return;
-    orbitTick = (dt) => {
+    orbitTick = (_t, dt) => {
       rotateBy(Math.min(0.05, dt || 0.016) * 0.22);
       keepAwake(200);
     };

@@ -1,0 +1,45 @@
+/* Dynamic 3D Action Cam & Kill-Cam Director (lazy-loaded off title budget) */
+.ac-bars {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+.ac-bars.active {
+  opacity: 1;
+}
+.ac-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 44px;
+  background: linear-gradient(180deg, rgba(6, 5, 11, 0.92), rgba(6, 5, 11, 0));
+}
+.ac-bar.bottom {
+  top: auto;
+  bottom: 0;
+  background: linear-gradient(0deg, rgba(6, 5, 11, 0.92), rgba(6, 5, 11, 0));
+}
+.ac-callout {
+  position: absolute;
+  left: 50%;
+  top: 54px;
+  transform: translateX(-50%) scale(0.92);
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(12, 10, 20, 0.9);
+  border: 1px solid rgba(240, 207, 123, 0.65);
+  color: #fff3d1;
+  font-family: var(--display, Cinzel, Georgia, serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65), 0 0 18px rgba(240, 207, 123, 0.25);
+  transition: transform 0.22s ease;
+}
+.ac-bars.active .ac-callout {
+  transform: translateX(-50%) scale(1);
+}

@@ -89,16 +89,28 @@ export class WaterMirror {
     this.mesh.rotation.x = -Math.PI / 2;
     this.mesh.position.y = Y;
     this.mesh.renderOrder = 0;
-    // Drawn once a frame at most, whatever else renders the scene (the blur's depth, say).
+    // Drawn at most once every 2nd frame (the normal-map ripple still scrolls smoothly every frame),
+    // and hides floor tiles + noReflect overlays/VFX so the reflection pass stays lean.
     const draw = this.mesh.onBeforeRender;
     this.fresh = true;
-    this.mesh.onBeforeRender = (...a) => {
+    this.frameCount = 0;
+    this.mesh.onBeforeRender = (r, scene, ...rest) => {
       if (!this.fresh) return;
       this.fresh = false;
-      const shown = floor.filter((o) => o.visible);
-      for (const o of shown) o.visible = false;
-      draw.apply(this.mesh, a);
-      for (const o of shown) o.visible = true;
+      if (this.frameCount++ % 2 === 1) return;
+      const hidden = [];
+      for (const o of floor) {
+        if (o.visible) { o.visible = false; hidden.push(o); }
+      }
+      scene.traverse((o) => {
+        if (!o.visible) return;
+        if (o.userData?.noReflect || o.name === 'ambient-life' || o.name === 'active-turn-halo' || o.name?.startsWith('weather-')) {
+          o.visible = false;
+          hidden.push(o);
+        }
+      });
+      draw.apply(this.mesh, [r, scene, ...rest]);
+      for (const o of hidden) o.visible = true;
     };
     parent.add(this.mesh);
   }
@@ -106,6 +118,7 @@ export class WaterMirror {
   /** Each frame: `fogAt(x, z)` is that tile's fog (0 unseen .. 1 in sight). */
   tick(t, fogAt, fogDirty = true) {
     this.fresh = true;
+    if (fogDirty) this.frameCount = 0; // force fresh reflection when visibility changes
     if (!calm()) this.mesh.material.uniforms.time.value = t;
     if (!fogDirty && this.fogSynced) return;
     this.fogSynced = !fogDirty;

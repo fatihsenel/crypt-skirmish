@@ -14,6 +14,7 @@ import { connectedTiles, breakableOn, ELECTRIFY_DAMAGE, IGNITE_DAMAGE, WEB_BURN_
 import { activeTalentsFor } from './talents.js';
 import { rollChaosEvent } from './chaosRace.js';
 import { activeArtifactSets } from './artifactSets.js';
+import { initStaggerUnits, pickCrystalSpots } from './stagger.js';
 
 // Kept apart (elites.js) so the title's code doesn't carry the rules engine.
 export { RULES, ELITE_TRAITS, ELITE_REGEN, ELITE_BARBS, eliteTrait };
@@ -508,6 +509,16 @@ export class Game extends Spellcasting {
         }
       }
     }
+    // Rules 26: Poise / Stagger Break bars & interactive Campaign Boss Phylactery Crystals.
+    if (this.rules >= 26) {
+      initStaggerUnits(this.units, Object.keys(BOSS_PHASE));
+      const boss = this.units.find((u) => u.alive && u.team === 'monsters' && u.boss);
+      if (boss && !this.hasActivePhylactery() && !String(this.levelId ?? '').startsWith('puzzle:')) {
+        for (const spot of pickCrystalSpots(this.grid, this.units, boss, 2)) {
+          this.grid.props.set(key(spot.x, spot.z), { x: spot.x, z: spot.z, kind: 'phylactery', campaignCrystal: true, cover: 'half', used: false });
+        }
+      }
+    }
     // Rules 16: Cursed Pacts that alter hero stats or slots at fight start.
     if (this.rules >= 16 && this.pacts.size) {
       for (const u of this.units) {
@@ -727,8 +738,9 @@ export class Game extends Spellcasting {
       if (unit.calling === 'runesmith') r25Ac += 1;
       if (unit.team === 'heroes' && this.units?.some((a) => a !== unit && a.alive && a.hp > 0 && a.team === 'heroes' && a.calling === 'battleChanter' && gridDistance(a, unit) <= 1)) r25Ac += 1;
     }
+    const crystalAc = this?.rules >= 26 && unit.boss && unit.team === 'monsters' && this.hasCampaignCrystal?.() ? 2 : 0;
     return base + (unit.acBonus ?? 0) + (unit.shielded ? 5 : 0) + (unit.faithFrom ? 2 : 0)
-      + (this?.bulwarked(unit) ? 1 : 0) + (this?.bondedGuard(unit) ? 1 : 0) + pact + talent + runeAc + setAc + wallAc + tetherAc + r25Ac; // (`this` null: out of a fight, unitCard.js)
+      + (this?.bulwarked(unit) ? 1 : 0) + (this?.bondedGuard(unit) ? 1 : 0) + pact + talent + runeAc + setAc + wallAc + tetherAc + r25Ac + crystalAc; // (`this` null: out of a fight, unitCard.js)
   }
 
   /** Rules 24: adjacent awake armored monster allies form a Shield Wall (+2 AC). */
@@ -1359,6 +1371,12 @@ export class Game extends Spellcasting {
       else this.paralyze(u);
     }
     if (this.has(u, 'stunned') || this.has(u, 'petrified')) this.paralyze(u); // no save: it wears off as this turn ends
+    if (this.rules >= 26 && u.alive && u.staggered > 0) {
+      this.paralyze(u);
+      u.staggered--;
+      u.poise = u.maxPoise ?? 0;
+      this.emit('staggerRecover', { unit: u });
+    }
     if (u.recklessBrute && u.alive) u.reckless = true; // a minotaur: Reckless every turn
     u.startMoves = u.movesLeft; // what a Charge measures its run from (after standing up)
     if (u.grappledBy) this.struggle(u);
@@ -1619,6 +1637,9 @@ export class Game extends Spellcasting {
     if (this.rules >= 21 && target.boss && target.team === 'monsters' && amount > 0 && this.cause !== 'Phylactery Backlash' && this.hasActivePhylactery()) {
       amount = Math.max(1, Math.floor(amount * 0.5));
     }
+    if (this.rules >= 26 && target.staggered > 0 && amount > 0) {
+      amount = Math.round(amount * 1.5);
+    }
     if (this.rules >= 16 && this.pacts?.size && amount > 0) {
       if (target.team === 'heroes' && source?.team === 'monsters') {
         if (this.pacts.has('glassCannon')) amount += 1;
@@ -1682,6 +1703,9 @@ export class Game extends Spellcasting {
     if (before > target.hp) {
       const hurt = (this.hurtBy[this.round] ??= { heroes: 0, monsters: 0 });
       hurt[target.team] = (hurt[target.team] ?? 0) + before - target.hp;
+      if (this.rules >= 26 && target.hp > 0 && target.alive && source?.team === 'heroes') {
+        this.chipPoise(target, this.blow?.crit ? 2 : 1, source, this.blow?.crit ? 'crit' : 'hit');
+      }
     }
     if (target.team === 'heroes' && !target.servant && before > target.hp) {
       const down = target.hp <= 0 && target.alive;
@@ -2812,6 +2836,11 @@ export class Game extends Spellcasting {
       const backlash = bosses.length ? rollExpr('3d6', { rng: this.rng }) : null;
       const result = { ok: true, kind: 'shrine', shrine: 'phylactery', unit, x, z, remaining: left, backlash, bosses };
       this.emit('shrine', result);
+      if (this.rules >= 26) {
+        for (const b of this.units.filter((u) => u.alive && u.team === 'monsters' && u.boss)) {
+          this.chipPoise(b, 2, unit, 'phylactery');
+        }
+      }
       if (backlash) {
         this.cause = 'Phylactery Backlash';
         this.via = 'arcane';
@@ -4298,6 +4327,20 @@ export class Game extends Spellcasting {
     this.emit('weather', { weather: this.weather });
   }
 
+  /** Rules 26: chip a monster's Poise bar; reaching 0 triggers STAGGERED (+50% dmg & skipped turn). */
+  chipPoise(target, amount, source = null, reason = 'hit') {
+    if (this.rules < 26 || !target?.alive || target.team !== 'monsters' || !(target.maxPoise > 0) || target.staggered > 0 || amount <= 0) return false;
+    target.poise = Math.max(0, (target.poise ?? target.maxPoise) - amount);
+    this.emit('poise', { unit: target, amount, poise: target.poise, maxPoise: target.maxPoise, source, reason });
+    if (target.poise <= 0) {
+      target.staggered = 1;
+      this.addMomentum(15, 'stagger');
+      this.emit('stagger', { unit: target, source, reason });
+      return true;
+    }
+    return false;
+  }
+
   /** Rules 19: charge Party Momentum (0..100) for 2-Hero Synchro Bursts. */
   addMomentum(amount, why = '') {
     if (this.rules < 19 || amount <= 0) return this.momentum;
@@ -4471,10 +4514,17 @@ export class Game extends Spellcasting {
     return ev;
   }
 
-  /** Rules 21: true while any unshattered Mythic Raid Phylactery Pillar shields the bosses. */
+  /** Rules 21: true while any unshattered Mythic Raid Phylactery Pillar shields the bosses (50% DR). */
   hasActivePhylactery() {
     if (this.rules < 21) return false;
-    for (const p of this.grid.props.values()) if (p.kind === 'phylactery' && !p.used) return true;
+    for (const p of this.grid.props.values()) if (p.kind === 'phylactery' && !p.used && !p.campaignCrystal) return true;
+    return false;
+  }
+
+  /** Rules 26: true while any unshattered Campaign Boss Phylactery Crystal grants +2 AC Ward. */
+  hasCampaignCrystal() {
+    if (this.rules < 26) return false;
+    for (const p of this.grid.props.values()) if (p.kind === 'phylactery' && !p.used && p.campaignCrystal) return true;
     return false;
   }
 
@@ -5016,6 +5066,9 @@ export class Game extends Spellcasting {
         this.addMomentum(10, 'shieldBreak');
         this.emit('formationBreak', { kind: 'shieldWall', unit: target, by: attacker });
       }
+    }
+    if (this.rules >= 26 && result.success && attacker.team === 'heroes' && target.alive) {
+      this.chipPoise(target, 2, attacker, 'shove');
     }
     return result;
   }

@@ -76,7 +76,7 @@ import { loadSettings, saveSettings, SPEEDS } from './game/settings.js';
 import { SettingsPanel } from './ui/settings.js';
 import { mountSaveBackup, mountFullscreen, mountItchNote } from './ui/screenTools.js';
 import { voices } from './audio/voices.js';
-import { hush } from './render/speechBubble.js';
+import { hush, speak } from './render/speechBubble.js';
 import { banter, SPEECH } from './speech.js';
 import { tips } from './ui/tips.js';
 import { pickTip } from './ui/tipList.js';
@@ -1271,11 +1271,49 @@ const refreshMinimap = () => { if (minimap && game && board) minimap.render(game
       ev.preventDefault();
       btn.click();
     });
+
+    // Item 4: Dynamic 3D Action Cam & Slow-Mo Kill-Cam Director toggle button (0 bytes on title).
+    const camBtn = document.createElement('button');
+    camBtn.id = 'action-cam-toggle';
+    camBtn.type = 'button';
+    const initCamOn = (() => { try { return localStorage.getItem('crypt-skirmish:action-cam') !== '0'; } catch { return true; } })();
+    camBtn.setAttribute('aria-pressed', String(initCamOn));
+    camBtn.dataset.tip = 'Action Cam';
+    camBtn.dataset.desc = 'Toggle dramatic slow-mo close-ups on crits, staggers & kills';
+    camBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Cam</span>';
+    camBtn.addEventListener('click', async () => {
+      sfx.ui();
+      const m = await import('./render/actionCam.js');
+      const next = m.setActionCamOn(!m.isActionCamOn());
+      camBtn.setAttribute('aria-pressed', String(next));
+      if (!next) actionCam?.cancel();
+      hud.toast(next ? '🎥 Action Cam enabled' : '🎥 Action Cam off');
+    });
+    btn.after(camBtn);
+
+    // Item 6: Co-op & Solo Tactical Ping Wheel, 3D Arrows & Hero Emote button (key B, 0 bytes on title).
+    const pingBtn = document.createElement('button');
+    pingBtn.id = 'ping-toggle';
+    pingBtn.type = 'button';
+    pingBtn.dataset.tip = 'Tactical ping & emotes';
+    pingBtn.dataset.desc = 'Draw 3D planning arrow or pop a hero emote bubble';
+    pingBtn.dataset.key = 'B';
+    pingBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Ping</span>';
+    pingBtn.addEventListener('click', () => openTacticalPingWheel(pingBtn));
+    camBtn.after(pingBtn);
+
+    window.addEventListener('keydown', (ev) => {
+      if (ev.key?.toLowerCase() !== 'b' || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      if (!game || game.over || camp.open || document.querySelector('.overlay:not([hidden])')) return;
+      ev.preventDefault();
+      openTacticalPingWheel(pingBtn);
+    });
   }
-  // Inject Elemental Combos quick reference + G shortcut into Controls panel (0 bytes on title).
+  // Inject Elemental Combos quick reference + G / B shortcuts into Controls panel (0 bytes on title).
   const helpGrid = document.querySelector('#help .help-mouse .help-grid');
   if (helpGrid && !helpGrid.querySelector('[data-mm-key]')) {
-    helpGrid.insertAdjacentHTML('beforeend', '<li data-mm-key><kbd>G</kbd>Tactical map</li>');
+    helpGrid.insertAdjacentHTML('beforeend', '<li data-mm-key><kbd>G</kbd>Tactical map</li><li><kbd>B</kbd>Ping &amp; emotes</li>');
   }
   const helpBody = document.querySelector('#help .help-body');
   if (helpBody && !helpBody.querySelector('.help-combos')) {
@@ -1418,6 +1456,60 @@ async function startGauntlet(opener = null, fresh = false, variant = 'gauntlet',
 
   if (gauntlet.phase === 'fight') return launchRoom();
   showDraft(opener);
+}
+
+/** Lazy-loaded Dynamic 3D Action Cam controller (render/actionCam.js). */
+let actionCam = null;
+function triggerActionCam(opts) {
+  if (!game || camp.open || photo?.active) return;
+  import('./render/actionCam.js').then((m) => {
+    actionCam ??= m.createActionCam({ stage, photo: () => photo?.active });
+    actionCam.trigger(opts);
+  }).catch(() => {});
+}
+
+/** Open the Tactical Ping Wheel & Emote Quick-Chat (works both in Co-op and Solo). */
+function openTacticalPingWheel(opener = null) {
+  if (!game || game.over || camp.open) return;
+  sfx.ui();
+  const hero = (game.current?.team === 'heroes' && game.current.alive)
+    ? game.current
+    : game.living('heroes')[0] ?? null;
+  const foe = game.living('monsters').find((m) => !unseen(m)) ?? null;
+  const target = hovered ?? (foe ? { x: foe.x, z: foe.z } : hero ? { x: hero.x, z: hero.z } : { x: 1, z: 1 });
+  import('./ui/pingWheel.js').then((m) => m.openPingWheel({
+    opener,
+    target,
+    heroName: hero?.name ?? 'Hero',
+    coop: Boolean(coop && !coop.link.watch),
+    onPing: (kind) => {
+      sfx.ui();
+      const extra = hero ? { fromX: hero.x, fromZ: hero.z } : {};
+      if (coop && !coop.link.watch) {
+        coop.link.beacon(target.x, target.z, kind, extra);
+      } else {
+        import('./render/pings.js').then((p) => p.showPing(stage, {
+          x: target.x, z: target.z, kind, name: hero?.name ?? '', ...extra,
+        }, floatText)).catch(() => {});
+      }
+      hud.log(`📡 <b>${hero?.name ?? 'Party'}</b> signals <b>${kind.toUpperCase()}</b> at (${target.x}, ${target.z}).`, 'sys');
+    },
+    onEmote: (text) => {
+      sfx.ui();
+      if (hero) {
+        const v = view(hero);
+        if (v) speak(v, text);
+        hud.log(`💬 <b class="heroes">${hero.name}</b>: "${text}"`, 'info');
+        if (coop && !coop.link.watch) {
+          coop.link.beacon(hero.x, hero.z, 'emote', { emote: text });
+        } else {
+          import('./render/pings.js').then((p) => p.showPing(stage, {
+            x: hero.x, z: hero.z, kind: 'emote', name: hero.name, emote: text,
+          }, null)).catch(() => {});
+        }
+      }
+    },
+  }));
 }
 
 /** From a daily crypt back to the title screen, with the empty dungeon behind it. */
@@ -2190,6 +2282,7 @@ function startFight(resume, watch = null) {
           }).catch(() => {});
           hud.log(`${meta?.icon ?? '⚡'} SYNCHRO BURST: ${meta?.name ?? id}!`, 'hit');
           floatText(stage.scene, game.current.x, 2.0, game.current.z, `${meta?.icon ?? '⚡'} ${meta?.name ?? id}!`, meta?.color ?? '#f0cf7b');
+          triggerActionCam({ x: game.current.x, z: game.current.z, label: `${meta?.icon ?? '⚡'} ${meta?.name ?? id}`, accent: meta?.color ?? '#c084fc', slowMo: 0.35, holdMs: 560 });
           syncStatus();
           refresh();
           checkGameOver();
@@ -2282,6 +2375,7 @@ function startFight(resume, watch = null) {
         fx.spawnShockwave(stage, { x: r.target.x, z: r.target.z, color: 0xf0cf7b, maxRadius: 1.9, duration: 420 });
       }).catch(() => {});
       import('./render/d20Crit.js').then((d) => d.showD20Roll({ value: 20, label: 'NAT 20 CRIT!', color: 0xd9a441 })).catch(() => {});
+      if (r.target) triggerActionCam({ x: r.target.x, z: r.target.z, label: '🎲 NAT 20 CRITICAL!', accent: '#f0cf7b', slowMo: 0.38, holdMs: 440 });
     } else if (r.fumble) {
       import('./render/d20Crit.js').then((d) => d.showD20Roll({ value: 1, label: 'NAT 1 FUMBLE!', color: 0xdc2626 })).catch(() => {});
     }
@@ -2546,6 +2640,7 @@ function startFight(resume, watch = null) {
     stage.shake(0.28, 420);
     stage.punch(0.9, 480);
     stage.hitStop(70);
+    triggerActionCam({ x: r.unit.x, z: r.unit.z, label: `🔥 ${r.unit.name}: PHASE II`, accent: '#ff5c77', slowMo: 0.42, holdMs: 540 });
     keepInView(r.unit);
     const v = view(r.unit);
     v?.flashElite();
@@ -2706,6 +2801,15 @@ function startFight(resume, watch = null) {
         v.playElectrifyVfx(stage.scene, [{ x: r.x, z: r.z }, ...r.saves.map((s) => ({ x: s.unit.x, z: s.unit.z }))]);
         v.showComboBanner('⚡ OBELISK DISCHARGED!', 'electrify');
       }).catch(() => {});
+    } else if (r.shrine === 'phylactery') {
+      sfx.formationBreak();
+      board.smashProp?.(r.x, r.z);
+      stage.punch(1.1, 420);
+      hud.log(`${r.unit.name} shatters a <b>Phylactery Crystal</b>!${r.remaining === 0 ? ' Boss ward broken — <b>3d6 backlash</b>!' : ` (${r.remaining} remaining)`}`, 'spell');
+      floatText(stage.scene, { x: r.x, z: r.z }, r.remaining === 0 ? '💎 WARD BROKEN!' : '💎 CRYSTAL SHATTERED!', 'crit');
+      triggerActionCam({ x: r.x, z: r.z, label: r.remaining === 0 ? '💎 BOSS WARD SHATTERED!' : '💎 PHYLACTERY CRACKED!', accent: '#34d399', slowMo: 0.38, holdMs: 520 });
+      import('./render/cinematicFx.js').then((fx) => fx.spawnShockwave(stage, { x: r.x, z: r.z, y: 0.2 + liftAt(r.x, r.z), color: 0x10b981, maxRadius: 3.0 })).catch(() => {});
+      syncStatus();
     } else {
       sfx.pactSeal();
       hud.log(`${r.unit.name} offers ${r.cost} HP at the <b>Blood Shrine</b> for ${r.restored}!`, 'spell');
@@ -2794,9 +2898,33 @@ function startFight(resume, watch = null) {
     }
     syncStatus();
   });
+  game.on('poise', (r) => {
+    if (!unseen(r.unit)) view(r.unit)?.updateStatus();
+  });
+  game.on('stagger', (r) => {
+    sfx.formationBreak();
+    stage.punch(1.15, 420);
+    stage.hitStop(70);
+    hud.log(`⚡ <b>STAGGER BREAK!</b> <span class="monsters" data-unit="${r.unit.id}">${r.unit.name}</span> is exposed (+50% damage & skips next turn, +15% Momentum)!`, 'crit');
+    if (!unseen(r.unit)) {
+      floatText(stage.scene, r.unit, '⚡ STAGGERED! +50% DMG', 'crit');
+      view(r.unit)?.updateStatus();
+      import('./render/cinematicFx.js').then((fx) => fx.spawnShockwave(stage, {
+        x: r.unit.x, z: r.unit.z, y: 0.16 + liftAt(r.unit.x, r.unit.z), color: 0xf59e0b, maxRadius: 2.6,
+      })).catch(() => {});
+      triggerActionCam({ x: r.unit.x, z: r.unit.z, label: '⚡ STAGGER BREAK!', accent: '#f59e0b', slowMo: 0.36, holdMs: 520 });
+    }
+  });
+  game.on('staggerRecover', (r) => {
+    if (!unseen(r.unit)) {
+      view(r.unit)?.updateStatus();
+      hud.log(`<span class="monsters" data-unit="${r.unit.id}">${r.unit.name}</span> loses its turn recovering its poise.`, 'sys');
+    }
+  });
   game.on('overkill', (r) => {
     tacticalStats.overkills++;
     sfx.overkill();
+    if (!unseen(r.target)) triggerActionCam({ x: r.target.x, z: r.target.z, label: '💀 OVERKILL CLEAVE!', accent: '#ff5c77', slowMo: 0.38, holdMs: 460 });
     const spillNote = r.spill ? `, spilling <b>${r.roll.total}</b> dmg to ${r.spill.name}` : '';
     const strideNote = r.stride ? ', +10 ft stride' : '';
     hud.log(`<b class="heroes">${r.source.name}</b> unleashes an <b>Overkill Cleave</b> (+${r.overkill} overkill, +10 Momentum${strideNote}${spillNote})!`, 'sys');
@@ -3906,12 +4034,18 @@ mountReplayTheater({
   },
 });
 
-stage.tickers.add((dt) => {
+let _lastHaloKey = '';
+stage.tickers.add((_t, dt) => {
   if (weatherVfx) weatherVfx.tick(dt);
   if (companionVfx) companionVfx.tick(dt);
   if (turnHalo) {
-    if (game?.current && !game.over) turnHalo.focus(game.current, liftAt(game.current.x, game.current.z));
-    else turnHalo.focus(null);
+    const cur = game?.current && !game.over ? game.current : null;
+    const hKey = cur ? `${cur.id}:${cur.x},${cur.z}:${cur.alive}` : '';
+    if (hKey !== _lastHaloKey) {
+      _lastHaloKey = hKey;
+      if (cur) turnHalo.focus(cur, liftAt(cur.x, cur.z));
+      else turnHalo.focus(null);
+    }
     turnHalo.tick(dt);
   }
   if (ambientLife) ambientLife.tick(dt);
@@ -3975,7 +4109,12 @@ const lobby = new CoopLobby({
   onBeacon: (link, msg) => {
     if (!game || !board || !game.grid.inBounds(msg.x, msg.z)) return;
     sfx.ui();
-    import('./render/pings.js').then((m) => m.showPing(stage, msg, floatText)).catch(() => {});
+    if (msg.emote) {
+      const speaker = game.units.find((u) => u.alive && u.x === msg.x && u.z === msg.z) ?? null;
+      if (speaker && view(speaker)) speak(view(speaker), msg.emote);
+      hud.log(`💬 <b>${msg.name || speaker?.name || 'Ally'}</b>: "${msg.emote}"`, 'info');
+    }
+    import('./render/pings.js').then((m) => m.showPing(stage, msg, msg.emote ? null : floatText)).catch(() => {});
   },
 });
 lobby.bar.addEventListener('click', () => lobby.show(lobby.bar));

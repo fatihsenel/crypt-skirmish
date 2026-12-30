@@ -169,8 +169,8 @@ export class CoopLink {
   /** Send a hero's command for place `at` of this fight's log. */
   command(cmd, at) { return this.send({ t: 'cmd', g: this.game, at, cmd }); }
 
-  /** Broadcast a tactical ping beacon on tile (x, z) to everyone in the room. */
-  beacon(x, z, kind = 'move') { return this.send({ t: 'beacon', x, z, kind }); }
+  /** Broadcast a tactical ping beacon (with optional planning arrow & emote) to everyone in the room. */
+  beacon(x, z, kind = 'move', extra = {}) { return this.send({ t: 'beacon', x, z, kind, ...extra }); }
 
   /**
    * The command at place `at` of fight `game`, once it's here; null if that fight is over
