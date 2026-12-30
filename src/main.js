@@ -29,6 +29,7 @@ import { grantSeasonXp } from './game/seasonPass.js';
 import { loadCallings } from './game/callings.js';
 import { availableDuoUltimates, executeDuoUltimate, gainDuoBond } from './game/duoBonds.js';
 import { chooseGambitStep, loadGambits } from './game/gambits.js';
+import { applyFusionPassives } from './game/relicFusion.js';
 import { consumePendingEventBoon } from './game/cryptEvents.js';
 import { getActiveNemesis, applyNemesisToFight, promoteNemesisFromFight, claimNemesisVengeance } from './game/nemesis.js';
 import { scoreDailyDungeon, recordDailyDungeonRun } from './game/dailyDungeon.js';
@@ -950,6 +951,18 @@ function openGambitsModal(opener = null) {
   import('./ui/gambits.js').then((m) => m.openGambitsModal({ opener }));
 }
 
+/** Open the lazy-loaded Relic Fusion & Cursed Tarot Alchemy Table modal. */
+function openRelicFusionModal(opener = null) {
+  sfx.ui();
+  import('./ui/relicFusion.js').then((m) => m.openRelicFusionModal({
+    opener,
+    onFused: (recipe) => {
+      sfx.pactSeal();
+      hud.toast(`⚗ Forged ${recipe.icon} ${recipe.name}!`, 'news');
+    },
+  }));
+}
+
 /** Launch a Custom Dungeon Forge blueprint (local playtest or Community Gallery map). */
 async function launchForgeBlueprint(bp, communityMap = null) {
   const { blueprintToLevel } = await import('./game/dungeonForge.js');
@@ -1219,6 +1232,13 @@ function openSpireModal(opener = null) {
         desc: 'Auto-turn AI rules',
         svg: '<path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.51.4 1.05.71 1.63.94l.36 2.54c.05.24.25.42.5.42h3.84c.25 0 .45-.18.5-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/>',
         open: (el) => openGambitsModal(el),
+      },
+      {
+        id: 'camp-alchemy',
+        title: 'Alchemy',
+        desc: 'Relic & Tarot fusion',
+        svg: '<path d="M9 3h6v2h-1v4.2l4.8 7.8A2 2 0 0 1 17.1 20H6.9a2 2 0 0 1-1.7-3l4.8-7.8V5H9V3zm2 7.2L7.5 16h9L13 10.2V5h-2v5.2z"/>',
+        open: (el) => openRelicFusionModal(el),
       },
     ];
 
@@ -2258,6 +2278,7 @@ function startFight(resume, watch = null) {
   if (activeGhost && nodeId === 'trials') applyGhostOpponent(game, activeGhost);
   if (activeRaid && nodeId === activeRaid.arena.id) applyMythicRaid(game, activeRaid);
   if (activePuzzle && activePuzzleApply && nodeId === activePuzzleLevel?.id) activePuzzleApply(game, activePuzzle);
+  const fusedActive = !from && rules >= 27 && !activePuzzle ? applyFusionPassives(game).applied : [];
   if (!from && rules >= 25 && !activeRaid && !activeGhost && !activeDailyDungeon && !activePuzzle) {
     const rival = getActiveNemesis();
     if (rival) {
@@ -2370,6 +2391,8 @@ function startFight(resume, watch = null) {
     }
   });
   game.on('shatter', ({ x, z, hits }) => {
+    board?.removeProp(x, z);
+    board?.addRubble([{ x, z }]);
     stage.punch(1.0, 320);
     import('./render/cinematicFx.js').then((fx) => {
       fx.spawnShockwave(stage, { x, z, color: 0xd4c39a, maxRadius: 2.2, duration: 460 });
@@ -2377,6 +2400,32 @@ function startFight(resume, watch = null) {
     }).catch(() => {});
     hud.log(`🪨 Stone column shatters into rubble!${hits?.length ? ` (${hits.length} caught in blast)` : ''}`, 'hit');
     floatText(stage.scene, x, 1.5, z, '🪨 SHATTER!', '#f0cf7b');
+  });
+  game.on('crater', ({ x, z }) => {
+    board?.addCrater(x, z);
+    hud.log('💥 <b>Blast Crater</b> carved into the dungeon floor (difficult terrain)!', 'sys');
+  });
+  game.on('bridgeCollapse', ({ x, z, victim, saved, escapedTo }) => {
+    board?.collapseTile(x, z);
+    board?.setFragileBridges(game.bridges);
+    stage.shake(0.32, 460);
+    stage.punch(1.15, 420);
+    sfx.at({ x, z }, () => sfx.fall());
+    import('./render/cinematicFx.js').then((fx) => {
+      fx.spawnShockwave(stage, { x, z, color: 0xff6b35, maxRadius: 2.6, duration: 520 });
+    }).catch(() => {});
+    floatText(stage.scene, x, 1.7, z, '🌉 COLLAPSED!', '#ff8a3d');
+    if (victim) {
+      view(victim)?.sync(victim);
+      if (saved && escapedTo) {
+        hud.log(`🌉 <b>BRIDGE COLLAPSE!</b> ${victim.name} leaps clear to safety (DC 14 DEX save)!`, 'sys');
+      } else {
+        hud.log(`🌉 <b>BRIDGE COLLAPSE!</b> ${victim.name} plummets into the abyss!`, 'crit');
+        view(victim)?.die?.();
+      }
+    } else {
+      hud.log('🌉 <b>BRIDGE COLLAPSE!</b> The fragile span crumbles into a chasm!', 'sys');
+    }
   });
   game.on('chaos', ({ event }) => {
     sfx.pactSeal();
@@ -2548,6 +2597,11 @@ function startFight(resume, watch = null) {
   board.addRubble([...game.rubble].map((k) => { const [x, z] = k.split(',').map(Number); return { x, z }; }));
   board.setGrease(game.grease.keys());
   board.setFog(game.fogTiles());
+  board.setFragileBridges(game.bridges);
+  for (const k of game.craters ?? []) {
+    const [cx, cz] = k.split(',').map(Number);
+    board.addCrater(cx, cz);
+  }
   if (daily && !watch) {
     const targetBoard = board;
     const echoTicket = fightTicket;
@@ -2609,6 +2663,9 @@ function startFight(resume, watch = null) {
   hud.commands = (u) => commanded(u); // a hero, or in Versus an aware monster
   hud.reset();
   hud.levelIntro(level, party.F.level);
+  if (fusedActive.length) {
+    hud.log(`⚗ <b>ALCHEMY ACTIVE:</b> ${fusedActive.map((r) => `${r.icon} ${r.name}`).join(' · ')}`, 'sys');
+  }
   if (activePuzzle) {
     hud.log(`♟ <b>Trial #${activePuzzle.number}: ${activePuzzle.title}</b> — ${activePuzzle.mechanic} (Par ${activePuzzle.par})`, 'sys');
     hud.log(`💡 ${activePuzzle.hint}`, 'info');

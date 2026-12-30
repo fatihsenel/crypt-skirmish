@@ -932,6 +932,8 @@ export class Board {
     this.fogPuffs = new THREE.Group();
     this.group.add(this.fogPuffs);
     this.rubbleTiles = new Set();
+    this.craterTiles = new Set();
+    this.bridgeLayer = new TileLayer(this.group, stripes(0xf59e0b, 0.78, 3.2, 'cracks'), 0.96, 0.0112); // rules 27: collapsible chasm bridges
     // The figure a name in the combat log points at (hovered or clicked), over everything.
     this.spot = new TileLayer(this.group, overlay(0xffc93c, 0.7), 0.98, 0.018);
     // Where a foe out of sight was last heard (main.js): faint rings, over the fog.
@@ -1192,6 +1194,66 @@ export class Board {
       this.addToCell(x, z, g);
     }
     this.fogDirty = true;
+  }
+
+  /** Rules 27: highlight collapsible chasm-edge bridge tiles with amber fracture cracks. */
+  setFragileBridges(keys) {
+    const tiles = [];
+    for (const k of keys ?? []) {
+      const [x, z] = String(k).split(',').map(Number);
+      if (Number.isFinite(x) && Number.isFinite(z)) tiles.push({ x, z });
+    }
+    this.bridgeLayer.set(tiles);
+    keepAwake(160);
+  }
+
+  /** Rules 27: collapse a bridge or floor tile into an abyssal chasm mid-fight. */
+  collapseTile(x, z) {
+    const k = key(x, z);
+    this.cracks.delete(k);
+    this.removeProp(x, z);
+    const cell = this.cells.get(k);
+    for (const o of cell?.objects ?? []) o.visible = false;
+    for (const e of cell?.insts ?? []) this.hideInst(e);
+    this.addShaft(x, z);
+    this.fogDirty = true;
+    keepAwake(280);
+  }
+
+  /** Rules 27: render a scorched 3D blast crater (charred pit + jagged stone rim + ember glow). */
+  addCrater(x, z) {
+    const k = key(x, z);
+    if (this.craterTiles.has(k)) return;
+    this.craterTiles.add(k);
+    const y = liftAt(x, z);
+    const g = new THREE.Group();
+    const pit = new THREE.Mesh(
+      new THREE.CircleGeometry(0.42, 14),
+      new THREE.MeshBasicMaterial({ color: 0x110c0a, transparent: true, opacity: 0.92, depthWrite: false }),
+    );
+    pit.rotation.x = -Math.PI / 2;
+    pit.position.y = 0.015;
+    g.add(pit);
+    const ember = new THREE.Mesh(
+      new THREE.RingGeometry(0.14, 0.34, 14),
+      new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.42, depthWrite: false }),
+    );
+    ember.rotation.x = -Math.PI / 2;
+    ember.position.y = 0.017;
+    g.add(ember);
+    const rimMat = mat(0x463d36, { roughness: 1 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + ((x * 3 + z * 5) % 5) * 0.2;
+      const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08 + (i % 2) * 0.025, 0), rimMat);
+      chunk.position.set(Math.cos(a) * 0.38, 0.045, Math.sin(a) * 0.38);
+      chunk.rotation.set(a, a * 1.7, 0);
+      g.add(chunk);
+    }
+    g.position.set(x, y, z);
+    this.group.add(g);
+    this.addToCell(x, z, g);
+    this.fogDirty = true;
+    keepAwake(200);
   }
 
   /** Rules 16: highlight tiles that will chain-react from an elemental spell or brazier preview, with optional floating badge. */
@@ -2960,7 +3022,7 @@ export class Board {
       for (const m of mats) if (m && !m.userData?.shared) m.dispose();
     });
     for (const m of this.instMeshes) m.dispose();
-    for (const l of [...this.layers, this.threatMelee, this.threatRanged, this.threatFar, this.spot, this.heard, this.ice, this.fire, this.caltrops, this.cracksAbove, this.grease, this.blackIce]) {
+    for (const l of [...this.layers, this.threatMelee, this.threatRanged, this.threatFar, this.spot, this.heard, this.ice, this.fire, this.caltrops, this.cracksAbove, this.grease, this.blackIce, this.bridgeLayer]) {
       l.geometry.dispose();
       l.mesh?.dispose();
     }

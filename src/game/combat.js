@@ -15,6 +15,7 @@ import { activeTalentsFor } from './talents.js';
 import { rollChaosEvent } from './chaosRace.js';
 import { activeArtifactSets } from './artifactSets.js';
 import { initStaggerUnits, pickCrystalSpots } from './stagger.js';
+import { BRIDGE_COLLAPSE_DC, pickFragileBridges, safeEscapeTile } from './destructible.js';
 
 // Kept apart (elites.js) so the title's code doesn't carry the rules engine.
 export { RULES, ELITE_TRAITS, ELITE_REGEN, ELITE_BARBS, eliteTrait };
@@ -248,6 +249,8 @@ export class Game extends Spellcasting {
     // Rules 10: pit traps, cracked ceilings, the room's later monsters and its scrolls in chests.
     this.ceilings = new Map(); // key -> {x, z, fallen}
     this.rubble = new Set();   // keys of fallen ceilings' tiles (difficult terrain)
+    this.craters = new Set();  // rules 27: scorched blast craters (also difficult terrain)
+    this.bridges = new Set();  // rules 27: collapsible bridge / chasm-edge walkway keys
     this.grease = new Map();   // key -> the DC of the Grease spread there (difficult, slippery)
     // Act six: black ice, difficult and slippery like Grease (ICE_DC) for good, except to a
     // creature with `icewalk`. Only act six's rooms have it, so no older fight changes.
@@ -519,6 +522,10 @@ export class Game extends Spellcasting {
         }
       }
     }
+    // Rules 27: Destructible Arenas — mark collapsible chasm bridges & fragile walkways.
+    if (this.rules >= 27) {
+      for (const k of pickFragileBridges(this.grid, this.units, 4)) this.bridges.add(k);
+    }
     // Rules 16: Cursed Pacts that alter hero stats or slots at fight start.
     if (this.rules >= 16 && this.pacts.size) {
       for (const u of this.units) {
@@ -713,7 +720,8 @@ export class Game extends Spellcasting {
       if (unit.team === 'heroes' && this.units?.some((a) => a !== unit && a.alive && a.hp > 0 && a.team === 'heroes' && a.calling === 'battleChanter' && gridDistance(a, unit) <= 1)) r25Dmg += 1;
       if (unit.nemesis?.traitId === 'bloodiedFury' && unit.hp * 2 <= unit.maxHp) r25Dmg += 3;
     }
-    return abilityMod(unit.stats[attack.stat]) + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + dueling + ogre + rage + pact + chainRes + runeDmg + weatherDmg + setDmg + tetherDmg + r25Dmg;
+    const fusionDmg = unit.team === 'heroes' ? (unit.fusionDmgBonus ?? 0) : 0;
+    return abilityMod(unit.stats[attack.stat]) + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + dueling + ogre + rage + pact + chainRes + runeDmg + weatherDmg + setDmg + tetherDmg + r25Dmg + fusionDmg;
   }
 
   acOf(unit) {
@@ -2916,9 +2924,17 @@ export class Game extends Spellcasting {
     return ev;
   }
 
-  /** Rules 16: heavy AoE blasts shatter barrels, crates, and detonate powder kegs in the area. */
+  /** Rules 16/27: heavy AoE blasts shatter barrels, crates, stone columns, collapse bridges & carve blast craters. */
   blastProps(caster, tiles) {
     if (this.rules < 16 || !tiles?.length) return null;
+    if (this.rules >= 27) {
+      for (const t of tiles) {
+        if (this.grid.props.get(key(t.x, t.z))?.kind === 'column') this.shatterColumn(t.x, t.z, caster);
+        if (this.bridges.has(key(t.x, t.z))) this.collapseBridge(t.x, t.z, caster);
+      }
+      const center = tiles[0];
+      if (center) this.carveCrater(center.x, center.z, caster);
+    }
     const props = breakableOn(this.grid.props, tiles);
     if (!props.length) return null;
     const plain = [];
@@ -2932,6 +2948,54 @@ export class Game extends Spellcasting {
     if (!plain.length) return null;
     const ev = { kind: 'blastProps', caster, props: plain };
     this.emit('elemental', ev);
+    return ev;
+  }
+
+  /** Rules 27: carve a persistent scorched blast crater (difficult terrain) at (x, z). */
+  carveCrater(x, z, source = null) {
+    if (this.rules < 27) return null;
+    const k = key(x, z);
+    if (!this.grid.inBounds(x, z) || this.grid.isSolid(x, z) || this.grid.chasms.has(k) || this.grid.doors.has(k) || this.grid.links.has(k) || this.grid.water.has(k)) return null;
+    if (this.craters.has(k)) return null;
+    this.craters.add(k);
+    this.rubble.add(k);
+    const ev = { x, z, source };
+    this.emit('crater', ev);
+    return ev;
+  }
+
+  /** Rules 27: collapse a fragile bridge/walkway into an instant chasm (DC 14 DEX save to leap clear). */
+  collapseBridge(x, z, source = null) {
+    if (this.rules < 27) return null;
+    const k = key(x, z);
+    if (!this.bridges.delete(k)) return null;
+    this.grid.chasms.add(k);
+    this.rubble.delete(k);
+    this.craters.delete(k);
+    this.grease.delete(k);
+    this.burns?.delete(k);
+    this.grid.props.delete(k);
+    const victim = this.unitAt(x, z);
+    let saved = false;
+    let escapedTo = null;
+    if (victim?.alive) {
+      const saveRoll = rollDice(20, { rng: this.rng });
+      const total = saveRoll + abilityMod(victim.stats.dex);
+      const esc = safeEscapeTile(this.grid, x, z, (nx, nz) => Boolean(this.unitAt(nx, nz)));
+      if (total >= BRIDGE_COLLAPSE_DC && esc) {
+        saved = true;
+        escapedTo = esc;
+        victim.x = esc.x;
+        victim.z = esc.z;
+      } else {
+        victim.fell = true;
+        this.cause = 'Collapsed Bridge';
+        this.via = 'fall';
+        this.applyDamage(victim, victim.hp + (victim.tempHp ?? 0) + 99, source);
+      }
+    }
+    const ev = { x, z, source, victim, saved, escapedTo };
+    this.emit('bridgeCollapse', ev);
     return ev;
   }
 
@@ -4428,6 +4492,7 @@ export class Game extends Spellcasting {
     const prop = this.grid.props.get(k);
     if (!prop || prop.kind !== 'column') return null;
     this.grid.props.delete(k);
+    if (this.rules >= 27) this.rubble.add(k);
     const hits = this.units.filter((u) => u.alive && gridDistance(u, { x, z }) <= 1);
     const roll = hits.length ? rollExpr('2d6', { rng: this.rng }) : { rolls: [], bonus: 0, total: 0 };
     const res = { x, z, source, roll, hits };
@@ -4454,7 +4519,9 @@ export class Game extends Spellcasting {
         for (const s of saves) this.applyDamage(s.unit, s.damage, hz.by);
         for (const t of hz.tiles) {
           if (this.grid.props.get(key(t.x, t.z))?.kind === 'column') this.shatterColumn(t.x, t.z, hz.by);
+          if (this.rules >= 27 && this.bridges.has(key(t.x, t.z))) this.collapseBridge(t.x, t.z, hz.by);
         }
+        if (this.rules >= 27 && hz.tiles[0]) this.carveCrater(hz.tiles[0].x, hz.tiles[0].z, hz.by);
         if (this.over) return;
       }
     }

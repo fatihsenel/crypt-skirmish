@@ -23,7 +23,7 @@ beforeEach(() => {
 
 describe('Rules 26: Poise / Stagger Break & Boss Arena Phylactery Crystals', () => {
   it('assigns poise pools, triggers STAGGERED (+50% dmg & skipped turn), and stays off on rules <= 25', () => {
-    expect(RULES).toBe(26);
+    expect(RULES).toBeGreaterThanOrEqual(26);
     expect(poisePipsText(2, 4)).toBe('◆◆◇◇');
 
     const camp = newCampaign('normal');

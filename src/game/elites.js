@@ -35,10 +35,12 @@ import { hash } from './dice.js';
  * Formations (Shield Wall & Ritual Tether), and Overkill Cleave & Execution Chains. 25:
  * Interactive Crypt Choice Events, Hero Secondary Callings, Crypt Nemesis System, and Daily
  * Shared 3-Room Dungeon. 26: Poise/Stagger Break bars (+50% burst damage & skipped turn on
- * break) and interactive Boss Arena Phylactery Crystals. A saved fight, replay or link carries
- * the number it began under (none means 1), so it plays back by its own rules.
+ * break) and interactive Boss Arena Phylactery Crystals. 27: Destructible Arenas (shattering
+ * cover columns into rubble, collapsing chasm bridges with DC 14 DEX escape, and scorched
+ * blast craters). A saved fight, replay or link carries the number it began under (none means
+ * 1), so it plays back by its own rules.
  */
-export const RULES = 26;
+export const RULES = 27;
 
 /**
  * New Game+ 2 and deeper: each room's strongest monster is an elite with one of these traits
