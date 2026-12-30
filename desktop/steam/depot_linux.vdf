@@ -7,4 +7,6 @@
     "DepotPath" "."
     "recursive" "1"
   }
+  "FileExclusion" "*.pdb"
+  "FileExclusion" "*.map"
 }

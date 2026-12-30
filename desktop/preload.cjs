@@ -9,6 +9,12 @@ contextBridge.exposeInMainWorld('cryptDesktop', Object.freeze({
   getInfo: () => ipcRenderer.invoke('desktop:get-info'),
   setDisplayMode: (mode) => ipcRenderer.invoke('desktop:set-display-mode', mode),
   setResolution: (width, height) => ipcRenderer.invoke('desktop:set-resolution', { width, height }),
+  onWindowStateChange: (cb) => {
+    if (typeof cb !== 'function') return () => {};
+    const listener = (_ev, state) => cb(state);
+    ipcRenderer.on('desktop:window-state', listener);
+    return () => ipcRenderer.removeListener('desktop:window-state', listener);
+  },
   openSavesFolder: () => ipcRenderer.invoke('desktop:open-saves'),
   quit: () => ipcRenderer.invoke('desktop:quit'),
   steam: Object.freeze({
@@ -18,5 +24,6 @@ contextBridge.exposeInMainWorld('cryptDesktop', Object.freeze({
     setRichPresence: (status, details) => ipcRenderer.invoke('steam:rich-presence', { status, details }),
     cloudSave: (payload) => ipcRenderer.invoke('steam:cloud-save', payload),
     cloudLoad: () => ipcRenderer.invoke('steam:cloud-load'),
+    openStoreOverlay: (appId) => ipcRenderer.invoke('steam:open-store', appId),
   }),
 }));

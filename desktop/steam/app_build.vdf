@@ -1,10 +1,10 @@
 "AppBuild"
 {
   "AppID" "480"
-  "Desc" "Crypt Skirmish SteamPipe build"
+  "Desc" "Crypt Skirmish SteamPipe Build"
+  "BuildOutput" "../../release/steam-output"
+  "ContentRoot" "../../release"
   "SetLive" "beta"
-  "ContentRoot" "../../release/"
-  "BuildOutput" "../../release/steampipe-output/"
   "Depots"
   {
     "481" "depot_win.vdf"

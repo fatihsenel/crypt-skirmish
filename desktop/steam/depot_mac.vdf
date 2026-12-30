@@ -3,8 +3,10 @@
   "DepotID" "482"
   "FileMapping"
   {
-    "LocalPath" "mac-arm64/*"
+    "LocalPath" "mac*/*"
     "DepotPath" "."
     "recursive" "1"
   }
+  "FileExclusion" "*.pdb"
+  "FileExclusion" "*.map"
 }

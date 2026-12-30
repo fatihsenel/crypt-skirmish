@@ -137,6 +137,9 @@ export function mountDesktopShell({ onToast = null } = {}) {
     api.getInfo?.().then((info) => {
       if (info) { state = { ...state, ...info }; render(); }
     }).catch(() => {});
+    api.onWindowStateChange?.((next) => {
+      if (next) { state = { ...state, ...next }; render(); }
+    });
     steamBridge.status().then((st) => {
       if (st) { steamInfo = { ...steamInfo, ...st }; render(); }
     }).catch(() => {});

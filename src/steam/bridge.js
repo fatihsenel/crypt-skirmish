@@ -176,6 +176,19 @@ class SteamBridge {
       return { ok: false, restored: 0 };
     }
   }
+
+  async openStorePage(fallbackUrl = 'https://store.steampowered.com/') {
+    if (this.ipc?.openStoreOverlay) {
+      try {
+        return await this.ipc.openStoreOverlay();
+      } catch { /* fall back to window.open */ }
+    }
+    if (typeof window !== 'undefined' && /^https?:\/\//i.test(fallbackUrl)) {
+      window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+      return { ok: true, overlay: false, url: fallbackUrl };
+    }
+    return { ok: false, overlay: false, url: fallbackUrl };
+  }
 }
 
 export const steamBridge = new SteamBridge();

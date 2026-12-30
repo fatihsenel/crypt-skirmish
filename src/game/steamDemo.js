@@ -1,7 +1,13 @@
 // Steam Next Fest Demo mode rules & gating (pure logic, safe in Node tests and browser).
 // Activated either by building with `VITE_DEMO=1` (`npm run build:steam-demo`) or previewing with `?demo=1`.
 
-export const STEAM_STORE_URL = 'https://store.steampowered.com/';
+import steamConfig from '../../steam.config.json' with { type: 'json' };
+
+export const STEAM_APP_ID = Number(steamConfig.appId || 480);
+export const STEAM_DEMO_APP_ID = Number(steamConfig.demoAppId || STEAM_APP_ID);
+export const STEAM_STORE_URL = STEAM_APP_ID !== 480
+  ? `https://store.steampowered.com/app/${STEAM_APP_ID}/`
+  : (steamConfig.storeUrl || 'https://store.steampowered.com/');
 
 /** Rooms playable in the Steam Next Fest Demo (full Act I through Morvath's Sanctum). */
 export const DEMO_ROOMS = new Set([

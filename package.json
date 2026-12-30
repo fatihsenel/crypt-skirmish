@@ -11,6 +11,8 @@
     "build:steam-demo": "VITE_DEMO=1 vite build --mode steam --outDir dist-steam-demo && node scripts/steam-prep.mjs dist-steam-demo",
     "steam:vdf": "node scripts/steam-achievements-vdf.mjs",
     "steam:capsules": "node scripts/steam-capsules.mjs",
+    "steam:assets": "node scripts/steam-assets.mjs",
+    "steam:sync-config": "node scripts/steam-sync-config.mjs",
     "desktop:setup": "npm --prefix desktop install",
     "desktop:dev": "npm run build:steam && npm --prefix desktop run start",
     "desktop:pack": "npm run build:steam && npm --prefix desktop run pack",

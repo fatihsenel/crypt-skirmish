@@ -2,8 +2,8 @@
 // Serves `dist-steam/` over a privileged `app://crypt-skirmish/` protocol so ES modules, Web Audio,
 // GLB models, and persistent localStorage behave identically to HTTPS with zero file:// CORS issues.
 
-import { app, BrowserWindow, ipcMain, protocol, shell } from 'electron';
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { app, BrowserWindow, ipcMain, nativeImage, protocol, shell } from 'electron';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -18,9 +18,14 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = app.isPackaged
   ? join(process.resourcesPath, 'app-dist')
   : resolve(HERE, '..', 'dist-steam');
-const ICON_PATH = existsSync(join(DIST_DIR, 'icon-512.png'))
-  ? join(DIST_DIR, 'icon-512.png')
-  : join(DIST_DIR, 'icon-192.png');
+const ICON_PATH = [
+  join(HERE, 'icons', 'icon-512.png'),
+  join(process.resourcesPath || '', 'icon-512.png'),
+  join(DIST_DIR, 'icon-512.png'),
+  resolve(HERE, '..', 'public', 'icon-512.png'),
+].find((p) => p && existsSync(p));
+
+app.setName('Crypt Skirmish');
 
 // Allow immediate game audio playback without waiting for an extra browser gesture,
 // and register `app://` as a secure, fetch-capable standard scheme before app ready.
@@ -61,11 +66,32 @@ function writeWindowState(st) {
   } catch { /* ignore read-only profile errors */ }
 }
 
+function logDesktopError(tag, err) {
+  try {
+    const logDir = join(app.getPath('userData'), 'logs');
+    mkdirSync(logDir, { recursive: true });
+    const msg = err instanceof Error ? (err.stack || err.message) : String(err);
+    appendFileSync(join(logDir, 'main.log'), `[${new Date().toISOString()}] [${tag}] ${msg}\n`, 'utf8');
+  } catch { /* ignore read-only fs errors */ }
+}
+
+process.on('uncaughtException', (err) => logDesktopError('uncaughtException', err));
+process.on('unhandledRejection', (err) => logDesktopError('unhandledRejection', err));
+
 let mainWindow = null;
 let currentState = readWindowState();
 
+function broadcastWindowState(win) {
+  if (!win || win.isDestroyed()) return;
+  const fullscreen = win.isFullScreen();
+  const payload = { ...currentState, fullscreen };
+  try {
+    win.webContents.send('desktop:window-state', payload);
+  } catch { /* window closing */ }
+}
+
 function applyDisplayMode(win, mode) {
-  if (!win || win.isDestroyed() || !DISPLAY_MODES.includes(mode)) return currentState;
+  if (!win || win.isDestroyed() || !DISPLAY_MODES.includes(mode)) return { ...currentState, fullscreen: false };
   currentState = { ...currentState, mode };
   if (mode === 'fullscreen') {
     win.setFullScreen(true);
@@ -79,7 +105,8 @@ function applyDisplayMode(win, mode) {
     win.center();
   }
   writeWindowState(currentState);
-  return currentState;
+  broadcastWindowState(win);
+  return { ...currentState, fullscreen: mode === 'fullscreen' || win.isFullScreen() };
 }
 
 function createMainWindow() {
@@ -111,6 +138,18 @@ function createMainWindow() {
     return { action: 'deny' };
   });
 
+  // Never allow the primary game window to navigate away from the bundled app:// origin.
+  win.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith('app://crypt-skirmish/')) {
+      event.preventDefault();
+      if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    }
+  });
+
+  win.webContents.on('render-process-gone', (_ev, details) => {
+    logDesktopError('render-process-gone', JSON.stringify(details));
+  });
+
   // F11 or Alt+Enter toggles fullscreen natively.
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
@@ -136,11 +175,42 @@ function createMainWindow() {
     writeWindowState(currentState);
   });
 
+  // Sync native OS fullscreen/maximize transitions (e.g. macOS green traffic light / Ctrl+Cmd+F)
+  // straight back to the renderer so both the corner Full screen toggle and Settings stay in sync.
+  win.on('enter-full-screen', () => {
+    currentState = normalizeWindowState({ ...currentState, mode: 'fullscreen' });
+    writeWindowState(currentState);
+    broadcastWindowState(win);
+  });
+  win.on('leave-full-screen', () => {
+    const nextMode = win.isMaximized() ? 'borderless' : 'windowed';
+    currentState = normalizeWindowState({ ...currentState, mode: nextMode });
+    writeWindowState(currentState);
+    broadcastWindowState(win);
+  });
+  win.on('maximize', () => {
+    if (win.isFullScreen()) return;
+    currentState = normalizeWindowState({ ...currentState, mode: 'borderless' });
+    writeWindowState(currentState);
+    broadcastWindowState(win);
+  });
+  win.on('unmaximize', () => {
+    if (win.isFullScreen()) return;
+    currentState = normalizeWindowState({ ...currentState, mode: 'windowed' });
+    writeWindowState(currentState);
+    broadcastWindowState(win);
+  });
+  win.webContents.on('did-finish-load', () => broadcastWindowState(win));
+
   win.loadURL('app://crypt-skirmish/index.html');
   mainWindow = win;
 }
 
 app.whenReady().then(async () => {
+  if (process.platform === 'darwin' && app.dock && ICON_PATH) {
+    const img = nativeImage.createFromPath(ICON_PATH);
+    if (!img.isEmpty()) app.dock.setIcon(img);
+  }
   const steam = await createSteamworksHost({ userDataDir: app.getPath('userData') });
 
   protocol.handle('app', (request) => {
@@ -162,6 +232,7 @@ app.whenReady().then(async () => {
     version: app.getVersion(),
     platform: process.platform,
     ...currentState,
+    fullscreen: Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()),
   }));
 
   ipcMain.handle('desktop:set-display-mode', (_ev, mode) => applyDisplayMode(mainWindow, mode));
@@ -181,6 +252,11 @@ app.whenReady().then(async () => {
   ipcMain.handle('steam:rich-presence', (_ev, { status, details }) => steam.setRichPresence(status, details));
   ipcMain.handle('steam:cloud-save', (_ev, payload) => steam.cloudSave(payload));
   ipcMain.handle('steam:cloud-load', () => steam.cloudLoad());
+  ipcMain.handle('steam:open-store', (_ev, targetAppId) => {
+    const res = steam.openStoreOverlay(targetAppId);
+    if (!res.overlay && /^https?:\/\//i.test(res.url)) shell.openExternal(res.url);
+    return res;
+  });
 
   createMainWindow();
 

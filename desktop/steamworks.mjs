@@ -3,18 +3,39 @@
 // isn't present (e.g., local dev before adding a real Steam AppID).
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+const HERE = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_STEAM_APP_ID = 480; // Valve Spacewar sandbox AppID for local testing
 const CLOUD_FILE = 'crypt-skirmish-cloud.json';
+
+function readRepoSteamConfig() {
+  for (const candidate of [resolve(HERE, '..', 'steam.config.json'), resolve(HERE, 'steam.config.json')]) {
+    try {
+      if (existsSync(candidate)) return JSON.parse(readFileSync(candidate, 'utf8'));
+    } catch { /* ignore malformed config */ }
+  }
+  return {};
+}
+
+export function resolveStoreUrl(appId, fallback = 'https://store.steampowered.com/') {
+  return Number(appId) && Number(appId) !== 480
+    ? `https://store.steampowered.com/app/${Number(appId)}/`
+    : fallback;
+}
 
 /** Convert local kebab/camel achievement id (e.g. 'first-room') into Steamworks API name ('ACH_FIRST_ROOM'). */
 export function toSteamAchievementId(id) {
   return `ACH_${String(id ?? '').replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '').toUpperCase()}`;
 }
 
-export async function createSteamworksHost({ userDataDir, appId = Number(process.env.STEAM_APP_ID) || DEFAULT_STEAM_APP_ID } = {}) {
-  const savesDir = join(userDataDir, 'saves');
+export async function createSteamworksHost({ userDataDir, appId } = {}) {
+  const cfg = readRepoSteamConfig();
+  const resolvedAppId = Number(appId || process.env.STEAM_APP_ID || cfg.appId || DEFAULT_STEAM_APP_ID);
+  const storeUrl = resolveStoreUrl(resolvedAppId, cfg.storeUrl || 'https://store.steampowered.com/');
+  const cloudSubdir = cfg.cloudSubdir || 'steam-cloud';
+  const savesDir = join(userDataDir, cloudSubdir);
   const localCloudPath = join(savesDir, CLOUD_FILE);
   let client = null;
   let connected = false;
@@ -28,7 +49,7 @@ export async function createSteamworksHost({ userDataDir, appId = Number(process
     const mod = await import('steamworks.js');
     const sw = mod.default ?? mod;
     if (typeof sw?.init === 'function') {
-      client = sw.init(appId);
+      client = sw.init(resolvedAppId);
       connected = Boolean(client);
       personaName = client?.localplayer?.getName?.() ?? personaName;
       steamId = client?.localplayer?.getSteamId?.()?.steamId64?.toString?.() ?? null;
@@ -103,10 +124,28 @@ export async function createSteamworksHost({ userDataDir, appId = Number(process
     return { ok: false, source: 'none', data: null };
   }
 
+  function openStoreOverlay(targetAppId = resolvedAppId) {
+    const url = resolveStoreUrl(targetAppId, storeUrl);
+    if (connected && client?.overlay) {
+      try {
+        if (typeof client.overlay.activateToStore === 'function') {
+          client.overlay.activateToStore(Number(targetAppId), 0);
+          return { ok: true, overlay: true, url };
+        }
+        if (typeof client.overlay.activateToWebPage === 'function') {
+          client.overlay.activateToWebPage(url);
+          return { ok: true, overlay: true, url };
+        }
+      } catch { /* fall back to OS browser */ }
+    }
+    return { ok: false, overlay: false, url };
+  }
+
   function status() {
     return {
       connected,
-      appId,
+      appId: resolvedAppId,
+      storeUrl,
       personaName,
       steamId,
       isSteamDeck,
@@ -115,5 +154,5 @@ export async function createSteamworksHost({ userDataDir, appId = Number(process
     };
   }
 
-  return { status, unlockAchievement, syncAllAchievements, setRichPresence, cloudSave, cloudLoad };
+  return { status, unlockAchievement, syncAllAchievements, setRichPresence, cloudSave, cloudLoad, openStoreOverlay };
 }

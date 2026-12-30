@@ -1,6 +1,7 @@
 // Steam Next Fest Demo Camp Pill & Wishlist Modal (lazy-loaded).
 import '../styles/demoWishlist.css';
 import { DEMO_FULL_FEATURES, STEAM_STORE_URL } from '../game/steamDemo.js';
+import { steamBridge } from '../steam/bridge.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -91,6 +92,12 @@ export function openDemoWishlistModal({ opener = null, reason = 'banner', roomNa
   };
   modal.querySelector('.dw-close')?.addEventListener('click', close);
   modal.querySelector('[data-dw-close]')?.addEventListener('click', close);
+  modal.querySelector('.dw-primary')?.addEventListener('click', (ev) => {
+    if (steamBridge.available) {
+      ev.preventDefault();
+      steamBridge.openStorePage(STEAM_STORE_URL);
+    }
+  });
   modal.onclick = (ev) => {
     if (ev.target === modal) close();
   };

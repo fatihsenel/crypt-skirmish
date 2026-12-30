@@ -10,7 +10,10 @@ import {
   normalizeWindowState,
   resolveAppAsset,
 } from '../desktop/windowState.mjs';
-import { createSteamworksHost } from '../desktop/steamworks.mjs';
+import { createSteamworksHost, resolveStoreUrl } from '../desktop/steamworks.mjs';
+import { loadSteamConfig } from '../scripts/steam-sync-config.mjs';
+import { ACHIEVEMENTS } from '../src/game/achievements.js';
+import '../src/game/extraAchievements.js';
 import { isDesktopRuntime } from '../src/ui/desktopShell.js';
 import {
   toSteamAchievementId,
@@ -151,9 +154,62 @@ describe('Steam Desktop Wrapper (Electron helpers & security)', () => {
       expect(buf[25]).toBe(spec.alpha ? 6 : 2);
     }
     expect(existsSync(path.resolve('docs/steam/store-page.md'))).toBe(true);
+    expect(existsSync(path.resolve('docs/steam/review-checklist.md'))).toBe(true);
     expect(existsSync(path.resolve('.github/workflows/steam.yml'))).toBe(true);
     for (const vdf of ['app_build.vdf', 'depot_win.vdf', 'depot_mac.vdf', 'depot_linux.vdf']) {
       expect(existsSync(path.resolve('desktop/steam', vdf))).toBe(true);
+    }
+  });
+
+  it('centralizes steam.config.json, resolves Steam store overlay URLs, and ships all 94 achievement icons, native icons & 1080p screenshots', async () => {
+    const cfg = loadSteamConfig(path.resolve('.'));
+    expect(cfg.appId).toBeGreaterThan(0);
+    expect(cfg.depots.win).toBeGreaterThan(0);
+    expect(resolveStoreUrl(1234560)).toBe('https://store.steampowered.com/app/1234560/');
+    expect(resolveStoreUrl(480)).toBe('https://store.steampowered.com/');
+
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'crypt-overlay-'));
+    try {
+      const host = await createSteamworksHost({ userDataDir: tmp, appId: 1234560 });
+      const res = host.openStoreOverlay();
+      expect(res.url).toBe('https://store.steampowered.com/app/1234560/');
+      expect(res.overlay).toBe(false);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+
+    // Native .ico, .icns & Steam Community 184x184 icon
+    expect(readFileSync(path.resolve('desktop/icons/icon.ico')).readUInt16LE(2)).toBe(1);
+    expect(readFileSync(path.resolve('desktop/icons/icon.icns')).toString('ascii', 0, 4)).toBe('icns');
+    const icon184 = readFileSync(path.resolve('desktop/icons/icon-184.png'));
+    expect(icon184.readUInt32BE(16)).toBe(184);
+    expect(icon184.readUInt32BE(20)).toBe(184);
+
+    // All 47 unlocked + 47 locked achievement PNGs at 256x256
+    for (const ach of ACHIEVEMENTS) {
+      const api = toSteamAchievementId(ach.id);
+      for (const suffix of ['unlocked', 'locked']) {
+        const p = path.resolve('docs/steam/achievements', `${api}_${suffix}.png`);
+        expect(existsSync(p), `Missing ${api}_${suffix}.png`).toBe(true);
+        const buf = readFileSync(p);
+        expect(buf.readUInt32BE(16)).toBe(256);
+        expect(buf.readUInt32BE(20)).toBe(256);
+      }
+    }
+
+    // All 5 Storefront screenshots at exact 1920x1080
+    for (const shot of [
+      '01-combat-tactical.png',
+      '02-camp-warband.png',
+      '03-alchemy-relic-fusion.png',
+      '04-hero-bonds.png',
+      '05-draft-gauntlet.png',
+    ]) {
+      const p = path.resolve('docs/steam/screenshots', shot);
+      expect(existsSync(p), `Missing ${shot}`).toBe(true);
+      const buf = readFileSync(p);
+      expect(buf.readUInt32BE(16)).toBe(1920);
+      expect(buf.readUInt32BE(20)).toBe(1080);
     }
   });
 });

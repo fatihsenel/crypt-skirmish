@@ -105,18 +105,30 @@ const FULL_ICON = '<path class="out" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/
 export function mountFullscreen() {
   const doc = document;
   const root = doc.documentElement;
-  const enabled = doc.fullscreenEnabled || doc.webkitFullscreenEnabled;
+  const desktop = typeof window !== 'undefined' && window.cryptDesktop?.isDesktop ? window.cryptDesktop : null;
+  const enabled = Boolean(desktop) || doc.fullscreenEnabled || doc.webkitFullscreenEnabled;
   if (!enabled || $('#full-toggle')) return;
   const current = () => doc.fullscreenElement || doc.webkitFullscreenElement;
+  let desktopFull = false;
   const b = doc.createElement('button');
   b.id = 'full-toggle';
   b.type = 'button';
   b.setAttribute('aria-pressed', 'false');
   b.dataset.tip = 'Full screen';
-  b.dataset.desc = 'Fill the whole screen (Esc leaves)';
+  b.dataset.desc = desktop ? 'Fill the whole screen (F11 / Esc)' : 'Fill the whole screen (Esc leaves)';
   b.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${FULL_ICON}</svg><span>Full screen</span>`;
   $('#settings-toggle').before(b);
+  const sync = () => b.setAttribute('aria-pressed', String(Boolean(desktopFull || current())));
   b.addEventListener('click', () => {
+    if (desktop?.setDisplayMode) {
+      desktop.setDisplayMode(desktopFull ? 'windowed' : 'fullscreen').then((st) => {
+        if (st) {
+          desktopFull = Boolean(st.fullscreen || st.mode === 'fullscreen');
+          sync();
+        }
+      }).catch(() => {});
+      return;
+    }
     try {
       const p = current()
         ? (doc.exitFullscreen ?? doc.webkitExitFullscreen).call(doc)
@@ -124,9 +136,20 @@ export function mountFullscreen() {
       p?.catch?.(() => {});
     } catch { /* refused */ }
   });
-  const sync = () => b.setAttribute('aria-pressed', String(!!current()));
   doc.addEventListener('fullscreenchange', sync);
   doc.addEventListener('webkitfullscreenchange', sync);
+  if (desktop) {
+    desktop.getInfo?.().then((info) => {
+      if (info) {
+        desktopFull = Boolean(info.fullscreen || info.mode === 'fullscreen');
+        sync();
+      }
+    }).catch(() => {});
+    desktop.onWindowStateChange?.((st) => {
+      desktopFull = Boolean(st?.fullscreen || st?.mode === 'fullscreen');
+      sync();
+    });
+  }
 }
 
 /**
