@@ -29,14 +29,14 @@ import { loadCallsign, sendScore, sendEcho } from './leaderboard.js';
  * for achievements, and `store` (writeSave, clearSave, setWonRun). Returns the campaign as
  * it now stands, whether this was the campaign's last room, and the banner's options.
  */
-export function settleFight({ game, nodeId, campaign, record, daily, challenge, saving, feats, store }) {
+export function settleFight({ game, nodeId, level: levelArg = null, campaign, record, daily, challenge, saving, feats, store }) {
   const won = game.over === 'victory';
   recordBlows(game.blows); // the bestiary's deadliest foes
   if (record) Object.assign(record, { result: game.over, check: fightCheck(game) }); // how it ended, for a link
   // A floor of the Endless Crypt (game/endless.js): no relic, no Past runs, no play stats.
   const deep = isFloor(nodeId);
   if (saving && record && !deep) saveLastFight({ ...record, log: [...record.log] }); // kept with the run when it ends
-  const level = levelOf(nodeId);
+  const level = levelArg ?? levelOf(nodeId) ?? { id: nodeId, name: 'Custom Crypt' };
   const final = !!level.final && !challenge; // a linked fight is one room, not the campaign's end
   let summary = null;
   let awards = []; // achievements unlocked by this fight (none on test runs)
@@ -95,7 +95,7 @@ export function settleFight({ game, nodeId, campaign, record, daily, challenge, 
   // What the party carries out of a won room, laid out on the banner: the same sums completeFight
   // makes when the party leaves (it changes nothing here, only reads them off a copy).
   let spoils = null;
-  if (won && !final && campaign && !daily && !challenge && !deep) {
+  if (won && !final && campaign && !daily && !challenge && !deep && NODES[nodeId]) {
     try {
       const r = completeFight(campaign, nodeId, game).report;
       spoils = { gold: r.gold, loot: r.loot, potions: r.potions, relic: r.relic };

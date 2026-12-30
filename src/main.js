@@ -99,7 +99,7 @@ import {
   buildEvent, tradeEvent, townEvent, scoutEvent, bountyEvent, floorEvent, diveEndEvent, coopEvent, settingsEvent, versusEndEvent, guildEvent, missionEvents, lessonEvent,
   levelUpEvent, relicEvent, restEvent, diveStartEvent, installedEvent, usedEvent,
 } from './statsEvents.js';
-import { replayRate as barRate, replayGate as barGate, replayLabel as barLabel, replayPlay as barPlay, replaySpeed, replayProgress as barProgress, mountReplayTheater } from './ui/replayBar.js';
+import { replayRate as barRate, replayGate as barGate, replayLabel as barLabel, replayPlay as barPlay, replaySpeed, replayProgress as barProgress, mountReplayTheater, setReplayRecording } from './ui/replayBar.js';
 import { dayKey, dailyPlan, dailyCampaign, partyAt, loadDaily } from './game/daily.js';
 import { weekKey, weeklyPlan, weeklyCampaign } from './game/weekly.js';
 import { fetchEchoes } from './leaderboard.js';
@@ -2333,7 +2333,16 @@ function startFight(resume, watch = null) {
   });
   game.versus = !!(coop && !coop.run && coop.fight?.versus); // Versus: a player commands the monsters (replay.js aiTurn)
   fight = daily || challenge || watch || coop || gauntlet || sandboxPacts.length || activeGhost || activePuzzle || activeForgeLevel ? null : { node: nodeId, seed, ...ru, log: [], check: null, explored: [], seen: [], ...sc, ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }) };
-  if (!watch) record = { node: nodeId, seed, ...ru, ...sc, party: structuredClone(party), difficulty, ...(tier && { tier }), ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }), log: resume ? [...resume.log] : [] };
+  if (!watch) record = { node: nodeId, seed, ...ru, ...sc, party: structuredClone(party), difficulty, ...(tier && { tier }), ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }), log: resume ? [...resume.log] : [], highlights: [] };
+  const noteHighlight = (entry) => {
+    if (!record || watch) return;
+    record.highlights.push({
+      id: `hl-${record.highlights.length + 1}`,
+      index: Math.max(0, record.log.length - 1),
+      round: game?.round || 1,
+      ...entry,
+    });
+  };
   feats = { maxHit: 0, sneaks: 0, stayDown: false, held: false, coals: false, pinned: false, teamwork: false, edge: false, combos: [] };
   overviewBack?.();
   overviewBack = null;
@@ -2349,6 +2358,17 @@ function startFight(resume, watch = null) {
   game.on('death', ({ unit, dying, source }) => {
     if (unit.team === 'monsters' && !unit.servant && !unit.summoned && !unit.fell && !dying) {
       kills.push({ x: unit.x, z: unit.z });
+      const isFinal = game.living('monsters').length === 0;
+      noteHighlight({
+        kind: isFinal ? 'finalBlow' : 'kill',
+        icon: isFinal ? '👑' : '☠',
+        title: isFinal ? `FINAL BLOW · ${source?.name ?? 'Party'}` : `Slain · ${unit.name}`,
+        subtitle: isFinal ? `Finished ${unit.name} to clear the room!` : `Felled by ${source?.name ?? 'the party'}`,
+        score: isFinal ? 165 : (unit.boss ? 150 : 85),
+        x: unit.x,
+        z: unit.z,
+        accent: isFinal ? '#f0cf7b' : '#f87171',
+      });
       if (source && source.team === 'heroes') {
         spawnSoulWisp(stage, { from: { x: unit.x, z: unit.z }, to: { x: source.x, z: source.z }, color: 0x60c8ff });
       }
@@ -2375,7 +2395,12 @@ function startFight(resume, watch = null) {
         fx.spawnShockwave(stage, { x: r.target.x, z: r.target.z, color: 0xf0cf7b, maxRadius: 1.9, duration: 420 });
       }).catch(() => {});
       import('./render/d20Crit.js').then((d) => d.showD20Roll({ value: 20, label: 'NAT 20 CRIT!', color: 0xd9a441 })).catch(() => {});
-      if (r.target) triggerActionCam({ x: r.target.x, z: r.target.z, label: '🎲 NAT 20 CRITICAL!', accent: '#f0cf7b', slowMo: 0.38, holdMs: 440 });
+      if (r.target) {
+        triggerActionCam({ x: r.target.x, z: r.target.z, label: '🎲 NAT 20 CRITICAL!', accent: '#f0cf7b', slowMo: 0.38, holdMs: 440 });
+        noteHighlight({ kind: 'crit', icon: '🎲', title: `NAT 20 CRIT · ${r.attacker.name}`, subtitle: `${r.damage} dmg to ${r.target.name}`, score: 115 + (r.damage ?? 0), x: r.target.x, z: r.target.z, accent: '#f0cf7b' });
+      }
+    } else if ((r.damage ?? 0) >= 12 && r.target) {
+      noteHighlight({ kind: 'heavy', icon: '⚔', title: `Heavy Blow · ${r.attacker.name}`, subtitle: `${r.damage} dmg to ${r.target.name}`, score: 70 + r.damage, x: r.target.x, z: r.target.z, accent: '#e2c07a' });
     } else if (r.fumble) {
       import('./render/d20Crit.js').then((d) => d.showD20Roll({ value: 1, label: 'NAT 1 FUMBLE!', color: 0xdc2626 })).catch(() => {});
     }
@@ -2906,6 +2931,7 @@ function startFight(resume, watch = null) {
     stage.punch(1.15, 420);
     stage.hitStop(70);
     hud.log(`⚡ <b>STAGGER BREAK!</b> <span class="monsters" data-unit="${r.unit.id}">${r.unit.name}</span> is exposed (+50% damage & skips next turn, +15% Momentum)!`, 'crit');
+    noteHighlight({ kind: 'stagger', icon: '⚡', title: `STAGGER BREAK · ${r.unit.name}`, subtitle: '+50% burst window opened!', score: 130, x: r.unit.x, z: r.unit.z, accent: '#f59e0b' });
     if (!unseen(r.unit)) {
       floatText(stage.scene, r.unit, '⚡ STAGGERED! +50% DMG', 'crit');
       view(r.unit)?.updateStatus();
@@ -2924,6 +2950,7 @@ function startFight(resume, watch = null) {
   game.on('overkill', (r) => {
     tacticalStats.overkills++;
     sfx.overkill();
+    noteHighlight({ kind: 'overkill', icon: '💀', title: `OVERKILL CLEAVE · ${r.source.name}`, subtitle: r.spill ? `Cleaved ${r.roll?.total ?? 0} into ${r.spill.name}` : `+${r.overkill} excess dmg!`, score: 140 + (r.overkill ?? 0), x: r.target.x, z: r.target.z, accent: '#ff5c77' });
     if (!unseen(r.target)) triggerActionCam({ x: r.target.x, z: r.target.z, label: '💀 OVERKILL CLEAVE!', accent: '#ff5c77', slowMo: 0.38, holdMs: 460 });
     const spillNote = r.spill ? `, spilling <b>${r.roll.total}</b> dmg to ${r.spill.name}` : '';
     const strideNote = r.stride ? ', +10 ft stride' : '';
@@ -3666,7 +3693,7 @@ async function checkGameOver() {
   // A co-op fight leaves nothing behind on this device but the bestiary's blows.
   const none = () => {};
   const store = coop ? { writeSave: none, clearSave: none, setWonRun: none, clearEndless: none } : { writeSave, clearSave, setWonRun, clearEndless };
-  const end = settleFight({ game, nodeId, campaign, record, daily, challenge, saving, feats, store });
+  const end = settleFight({ game, nodeId, level: levelFor(nodeId), campaign, record, daily, challenge, saving, feats, store });
   campaign = end.campaign;
   import('./ui/synchro.js').then((m) => m.updateMomentumHud(null)).catch(() => {});
   {
@@ -3750,10 +3777,12 @@ async function checkGameOver() {
         + `<strong style="color:#f0cf7b;font-family:var(--display,Cinzel,serif)">Tactical Breakdown · Turning Point: Round ${review.turningRound}</strong>`
         + `<span style="display:flex;gap:6px">`
         + `<button type="button" id="open-battle-analytics" style="padding:3px 9px;border-radius:6px;border:1px solid rgba(96,200,255,0.55);background:rgba(56,189,248,0.16);color:#cceeff;font-size:11.5px;font-weight:600;cursor:pointer">📊 Analytics</button>`
+        + (record.log?.length ? `<button type="button" id="open-highlight-reel" style="padding:3px 9px;border-radius:6px;border:1px solid rgba(192,132,252,0.55);background:rgba(168,85,247,0.18);color:#f0ddff;font-size:11.5px;font-weight:600;cursor:pointer">🎬 Highlight Reel</button>` : '')
         + (record.log?.length ? `<button type="button" id="retry-turning-point" style="padding:3px 9px;border-radius:6px;border:1px solid rgba(240,207,123,0.55);background:rgba(240,207,123,0.16);color:#fff2cc;font-size:11.5px;font-weight:600;cursor:pointer">⚡ Retry From Round ${review.turningRound}</button>` : '')
         + `</span></div><ul style="margin:0;padding-left:16px;line-height:1.45">${review.tips.map((t) => `<li>${t}</li>`).join('')}</ul>`;
       statsEl.append(box);
       box.querySelector('#open-battle-analytics')?.addEventListener('click', (ev) => openAnalyticsModal(ev.currentTarget, snap));
+      box.querySelector('#open-highlight-reel')?.addEventListener('click', (ev) => openHighlightReelFor(record, ev.currentTarget));
       box.querySelector('#retry-turning-point')?.addEventListener('click', () => {
         const idx = review.turningPointIndex;
         startReplay(record);
@@ -3948,6 +3977,8 @@ const links = createLinks({ hud, touch: () => controls.touching, watch: watchFro
 /** Back to the end banner, with the real fight as it ended. */
 function endReplay() {
   if (!replay) return;
+  cancelAutoDirector();
+  if (clipRecorder?.isRecording()) toggleClipRecording();
   const r = replay;
   replay = null;
   r.wake?.();
@@ -3985,38 +4016,172 @@ document.getElementById('replay-exit').addEventListener('click', () => {
   endReplay();
 });
 
+/** Lazily created WebM clip recorder & Auto-Director Highlight Reel runner. */
+let clipRecorder = null;
+let directorTicket = 0;
+
+function cancelAutoDirector() {
+  directorTicket++;
+  import('./ui/highlightReel.js').then((u) => u.showDirectorCaption(null)).catch(() => {});
+}
+
+async function toggleClipRecording() {
+  if (!clipRecorder) {
+    const { createClipRecorder } = await import('./render/clipRecorder.js');
+    clipRecorder = createClipRecorder({ stage, fps: 30 });
+  }
+  if (clipRecorder.isRecording()) {
+    const res = await clipRecorder.stop({ download: true });
+    setReplayRecording(false);
+    if (res.ok) hud.toast(`🎬 Saved WebM clip (${res.sizeKb} KB, ${(res.durationMs / 1000).toFixed(1)}s)!`, 'news');
+    return res;
+  }
+  const lvName = levelFor(replay?.rec?.node ?? nodeId)?.name ?? 'Crypt Skirmish';
+  const started = clipRecorder.start({
+    caption: lvName,
+    sub: 'Replay Theater Capture',
+    onTick: (secs) => setReplayRecording(true, secs),
+  });
+  if (!started.ok) {
+    hud.toast(started.reason || 'Could not start video recording.');
+    return started;
+  }
+  setReplayRecording(true, 0);
+  hud.toast('⏺ Recording 30fps WebM clip… Click Stop when done!', 'news');
+  return started;
+}
+
+function seekReplayTo(targetAt) {
+  if (!replay || !game) return;
+  const clamped = Math.max(0, Math.min(replay.log.length, targetAt | 0));
+  replay.paused = true;
+  replay.over = false;
+  replay.at = clamped;
+  const lv = levelFor(replay.rec.node);
+  const rebuilt = new Game(lv, {
+    party: replay.rec.party,
+    difficulty: runDifficulty(replay.rec.difficulty, replay.rec.tier ?? 0),
+    rng: seeded(replay.rec.seed),
+    relics: replay.rec.relics ?? [],
+    bonds: replay.rec.bonds ?? null,
+    rules: replay.rec.rules ?? 1,
+    scout: replay.rec.scout ?? null,
+  });
+  rebuilt.start();
+  let i = 0;
+  let guard = 0;
+  while (i < clamped && !rebuilt.over && guard++ < 2500) {
+    const u = rebuilt.current;
+    if (aiTurn(rebuilt, u)) {
+      for (const s of monsterTurn(rebuilt, u)) void s;
+      rebuilt.endTurn();
+      continue;
+    }
+    const cmd = replay.log[i++];
+    if (!applyCommand(rebuilt, cmd)?.ok) break;
+    if (cmd.type !== 'end' && cmd.type !== 'delay') heroFell(rebuilt, u);
+  }
+  game = rebuilt;
+  for (const [id, v] of views) {
+    const u = game.units.find((x) => x.id === id);
+    if (u) v.sync(u);
+  }
+  hud.renderInitiative(game);
+  syncStatus();
+  replayLabel();
+}
+
+async function runAutoDirectorReel(rec, highlights, { recordWebm = false } = {}) {
+  if (!rec || !highlights?.length) return;
+  const ticket = ++directorTicket;
+  if (!replay) {
+    startReplay(rec);
+    await wait(500);
+  }
+  if (ticket !== directorTicket || !replay) return;
+
+  const ui = await import('./ui/highlightReel.js');
+  if (recordWebm) {
+    if (!clipRecorder) {
+      const { createClipRecorder } = await import('./render/clipRecorder.js');
+      clipRecorder = createClipRecorder({ stage, fps: 30 });
+    }
+    if (!clipRecorder.isRecording()) {
+      const started = clipRecorder.start({
+        caption: highlights[0].title,
+        sub: `Highlight 1/${highlights.length} · Round ${highlights[0].round}`,
+        onTick: (secs) => setReplayRecording(true, secs),
+      });
+      if (started.ok) setReplayRecording(true, 0);
+      else hud.toast(started.reason || 'Recording unavailable — playing Auto-Director Reel instead.');
+    }
+  }
+
+  for (let i = 0; i < highlights.length; i++) {
+    if (ticket !== directorTicket || !replay) break;
+    const h = highlights[i];
+    seekReplayTo(Math.max(0, h.index - 1));
+    const kicker = `HIGHLIGHT ${i + 1}/${highlights.length} · ROUND ${h.round}`;
+    ui.showDirectorCaption({ kicker, title: `${h.icon} ${h.title}`, sub: h.subtitle, accent: h.accent });
+    clipRecorder?.setCaption(`${h.icon} ${h.title}`, `${kicker} · ${h.subtitle}`);
+    triggerActionCam({ x: h.x, z: h.z, label: `${h.icon} ${h.title}`, accent: h.accent, slowMo: 0.48, holdMs: 680 });
+    if (replay.paused) replayPlay();
+    await wait(2400);
+  }
+
+  if (ticket !== directorTicket) return;
+  ui.showDirectorCaption(null);
+  if (recordWebm && clipRecorder?.isRecording()) {
+    const res = await clipRecorder.stop({ download: true });
+    setReplayRecording(false);
+    if (res.ok) hud.toast(`🎬 Exported Highlight Reel (${res.sizeKb} KB WebM)!`, 'news');
+  } else if (replay) {
+    hud.toast('🎬 Highlight Reel finished!');
+  }
+}
+
+async function openHighlightReelFor(rec = replay?.rec ?? record, opener = null) {
+  if (!rec) return;
+  sfx.ui();
+  const [{ extractHighlights }, { openHighlightReelModal }] = await Promise.all([
+    import('./game/highlightReel.js'),
+    import('./ui/highlightReel.js'),
+  ]);
+  const lv = levelFor(rec.node);
+  const highlights = extractHighlights(rec, lv, { maxItems: 4 });
+  openHighlightReelModal({
+    opener,
+    roomName: lv?.name ?? 'Crypt Skirmish',
+    highlights,
+    onJump: async (h) => {
+      if (!replay) {
+        startReplay(rec);
+        await wait(450);
+      }
+      if (!replay) return;
+      seekReplayTo(Math.max(0, h.index - 1));
+      const { showDirectorCaption } = await import('./ui/highlightReel.js');
+      showDirectorCaption({ kicker: `ROUND ${h.round}`, title: `${h.icon} ${h.title}`, sub: h.subtitle, accent: h.accent });
+      triggerActionCam({ x: h.x, z: h.z, label: `${h.icon} ${h.title}`, accent: h.accent, slowMo: 0.48, holdMs: 650 });
+      if (replay.paused) replayPlay();
+      setTimeout(() => showDirectorCaption(null), 2600);
+    },
+    onPlayReel: (list) => runAutoDirectorReel(rec, list, { recordWebm: false }),
+    onRecordReel: (list) => runAutoDirectorReel(rec, list, { recordWebm: true }),
+  });
+}
+
 mountReplayTheater({
   onSeek: (targetAt) => {
-    if (!replay || !game) return;
-    const clamped = Math.max(0, Math.min(replay.log.length, targetAt | 0));
-    replay.paused = true;
-    replay.over = false;
-    replay.at = clamped;
-    const lv = levelFor(replay.rec.node);
-    const rebuilt = new Game(lv, {
-      party: replay.rec.party,
-      difficulty: runDifficulty(replay.rec.difficulty, replay.rec.tier ?? 0),
-      rng: seeded(replay.rec.seed),
-      relics: replay.rec.relics ?? [],
-      bonds: replay.rec.bonds ?? null,
-      rules: replay.rec.rules ?? 1,
-      scout: replay.rec.scout ?? null,
-    });
-    for (let i = 0; i < clamped && !rebuilt.over; i++) {
-      const cmd = replay.log[i];
-      if (!applyCommand(rebuilt, cmd)?.ok) break;
-    }
-    game = rebuilt;
-    for (const [id, v] of views) {
-      const u = game.units.find((x) => x.id === id);
-      if (u) v.sync(u);
-    }
-    hud.renderInitiative(game);
-    syncStatus();
-    replayLabel();
+    cancelAutoDirector();
+    seekReplayTo(targetAt);
   },
+  onReel: (btn) => openHighlightReelFor(replay?.rec ?? record, btn),
+  onRecord: () => toggleClipRecording(),
   onFork: () => {
     if (!replay || !game || game.over) return;
+    cancelAutoDirector();
+    if (clipRecorder?.isRecording()) toggleClipRecording();
     sfx.pactSeal();
     const r = replay;
     replay = null;

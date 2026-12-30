@@ -409,11 +409,11 @@ export function createStage(container, { width, height }) {
   let turning = null; // { pivot, applied, end }: the turn under way and how much of it is done
   const rotateBy = (angle) => {
     if (!angle) return;
-    const { pivot } = turning;
+    const pivot = turning ? turning.pivot : controls.target;
     camera.position.sub(pivot).applyAxisAngle(UP, angle).add(pivot);
     controls.target.sub(pivot).applyAxisAngle(UP, angle).add(pivot);
     camera.lookAt(controls.target);
-    turning.applied += angle;
+    if (turning) turning.applied += angle;
     keepAwake(100);
   };
   const done = () => { turning = null; goal = null; };

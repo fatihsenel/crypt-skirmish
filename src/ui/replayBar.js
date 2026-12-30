@@ -37,10 +37,23 @@ export function replayLabel(r, round) {
   if (fork) fork.disabled = !!r.over;
 }
 
-/** Mount interactive Replay Theater controls (timeline scrubber + Fork From Here button) onto #replay-bar. */
-export function mountReplayTheater({ onSeek, onFork } = {}) {
+/** Update the live WebM recording toggle button on #replay-bar. */
+export function setReplayRecording(active, secs = 0) {
+  const btn = el('replay-rec');
+  if (!btn) return;
+  btn.classList.toggle('recording', !!active);
+  btn.textContent = active ? `⏹ Stop (${secs.toFixed(1)}s)` : '⏺ WebM';
+  btn.setAttribute('aria-pressed', String(!!active));
+}
+
+/** Mount interactive Replay Theater controls (scrubber, Reel, WebM Export & Fork) onto #replay-bar. */
+export function mountReplayTheater({ onSeek, onFork, onReel, onRecord } = {}) {
   const bar = el('replay-bar');
   if (!bar || el('replay-fork')) return;
+  bar.classList.add('replay-theater');
+
+  const scrubWrap = document.createElement('div');
+  scrubWrap.className = 'replay-scrub-row';
   const scrub = document.createElement('input');
   scrub.id = 'replay-scrub';
   scrub.type = 'range';
@@ -49,20 +62,51 @@ export function mountReplayTheater({ onSeek, onFork } = {}) {
   scrub.value = '0';
   scrub.title = 'Scrub to any command in this fight';
   scrub.setAttribute('aria-label', 'Replay timeline scrubber');
-  scrub.style.cssText = 'width:110px;accent-color:#f0cf7b;cursor:pointer;margin:0 4px';
   scrub.addEventListener('change', () => onSeek?.(Number(scrub.value)));
+  scrubWrap.append(scrub);
+
+  const track = bar.querySelector('.replay-track');
+  if (track) track.after(scrubWrap);
+  else bar.append(scrubWrap);
+
+  const tools = document.createElement('div');
+  tools.className = 'replay-tools';
+
+  const reel = document.createElement('button');
+  reel.id = 'replay-reel';
+  reel.type = 'button';
+  reel.className = 'rt-pill rt-reel';
+  reel.textContent = '🎬 Reel';
+  reel.title = 'Open Auto-Director Highlight Reel Studio';
+  reel.addEventListener('click', () => onReel?.(reel));
+
+  const rec = document.createElement('button');
+  rec.id = 'replay-rec';
+  rec.type = 'button';
+  rec.className = 'rt-pill rt-rec';
+  rec.textContent = '⏺ WebM';
+  rec.setAttribute('aria-pressed', 'false');
+  rec.title = 'Record & download a 30fps WebM highlight clip of this replay';
+  rec.addEventListener('click', () => onRecord?.(rec));
 
   const fork = document.createElement('button');
   fork.id = 'replay-fork';
   fork.type = 'button';
-  fork.textContent = '⚡ Fork here';
+  fork.className = 'rt-pill rt-fork';
+  fork.textContent = '⚡ Fork';
   fork.title = 'Take live control of the fight from this exact turn';
-  fork.style.cssText = 'border:1px solid rgba(240,207,123,0.55);background:rgba(240,207,123,0.16);color:#f7e4b2;border-radius:6px;padding:3px 9px;font-size:12px;font-weight:600;cursor:pointer';
   fork.addEventListener('click', () => onFork?.());
 
+  tools.append(reel, rec, fork);
+
+  const controls = bar.querySelector('.replay-controls');
   const exitBtn = el('replay-exit');
-  if (exitBtn) exitBtn.before(scrub, fork);
-  else bar.append(scrub, fork);
+  if (controls && exitBtn) {
+    controls.after(tools);
+    tools.append(exitBtn);
+  } else {
+    bar.append(tools);
+  }
 }
 
 /** The line under the label: how much of the fight's record has played. */

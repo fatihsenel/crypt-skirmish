@@ -1,81 +1,121 @@
-/* Draft Gauntlet (10-Minute Roguelike Mode) overlay — lazy-loaded by src/ui/gauntlet.js. */
+/* Draft Gauntlet & Boss Rush overlay — redesigned dark-fantasy tarot draft UI (lazy-loaded). */
 
 #gauntlet .gt-card {
-  width: min(860px, calc(100vw - 24px));
-  max-height: min(90vh, 760px);
+  width: min(900px, calc(100vw - 24px));
+  max-height: min(92vh, 800px);
   display: flex;
   flex-direction: column;
   gap: 14px;
   text-align: left;
-  padding: 20px 22px 22px;
-  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.78);
+  padding: 20px 24px 20px;
+  background:
+    radial-gradient(ellipse at 50% -15%, rgba(240, 207, 123, 0.14), transparent 55%),
+    linear-gradient(180deg, #1b1623 0%, #110e17 100%);
+  border: 1px solid rgba(240, 207, 123, 0.28);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 240, 200, 0.12);
+  overflow-y: auto;
+  overflow-x: visible;
 }
 
 #gauntlet .gt-head {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 14px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #c9b07a2e;
+  border-bottom: 1px solid rgba(240, 207, 123, 0.18);
 }
 
 #gauntlet .gt-head-text { flex: 1; min-width: 0; }
 #gauntlet .gt-kicker {
-  margin: 0 0 3px;
-  font: 700 11px var(--display, inherit);
-  letter-spacing: 0.12em;
+  margin: 0 0 4px;
+  font: 700 11px var(--display, Cinzel, serif);
+  letter-spacing: 0.15em;
   text-transform: uppercase;
-  color: #e4ba67;
+  color: #f0cf7b;
 }
 #gauntlet .gt-head h2 {
   margin: 0;
-  font: 700 22px var(--display, inherit);
-  color: #f4e6c7;
-  letter-spacing: 0.04em;
+  font: 700 24px var(--display, Cinzel, serif);
+  color: #fbf0d9;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
 }
-#gauntlet .gt-sub {
-  margin: 4px 0 0;
-  font-size: 13px;
+#gauntlet .gt-head-sub {
+  margin: 6px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
   color: #bfb5a5;
 }
+#gauntlet .gt-next-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(240, 207, 123, 0.12);
+  border: 1px solid rgba(240, 207, 123, 0.35);
+  color: #f8e5b2;
+  font-weight: 600;
+  font-size: 12px;
+}
+#gauntlet .gt-next-pill.boss {
+  background: rgba(185, 42, 56, 0.22);
+  border-color: rgba(255, 118, 118, 0.5);
+  color: #ffd0cc;
+}
 
+/* Connected room stepper bar */
 #gauntlet .gt-progress {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 9px 12px;
-  border: 1px solid #ffffff16;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.34);
-  font-size: 12.5px;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(8, 7, 13, 0.58);
+  font-size: 12px;
   color: #dcd3c4;
 }
 
 #gauntlet .gt-pips {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 #gauntlet .gt-pip {
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
   border-radius: 999px;
-  border: 1px solid #ffffff1f;
-  background: #ffffff08;
-  font-size: 11.5px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 11px;
+  font-weight: 600;
   color: #9e9587;
 }
+#gauntlet .gt-pip-sep {
+  width: 12px;
+  height: 1px;
+  background: rgba(240, 207, 123, 0.24);
+}
 #gauntlet .gt-pip.done {
-  border-color: #79b87988;
-  background: #4d8a4d2c;
-  color: #bce4b8;
+  border-color: rgba(110, 210, 145, 0.5);
+  background: rgba(52, 168, 102, 0.18);
+  color: #bbf3ce;
 }
 #gauntlet .gt-pip.now {
-  border-color: #e6c15c;
-  background: #e6c15c24;
-  color: #f9e4a6;
-  font-weight: 600;
+  border-color: #f0cf7b;
+  background: linear-gradient(180deg, rgba(240, 207, 123, 0.24), rgba(240, 207, 123, 0.08));
+  color: #fff2cc;
+  box-shadow: 0 0 14px rgba(240, 207, 123, 0.28);
 }
 #gauntlet .gt-pip.boss {
   border-style: dashed;
@@ -88,183 +128,393 @@
   align-items: center;
   font-variant-numeric: tabular-nums;
 }
-#gauntlet .gt-mult {
-  padding: 2px 8px;
+#gauntlet .gt-meta-chip {
+  padding: 2px 9px;
   border-radius: 999px;
-  border: 1px solid #d96b6b66;
-  background: #8f232333;
-  color: #ffb8b8;
-  font-weight: 600;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #d8cfc0;
+  font-size: 11.5px;
+}
+#gauntlet .gt-mult {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 118, 118, 0.5);
+  background: rgba(155, 32, 32, 0.3);
+  color: #ffc1ba;
+  font-weight: 700;
   font-size: 11.5px;
 }
 
+/* 3-Card Tarot Draft Grid */
 #gauntlet .gt-choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 #gauntlet .gt-pick {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
   text-align: left;
-  padding: 15px 14px 14px;
-  border-radius: 12px;
-  border: 1px solid #c9b07a44;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(0, 0, 0, 0.25)), #19151d;
+  padding: 16px 16px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(240, 207, 123, 0.28);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0.32)), #17131e;
   color: #efe6d6;
   cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  overflow: hidden;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+#gauntlet .gt-pick::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, rgba(240, 207, 123, 0.75), transparent);
+  opacity: 0.85;
 }
 #gauntlet .gt-pick:hover,
 #gauntlet .gt-pick:focus-visible {
-  transform: translateY(-2px);
-  border-color: #ebc972;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), 0 0 0 1px #ebc97255;
+  transform: translateY(-4px);
+  border-color: #f3d27d;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(243, 210, 125, 0.45);
   outline: none;
 }
 
 #gauntlet .gt-pick.kind-hero {
-  border-color: #6ab58d55;
-  background: linear-gradient(180deg, rgba(95, 190, 138, 0.1), rgba(0, 0, 0, 0.28)), #161a1b;
+  border-color: rgba(106, 196, 145, 0.42);
+  background:
+    radial-gradient(circle at 85% 0%, rgba(74, 222, 128, 0.14), transparent 55%),
+    linear-gradient(180deg, rgba(72, 178, 122, 0.1), rgba(0, 0, 0, 0.34)), #141a1a;
 }
+#gauntlet .gt-pick.kind-hero::before { background: linear-gradient(90deg, transparent, #5ee09b, transparent); }
+
 #gauntlet .gt-pick.kind-relic {
-  border-color: #e6c15c66;
-  background: linear-gradient(180deg, rgba(230, 193, 92, 0.12), rgba(0, 0, 0, 0.28)), #1c1815;
+  border-color: rgba(240, 207, 123, 0.48);
+  background:
+    radial-gradient(circle at 85% 0%, rgba(240, 207, 123, 0.16), transparent 55%),
+    linear-gradient(180deg, rgba(230, 193, 92, 0.12), rgba(0, 0, 0, 0.34)), #1c1713;
 }
+#gauntlet .gt-pick.kind-relic::before { background: linear-gradient(90deg, transparent, #f0cf7b, transparent); }
+
 #gauntlet .gt-pick.kind-supply {
-  border-color: #6f9cd955;
-  background: linear-gradient(180deg, rgba(111, 156, 217, 0.11), rgba(0, 0, 0, 0.28)), #151821;
+  border-color: rgba(102, 166, 240, 0.42);
+  background:
+    radial-gradient(circle at 85% 0%, rgba(96, 200, 255, 0.14), transparent 55%),
+    linear-gradient(180deg, rgba(96, 165, 250, 0.11), rgba(0, 0, 0, 0.34)), #141822;
 }
+#gauntlet .gt-pick.kind-supply::before { background: linear-gradient(90deg, transparent, #60c8ff, transparent); }
+
 #gauntlet .gt-pick.kind-pact {
-  border-color: #d95a5a88;
-  background: linear-gradient(180deg, rgba(190, 48, 48, 0.2), rgba(0, 0, 0, 0.34)), #1f1317;
+  border-color: rgba(235, 92, 92, 0.55);
+  background:
+    radial-gradient(circle at 85% 0%, rgba(239, 68, 68, 0.18), transparent 55%),
+    linear-gradient(180deg, rgba(185, 42, 48, 0.18), rgba(0, 0, 0, 0.38)), #1e1217;
 }
+#gauntlet .gt-pick.kind-pact::before { background: linear-gradient(90deg, transparent, #ff6b6b, transparent); }
 #gauntlet .gt-pick.kind-pact:hover,
 #gauntlet .gt-pick.kind-pact:focus-visible {
-  border-color: #ff8b78;
-  box-shadow: 0 10px 26px rgba(130, 20, 20, 0.5), 0 0 0 1px #ff8b7855;
+  border-color: #ff8c7a;
+  box-shadow: 0 14px 32px rgba(135, 20, 25, 0.52), 0 0 0 1px rgba(255, 140, 122, 0.5);
+}
+
+#gauntlet .gt-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#gauntlet .gt-card-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 #gauntlet .gt-badge {
-  align-self: flex-start;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
-  font: 700 10px var(--display, inherit);
-  letter-spacing: 0.08em;
+  font: 700 10px var(--display, Cinzel, serif);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.08);
   color: #e2d4b8;
 }
-#gauntlet .kind-hero .gt-badge { background: #2c634755; color: #a8ebc3; }
-#gauntlet .kind-relic .gt-badge { background: #8a6c2255; color: #f6dc8d; }
-#gauntlet .kind-supply .gt-badge { background: #294e8055; color: #b5d5ff; }
-#gauntlet .kind-pact .gt-badge { background: #8f222277; color: #ffc1b8; }
+#gauntlet .kind-hero .gt-badge { background: rgba(44, 118, 78, 0.38); color: #adf0c9; }
+#gauntlet .kind-relic .gt-badge { background: rgba(154, 118, 34, 0.38); color: #fae096; }
+#gauntlet .kind-supply .gt-badge { background: rgba(41, 88, 148, 0.38); color: #b8dcff; }
+#gauntlet .kind-pact .gt-badge { background: rgba(155, 34, 38, 0.48); color: #ffc5bc; }
 
 #gauntlet .gt-pick h3 {
-  margin: 0;
-  font: 700 16px var(--display, inherit);
-  color: #f7ebd2;
-  line-height: 1.25;
+  margin: 2px 0 0;
+  font: 700 17px var(--display, Cinzel, serif);
+  color: #fbf0d8;
+  line-height: 1.22;
 }
 #gauntlet .gt-pick .gt-subline {
   margin: 0;
   font-size: 12.5px;
   font-weight: 600;
-  color: #d8c28d;
+  color: #dfc992;
 }
-#gauntlet .kind-pact .gt-subline { color: #b9e8b5; }
+#gauntlet .kind-pact .gt-subline {
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(46, 130, 78, 0.18);
+  border: 1px solid rgba(110, 220, 148, 0.25);
+  color: #bcf0c2;
+  font-size: 12px;
+}
 #gauntlet .gt-pick .gt-desc {
   margin: 0;
   font-size: 12.5px;
-  line-height: 1.45;
-  color: #c9c0b2;
+  line-height: 1.48;
+  color: #cbc2b4;
   flex: 1;
 }
-#gauntlet .kind-pact .gt-desc { color: #f2b4b4; }
+#gauntlet .kind-pact .gt-desc {
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(155, 34, 38, 0.18);
+  border: 1px solid rgba(255, 118, 118, 0.24);
+  color: #f7beb8;
+  font-size: 12px;
+}
 #gauntlet .gt-cta {
   margin-top: 6px;
-  padding-top: 8px;
-  border-top: 1px solid #ffffff14;
-  font: 600 12px var(--display, inherit);
-  letter-spacing: 0.06em;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(240, 207, 123, 0.25);
+  background: rgba(240, 207, 123, 0.08);
+  font: 700 11.5px var(--display, Cinzel, serif);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #e6c15c;
+  text-align: center;
+  color: #f3d27d;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
-#gauntlet .kind-pact .gt-cta { color: #ff9c8a; }
+#gauntlet .gt-pick:hover .gt-cta,
+#gauntlet .gt-pick:focus-visible .gt-cta {
+  background: rgba(240, 207, 123, 0.2);
+  border-color: rgba(240, 207, 123, 0.65);
+  color: #fff6dc;
+}
+#gauntlet .kind-pact .gt-cta {
+  border-color: rgba(255, 122, 112, 0.35);
+  background: rgba(185, 42, 48, 0.2);
+  color: #ffb4a8;
+}
+#gauntlet .kind-pact:hover .gt-cta,
+#gauntlet .kind-pact:focus-visible .gt-cta {
+  background: rgba(210, 52, 58, 0.36);
+  border-color: rgba(255, 148, 136, 0.72);
+  color: #ffe2dc;
+}
 
+/* Party Roster & Synergies Strip */
 #gauntlet .gt-party {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 10px;
-  padding-top: 10px;
-  border-top: 1px solid #ffffff14;
+  align-items: center;
+  gap: 7px 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(8, 7, 13, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 12px;
   color: #b7ad9d;
 }
+#gauntlet .gt-party-label {
+  font: 700 10px var(--display, Cinzel, serif);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(240, 207, 123, 0.75);
+  margin-right: 2px;
+}
 #gauntlet .gt-hero-chip {
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.045);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #e2d9ca;
+  color: #ebe2d2;
+  font-variant-numeric: tabular-nums;
+}
+#gauntlet .gt-hero-chip b {
+  color: #f6e0a2;
+  font-weight: 600;
+}
+#gauntlet .gt-hero-hp {
+  color: #9be8b4;
+  font-size: 11px;
+}
+#gauntlet .gt-syn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(96, 200, 255, 0.35);
+  background: rgba(56, 189, 248, 0.12);
+  color: #cceeff;
+  font-size: 11.5px;
 }
 #gauntlet .gt-pact-chip {
-  padding: 3px 8px;
-  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 7px;
   background: rgba(155, 36, 36, 0.25);
   border: 1px solid rgba(220, 96, 96, 0.45);
   color: #ffc2b8;
+  font-size: 11.5px;
 }
 
+/* Summary Score Box */
 #gauntlet .gt-score-box {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 10px;
-  padding: 14px;
+  padding: 14px 16px;
   border-radius: 12px;
-  border: 1px solid #e6c15c44;
-  background: linear-gradient(180deg, rgba(230, 193, 92, 0.1), rgba(0, 0, 0, 0.32));
+  border: 1px solid rgba(240, 207, 123, 0.34);
+  background: linear-gradient(180deg, rgba(240, 207, 123, 0.11), rgba(0, 0, 0, 0.38));
 }
 #gauntlet .gt-stat {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 #gauntlet .gt-stat span {
-  font-size: 11px;
+  font-size: 10.5px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   color: #b5ab9a;
 }
 #gauntlet .gt-stat b {
-  font: 700 20px var(--display, inherit);
-  color: #f6dc8d;
+  font: 700 22px var(--display, Cinzel, serif);
+  color: #f8de93;
   font-variant-numeric: tabular-nums;
 }
 
+/* Decluttered Footer + Popover Drawers */
 #gauntlet .gt-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 #gauntlet .gt-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+}
+#gauntlet .gt-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#gauntlet .gt-danger {
+  border-color: rgba(235, 96, 96, 0.35);
+  color: #f2a8a0;
+}
+#gauntlet .gt-danger:hover {
+  border-color: rgba(255, 118, 118, 0.7);
+  background: rgba(165, 32, 38, 0.25);
+  color: #ffd6d0;
+}
+
+#gauntlet .gt-pop-wrap {
+  position: relative;
+}
+#gauntlet .gt-pop-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#gauntlet .gt-pop-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 30;
+  width: 360px;
+  max-width: min(360px, calc(100vw - 44px));
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(16, 13, 24, 0.98);
+  border: 1px solid rgba(240, 207, 123, 0.36);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.85);
+}
+#gauntlet .gt-pop-menu[hidden] { display: none; }
+#gauntlet .gt-pop-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: #efe6d6;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+#gauntlet .gt-pop-item:hover,
+#gauntlet .gt-pop-item:focus-visible {
+  border-color: rgba(240, 207, 123, 0.55);
+  background: rgba(240, 207, 123, 0.12);
+  outline: none;
+}
+#gauntlet .gt-pop-item span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+#gauntlet .gt-pop-item b {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f7ebd2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#gauntlet .gt-pop-item small {
+  font-size: 10.5px;
+  color: #aba193;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 @media (max-width: 720px) {
   #gauntlet .gt-choices { grid-template-columns: 1fr; }
   #gauntlet .gt-card { padding: 14px 14px 16px; max-height: 92dvh; }
-  #gauntlet .gt-head h2 { font-size: 18px; }
+  #gauntlet .gt-head h2 { font-size: 19px; }
   #gauntlet .gt-actions button { min-height: 40px; padding-inline: 12px; }
+  #gauntlet .gt-pop-menu { width: min(320px, calc(100vw - 36px)); grid-template-columns: 1fr; }
 }
 
+/* Live In-Fight Gauntlet HUD Pill (aligned cleanly above #help) */
 #gauntlet-hud {
   position: fixed;
   top: 76px;
@@ -276,9 +526,9 @@
   gap: 6px;
   padding: 5px 10px;
   border-radius: 10px;
-  background: rgba(20, 16, 24, 0.9);
-  border: 1px solid #c9b07a44;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  background: rgba(20, 16, 24, 0.92);
+  border: 1px solid rgba(240, 207, 123, 0.36);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
   font-size: 11.5px;
   color: #ece3d2;
   min-width: 272px;

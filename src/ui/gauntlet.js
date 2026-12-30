@@ -94,23 +94,50 @@ function pipsHtml(run) {
     const now = i === run.roomIndex && run.phase !== 'won' && run.phase !== 'lost';
     const boss = isBossRush || i === total - 1;
     const cls = `gt-pip${done ? ' done' : ''}${now ? ' now' : ''}${boss ? ' boss' : ''}`;
-    const text = isBossRush ? `Boss ${i + 1}` : (boss ? `Room ${i + 1} · Boss` : `Room ${i + 1}`);
-    return `<span class="${cls}">${text}</span>`;
+    const prefix = done ? '✓ ' : boss ? '👑 ' : '';
+    const text = isBossRush ? `${prefix}Boss ${i + 1}` : (boss ? `${prefix}Boss` : `${prefix}Room ${i + 1}`);
+    const sep = i < total - 1 ? '<span class="gt-pip-sep" aria-hidden="true"></span>' : '';
+    return `<span class="${cls}">${text}</span>${sep}`;
   }).join('');
 }
+
+const KIND_ICON = { hero: '🛡', relic: '✦', supply: '🧪', pact: '☠' };
 
 function partyBarHtml(run) {
   const heroes = HERO_CODES.map((code) => {
     const rec = run.party[code];
     const t = TEMPLATES[classOf(code, rec)];
-    return `<span class="gt-hero-chip">${esc(t.cls)} Lv${rec.level ?? 3} · ${rec.hp ?? '?'} HP</span>`;
+    return `<span class="gt-hero-chip"><b>${esc(t.cls)}</b> Lv${rec.level ?? 3} <span class="gt-hero-hp">${rec.hp ?? '?'} HP</span></span>`;
   }).join('');
   const pacts = run.pacts.map((id) => `<span class="gt-pact-chip">☠ ${esc(PACTS[id]?.name ?? id)}</span>`).join('');
   const syns = partySynergies(run.party, run.relics ?? [])
-    .map((s) => `<span class="gt-hero-chip" title="${esc(s.detail)}" style="border-color:#60c8ff44;background:rgba(56,189,248,0.12);color:#cceeff">${s.icon} ${esc(s.label)}</span>`)
+    .map((s) => `<span class="gt-syn-chip" title="${esc(s.detail)}">${s.icon} ${esc(s.label)}</span>`)
     .join('');
-  return `<div class="gt-party">${heroes}${pacts}${syns}</div>`;
+  return `<div class="gt-party"><span class="gt-party-label">Warband</span>${heroes}${pacts}${syns}</div>`;
 }
+
+const MODE_MENU = [
+  { action: 'bossRush', icon: '⚔', title: 'Boss Rush', desc: '6 Act bosses back-to-back' },
+  { action: 'sandbox',  icon: '🧪', title: 'Custom Sandbox', desc: 'Build any test fight' },
+  { action: 'spire',    icon: '🗼', title: 'Abyssal Spire', desc: 'Weekly mutator tower' },
+  { action: 'raids',    icon: '💀', title: 'Mythic Raids', desc: 'Multi-boss phylactery trials' },
+  { action: 'race',     icon: '🏁', title: 'Race & Chaos', desc: 'Seeded speedrun & wheel' },
+  { action: 'trials',   icon: '🏟', title: 'Champion Trials', desc: '4v4 async ghost PvP' },
+];
+
+const WARBAND_MENU = [
+  { action: 'runeforge',    icon: '◆',  title: 'Runeforge', desc: 'Socket elemental runes' },
+  { action: 'talents',      icon: '🌿', title: 'Hero Talents', desc: '3-tier skill trees' },
+  { action: 'artifactSets', icon: '✦',  title: 'Artifact Sets', desc: 'Awaken relic bonuses' },
+  { action: 'companions',   icon: '🐾', title: 'Menagerie', desc: '3D battle companions' },
+  { action: 'profiles',     icon: '📋', title: 'Build Profiles', desc: 'Save & swap loadouts' },
+  { action: 'seasonPass',   icon: '🔥', title: 'Season Pass', desc: '20-tier ember rewards' },
+  { action: 'legends',      icon: '🏆', title: 'Hall of Legends', desc: 'Class prestige ranks' },
+  { action: 'bounties',     icon: '📜', title: 'Bounties', desc: 'Daily slayer contracts' },
+  { action: 'expeditions',  icon: '🧭', title: 'Expeditions', desc: 'Idle guild missions' },
+  { action: 'cosmetics',    icon: '🎨', title: 'Hero Style', desc: 'Outfits & callsign titles' },
+  { action: 'analytics',    icon: '📊', title: 'Battle Analytics', desc: 'Last fight HP-swing chart' },
+];
 
 /** Open the 3-card Draft Gauntlet / Boss Rush choice overlay before a room. */
 export function openGauntletDraft(run, {
@@ -126,66 +153,88 @@ export function openGauntletDraft(run, {
   const isBossRush = run.variant === 'bossRush';
   const total = run.rooms.length;
   const rerolls = run.rerolls ?? 0;
+  const isBossNext = isBossRush || run.roomIndex === total - 1;
+  const modesItems = MODE_MENU.filter((m) => m.action !== 'bossRush' || (!isBossRush && run.step === 0));
 
   card.innerHTML = `
     <header class="gt-head">
       <div class="gt-head-text">
         <p class="gt-kicker">${od > 0 ? `🔥 Overdrive +${od} · Endless Floor ${run.roomIndex + 1}` : isBossRush ? `Boss Rush · Boss ${run.roomIndex + 1} of ${total}` : `Draft Gauntlet · Room ${run.roomIndex + 1} of ${total}`}</p>
         <h2 id="gt-head">${run.step === 0 ? (isBossRush ? 'Prepare for the Boss Rush' : 'Choose Your Opening Edge') : 'Draft 1 of 3 Upgrades'}</h2>
-        <p class="gt-sub">Next battle: <b>${esc(nextRoom.name)}</b>${isBossRush || run.roomIndex === total - 1 ? ' (Boss)' : ''}</p>
+        <div class="gt-head-sub">
+          <span class="gt-next-pill ${isBossNext ? 'boss' : ''}">${isBossNext ? '👑 Boss:' : '⚔ Next:'} ${esc(nextRoom.name)}</span>
+          <span>Pick 1 card to march straight into combat.</span>
+        </div>
       </div>
       <button type="button" class="close-x" data-close aria-label="Close">✕</button>
     </header>
     <div class="gt-progress">
       <div class="gt-pips">${pipsHtml(run)}</div>
       <div class="gt-meta">
-        <span>${run.rounds} rounds</span>
+        <span class="gt-meta-chip">${run.rounds} rnds</span>
         ${mult > 1 ? `<span class="gt-mult">${mult.toFixed(2)}× Score</span>` : ''}
-        ${best ? `<span>Best: ${best.score.toLocaleString()}</span>` : ''}
+        ${best ? `<span class="gt-meta-chip">Best ${best.score.toLocaleString()}</span>` : ''}
       </div>
     </div>
     <div class="gt-choices">
       ${offers.map((c, idx) => `
         <button type="button" class="gt-pick kind-${c.kind}" data-pick="${idx}">
-          <span class="gt-badge">${esc(c.badge)}</span>
+          <div class="gt-card-top">
+            <span class="gt-badge">${esc(c.badge)}</span>
+            <span class="gt-card-ico" aria-hidden="true">${KIND_ICON[c.kind] ?? '✦'}</span>
+          </div>
           <h3>${esc(c.title)}</h3>
-          <p class="gt-subline">${esc(c.subtitle)}</p>
-          <p class="gt-desc">${esc(c.desc)}</p>
-          <span class="gt-cta">${c.kind === 'pact' ? 'Seal this pact →' : 'Draft & enter room →'}</span>
+          <p class="gt-subline">${c.kind === 'pact' ? `✓ ${esc(c.subtitle)}` : esc(c.subtitle)}</p>
+          <p class="gt-desc">${c.kind === 'pact' ? `☠ ${esc(c.desc)}` : esc(c.desc)}</p>
+          <span class="gt-cta">${c.kind === 'pact' ? 'Seal Pact & Enter →' : 'Draft & Enter Room →'}</span>
         </button>
       `).join('')}
     </div>
     ${partyBarHtml(run)}
     <footer class="gt-foot">
       <div class="gt-actions">
-        ${rerolls > 0 ? `<button type="button" data-action="reroll">🎲 Reroll Draft (${rerolls} left)</button>` : ''}
-        ${!isBossRush && run.step === 0 ? '<button type="button" data-action="bossRush">⚔ Boss Rush (6 Bosses)</button>' : ''}
-        <button type="button" class="quiet" data-action="sandbox">Custom Sandbox</button>
-        <button type="button" class="quiet" data-action="spire">🗼 Abyssal Spire</button>
-        <button type="button" class="quiet" data-action="raids">💀 Mythic Raids</button>
-        <button type="button" class="quiet" data-action="race">🏁 Race &amp; Chaos</button>
-        <button type="button" class="quiet" data-action="trials">⚔ Champion Trials</button>
-        <button type="button" class="quiet" data-action="companions">🐾 Menagerie</button>
-        <button type="button" class="quiet" data-action="artifactSets">✦ Artifact Sets</button>
-        <button type="button" class="quiet" data-action="profiles">📋 Profiles</button>
-        <button type="button" class="quiet" data-action="seasonPass">🔥 Season Pass</button>
-        <button type="button" class="quiet" data-action="legends">🏆 Legends</button>
-        <button type="button" class="quiet" data-action="analytics">📊 Analytics</button>
-        <button type="button" class="quiet" data-action="runeforge">◆ Runeforge</button>
-        <button type="button" class="quiet" data-action="bounties">📜 Bounties</button>
-        <button type="button" class="quiet" data-action="expeditions">🧭 Expeditions</button>
-        <button type="button" class="quiet" data-action="talents">Hero Talents</button>
-        <button type="button" class="quiet" data-action="cosmetics">Hero Style</button>
-        <button type="button" class="quiet" data-action="board">Leaderboard</button>
-        <button type="button" class="quiet" data-action="abandon">Abandon</button>
+        ${rerolls > 0 ? `<button type="button" data-action="reroll">🎲 Reroll (${rerolls})</button>` : ''}
+        <div class="gt-pop-wrap">
+          <button type="button" class="quiet gt-pop-trigger" data-pop="modes" aria-expanded="false">⚔ Modes ▾</button>
+          <div class="gt-pop-menu" data-pop-menu="modes" hidden>
+            ${modesItems.map((m) => `<button type="button" class="gt-pop-item" data-action="${m.action}"><span>${m.icon}</span><span><b>${esc(m.title)}</b><small>${esc(m.desc)}</small></span></button>`).join('')}
+          </div>
+        </div>
+        <div class="gt-pop-wrap">
+          <button type="button" class="quiet gt-pop-trigger" data-pop="warband" aria-expanded="false">🛡 Warband ▾</button>
+          <div class="gt-pop-menu" data-pop-menu="warband" hidden>
+            ${WARBAND_MENU.map((w) => `<button type="button" class="gt-pop-item" data-action="${w.action}"><span>${w.icon}</span><span><b>${esc(w.title)}</b><small>${esc(w.desc)}</small></span></button>`).join('')}
+          </div>
+        </div>
+        <button type="button" class="quiet" data-action="board">🏆 Leaderboard</button>
       </div>
-      <span class="muted" style="font-size:12px">Pick 1 card to march straight into ${esc(nextRoom.name)}.</span>
+      <div class="gt-actions-right">
+        <button type="button" class="quiet gt-danger" data-action="abandon">✕ Abandon Run</button>
+      </div>
     </footer>
   `;
 
+  const closePops = () => {
+    for (const m of card.querySelectorAll('[data-pop-menu]')) m.hidden = true;
+    for (const t of card.querySelectorAll('[data-pop]')) t.setAttribute('aria-expanded', 'false');
+  };
+
   card.onclick = (ev) => {
+    const popBtn = ev.target.closest('button[data-pop]');
+    if (popBtn) {
+      ev.stopPropagation();
+      const target = card.querySelector(`[data-pop-menu="${popBtn.dataset.pop}"]`);
+      const opening = target?.hidden;
+      closePops();
+      if (target && opening) {
+        target.hidden = false;
+        popBtn.setAttribute('aria-expanded', 'true');
+      }
+      return;
+    }
     const pickBtn = ev.target.closest('button[data-pick]');
     if (pickBtn) {
+      closePops();
       const chosen = offers[Number(pickBtn.dataset.pick)];
       if (chosen) {
         p.close();
@@ -194,6 +243,11 @@ export function openGauntletDraft(run, {
       return;
     }
     const act = ev.target.closest('button[data-action]')?.dataset.action;
+    if (!act) {
+      if (!ev.target.closest('.gt-pop-wrap')) closePops();
+      return;
+    }
+    closePops();
     if (act === 'reroll') {
       onReroll?.();
     } else if (act === 'bossRush') {
