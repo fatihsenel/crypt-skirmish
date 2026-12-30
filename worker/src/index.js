@@ -411,6 +411,60 @@ export default {
       return json({ entries: results }, 200, headers);
     }
 
+    if (url.pathname === '/custom-maps' && request.method === 'POST') {
+      if (!PLAYERS.includes(origin)) return json({ error: 'origin' }, 403, headers);
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+      if (env.UPLOADS && !(await env.UPLOADS.limit({ key: ip })).success) return json({ error: 'slow down' }, 429, headers);
+      const text = await request.text();
+      if (text.length > 900) return json({ error: 'too long' }, 413, headers);
+      let body;
+      try { body = JSON.parse(text); } catch { return json({ error: 'not json' }, 400, headers); }
+      const code = String(body?.code ?? '').trim();
+      if (!code.startsWith('CRYPT-') || code.length > 600 || !/^CRYPT-[A-Za-z0-9_-]+$/.test(code)) {
+        return json({ error: 'code' }, 400, headers);
+      }
+      const name = String(body?.name ?? 'Custom Crypt').replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, 28) || 'Custom Crypt';
+      const author = String(body?.author ?? 'Wanderer').replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, 18) || 'Wanderer';
+      const partyLevel = Math.max(3, Math.min(8, Number(body?.partyLevel) | 0 || 4));
+      const weather = ['none', 'rain', 'storm', 'blizzard', 'ashfall', 'bloodmoon'].includes(body?.weather) ? body.weather : 'none';
+      await env.DB.prepare(
+        'INSERT OR IGNORE INTO custom_maps (at, name, author, code, party_level, weather) VALUES (?, ?, ?, ?, ?, ?)',
+      ).bind(Date.now(), name, author, code, partyLevel, weather).run();
+      return json({ ok: true }, 201, headers);
+    }
+
+    if (url.pathname === '/custom-maps' && request.method === 'GET') {
+      const { results } = await env.DB.prepare(
+        'SELECT id, at, name, author, code, party_level, weather, upvotes, plays, clears FROM custom_maps ORDER BY upvotes DESC, id DESC LIMIT 24',
+      ).all();
+      return json({ maps: results }, 200, headers);
+    }
+
+    if (url.pathname === '/custom-maps/vote' && request.method === 'POST') {
+      if (!PLAYERS.includes(origin)) return json({ error: 'origin' }, 403, headers);
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+      if (env.UPLOADS && !(await env.UPLOADS.limit({ key: ip })).success) return json({ error: 'slow down' }, 429, headers);
+      let body;
+      try { body = JSON.parse(await request.text()); } catch { return json({ error: 'not json' }, 400, headers); }
+      const id = Number(body?.id);
+      if (!Number.isInteger(id) || id < 1) return json({ error: 'id' }, 400, headers);
+      await env.DB.prepare('UPDATE custom_maps SET upvotes = upvotes + 1 WHERE id = ?').bind(id).run();
+      return new Response(null, { status: 204, headers });
+    }
+
+    if (url.pathname === '/custom-maps/result' && request.method === 'POST') {
+      if (!PLAYERS.includes(origin)) return json({ error: 'origin' }, 403, headers);
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+      if (env.UPLOADS && !(await env.UPLOADS.limit({ key: ip })).success) return json({ error: 'slow down' }, 429, headers);
+      let body;
+      try { body = JSON.parse(await request.text()); } catch { return json({ error: 'not json' }, 400, headers); }
+      const id = Number(body?.id);
+      if (!Number.isInteger(id) || id < 1) return json({ error: 'id' }, 400, headers);
+      const clearInc = body?.won ? 1 : 0;
+      await env.DB.prepare('UPDATE custom_maps SET plays = plays + 1, clears = clears + ? WHERE id = ?').bind(clearInc, id).run();
+      return new Response(null, { status: 204, headers });
+    }
+
     const keyed = () => !!env.READ_KEY && sameKey(request.headers.get('Authorization') ?? '', `Bearer ${env.READ_KEY}`);
 
     if (url.pathname === '/tallies' && request.method === 'GET') {

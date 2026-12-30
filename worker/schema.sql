@@ -77,3 +77,18 @@ CREATE TABLE IF NOT EXISTS spire_runs (
   rounds INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS spire_rank ON spire_runs (period, floor DESC, rounds ASC, id ASC);
+
+-- Community Dungeon Forge custom maps (POST/GET /custom-maps, /vote, /result).
+CREATE TABLE IF NOT EXISTS custom_maps (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  author TEXT NOT NULL,
+  code TEXT NOT NULL UNIQUE,
+  party_level INTEGER NOT NULL,
+  weather TEXT NOT NULL,
+  upvotes INTEGER NOT NULL DEFAULT 1,
+  plays INTEGER NOT NULL DEFAULT 0,
+  clears INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS custom_maps_top ON custom_maps (upvotes DESC, id DESC);

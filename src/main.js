@@ -71,7 +71,7 @@ import { levelOf, newEndless, nextFloor, afterFloor, loadEndless, saveBestFloor,
 import { meet, metBefore, slay, slayElite } from './game/bestiary.js';
 import { TEMPLATES, PATH_CLASSES, classOf } from './game/units.js';
 import { sfx } from './audio/sfx.js';
-import { music } from './audio/music.js';
+import { music, selectCombatMood } from './audio/music.js';
 import { loadSettings, saveSettings, SPEEDS } from './game/settings.js';
 import { SettingsPanel } from './ui/settings.js';
 import { mountSaveBackup, mountFullscreen, mountItchNote } from './ui/screenTools.js';
@@ -243,6 +243,14 @@ let activeChaos = false;
 let activeRaid = null;
 /** Active Daily Shared 3-Room Dungeon run state, else null. */
 let activeDailyDungeon = null;
+/** Active Custom Dungeon Forge level object, else null. */
+let activeForgeLevel = null;
+/** Active Tactical Chess Puzzle & its generated level/setup callback, else null. */
+let activePuzzle = null;
+let activePuzzleLevel = null;
+let activePuzzleApply = null;
+/** Active Community Gallery map metadata for win/loss stat reporting, else null. */
+let activeCommunityMap = null;
 /** Per-fight Rules 23–25 tactical counters for Daily Dungeon scoring. */
 let tacticalStats = { assists: 0, wallBreaks: 0, overkills: 0 };
 /** Live 3D Crypt Companion controller (render/companionVfx.js), else null. */
@@ -279,7 +287,7 @@ let kills = [];
 let overviewBack = null;
 let undoState = null; // { undo, unit }: the last move, while it can still be taken back (see undoMove)
 let fightTicket = 0; // the latest fight asked for while its figures were loading
-const levelFor = (id) => (id === 'trials' ? TRIALS_ARENA : raidById(id)?.arena ?? levelOf(id));
+const levelFor = (id) => (activePuzzleLevel && id === activePuzzleLevel.id ? activePuzzleLevel : id === 'forge-custom' && activeForgeLevel ? activeForgeLevel : id === 'trials' ? TRIALS_ARENA : raidById(id)?.arena ?? levelOf(id));
 const roomFiles = (id, party) => {
   const lv = levelFor(id);
   const files = new Set(filesForRoom(lv.rows, party, lv));
@@ -868,6 +876,113 @@ function openDailyDungeonModal(opener = null, runResult = null) {
   }));
 }
 
+/** Launch a fixed-seed Tactical Chess Puzzle ("Crypt Trial Chamber"). */
+async function startPuzzle(puzzle) {
+  const { puzzleToLevel, applyPuzzleSetup } = await import('./game/puzzles.js');
+  const lv = puzzleToLevel(puzzle);
+  sfx.pactSeal();
+  saving = false;
+  daily = null;
+  challenge = null;
+  gauntlet = null;
+  activeGhost = null;
+  activeRaid = null;
+  activeSpire = null;
+  activeDailyDungeon = null;
+  activeForgeLevel = null;
+  activeCommunityMap = null;
+  activePuzzle = puzzle;
+  activePuzzleLevel = lv;
+  activePuzzleApply = applyPuzzleSetup;
+  stage.stopVictoryOrbit?.();
+  if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
+  if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
+  if (ambientLife) { ambientLife.dispose(); ambientLife = null; }
+  if (stage._ritualTethers) import('./render/cinematicFx.js').then((c) => c.syncRitualTethers(stage, [], liftAt)).catch(() => {});
+  const base = newCampaign('normal');
+  for (const code of Object.keys(base.party)) {
+    base.party[code].level = puzzle.partyLevel;
+    const fresh = restedHero(code, base.party[code]);
+    base.party[code].hp = fresh.maxHp;
+    base.party[code].slots = { ...fresh.slots };
+    base.party[code].potions = 2;
+    if (fresh.layOnHands != null) base.party[code].layOnHands = fresh.layOnHands;
+  }
+  campaign = { ...base, tier: 0, relics: [] };
+  sandboxPacts = [];
+  activeWeather = puzzle.weather || 'none';
+  testSeed = puzzle.seed;
+  nodeId = lv.id;
+  camp.hide();
+  newGame();
+}
+
+/** Open the lazy-loaded Tactical Chess Puzzles modal. */
+function openPuzzlesModal(opener = null) {
+  sfx.ui();
+  import('./ui/puzzles.js').then((m) => m.openPuzzlesModal({
+    opener,
+    onPlay: (puzzle) => startPuzzle(puzzle),
+  }));
+}
+
+/** Open the lazy-loaded Crypt Lore Grimoire & Mastery Compendium modal. */
+function openGrimoireModal(opener = null) {
+  sfx.ui();
+  import('./ui/grimoire.js').then((m) => m.openGrimoireModal({ opener }));
+}
+
+/** Launch a Custom Dungeon Forge blueprint (local playtest or Community Gallery map). */
+async function launchForgeBlueprint(bp, communityMap = null) {
+  const { blueprintToLevel } = await import('./game/dungeonForge.js');
+  const lv = blueprintToLevel(bp);
+  sfx.pactSeal();
+  saving = false;
+  daily = null;
+  challenge = null;
+  gauntlet = null;
+  activeGhost = null;
+  activeRaid = null;
+  activeSpire = null;
+  activeDailyDungeon = null;
+  activePuzzle = null;
+  activePuzzleLevel = null;
+  activePuzzleApply = null;
+  activeForgeLevel = lv;
+  activeCommunityMap = communityMap;
+  stage.stopVictoryOrbit?.();
+  if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
+  if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
+  if (ambientLife) { ambientLife.dispose(); ambientLife = null; }
+  if (stage._ritualTethers) import('./render/cinematicFx.js').then((c) => c.syncRitualTethers(stage, [], liftAt)).catch(() => {});
+  const base = newCampaign('normal');
+  for (const code of Object.keys(base.party)) {
+    base.party[code].level = lv.forgeMeta.partyLevel;
+    const fresh = restedHero(code, base.party[code]);
+    base.party[code].hp = fresh.maxHp;
+    base.party[code].slots = { ...fresh.slots };
+    base.party[code].potions = 2;
+    if (fresh.layOnHands != null) base.party[code].layOnHands = fresh.layOnHands;
+  }
+  campaign = { ...base, tier: 0, relics: [] };
+  sandboxPacts = [];
+  activeWeather = lv.forgeMeta.weather || 'none';
+  nodeId = lv.id;
+  camp.hide();
+  newGame();
+}
+
+/** Open the lazy-loaded Visual Custom Dungeon Forge & Community Gallery modal. */
+function openDungeonForgeModal(opener = null, initialTab = 'editor') {
+  sfx.ui();
+  import('./ui/dungeonForge.js').then((m) => m.openDungeonForgeModal({
+    opener,
+    initialTab,
+    onPlaytest: (bp) => launchForgeBlueprint(bp, null),
+    onPlayCommunity: ({ map, bp }) => launchForgeBlueprint(bp, map),
+  }));
+}
+
 /** Open the lazy-loaded Seeded Race & Chaos Wheel modal. */
 function openRaceModal(opener = null) {
   sfx.ui();
@@ -885,6 +1000,12 @@ function openRaceModal(opener = null) {
         gauntlet = null;
         activeGhost = null;
   activeRaid = null;
+  activeDailyDungeon = null;
+  activeForgeLevel = null;
+  activePuzzle = null;
+  activePuzzleLevel = null;
+  activePuzzleApply = null;
+  activeCommunityMap = null;
   stage.stopVictoryOrbit?.();
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
   if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
@@ -927,6 +1048,12 @@ function openSpireModal(opener = null) {
       gauntlet = null;
       activeGhost = null;
   activeRaid = null;
+  activeDailyDungeon = null;
+  activeForgeLevel = null;
+  activePuzzle = null;
+  activePuzzleLevel = null;
+  activePuzzleApply = null;
+  activeCommunityMap = null;
   stage.stopVictoryOrbit?.();
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
   if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
@@ -1039,6 +1166,27 @@ function openSpireModal(opener = null) {
         desc: '3-room daily run',
         svg: '<path d="M7 2v2H4v18h16V4h-3V2h-2v2H9V2H7zm-1 6h12v12H6V8zm3 2v3h3v-3H9zm4 4v3h3v-3h-3z"/>',
         open: (el) => openDailyDungeonModal(el),
+      },
+      {
+        id: 'camp-forge',
+        title: 'Dungeon Forge',
+        desc: 'Paint & community maps',
+        svg: '<path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>',
+        open: (el) => openDungeonForgeModal(el),
+      },
+      {
+        id: 'camp-puzzles',
+        title: 'Puzzles',
+        desc: '8 tactical chess trials',
+        svg: '<path d="M19 22H5v-2h14v2zM17.16 8.26A4.99 4.99 0 0 0 12 3a5 5 0 0 0-5 5c0 1.48.65 2.81 1.67 3.72L6 18h12l-2.67-6.28c.95-.85 1.63-2.06 1.83-3.46z"/>',
+        open: (el) => openPuzzlesModal(el),
+      },
+      {
+        id: 'camp-grimoire',
+        title: 'Grimoire',
+        desc: 'Lore & % mastery',
+        svg: '<path d="M6 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h13v-2H6V4h13V2H6zm3 4v2h8V6H9zm0 4v2h8v-2H9zm0 4v2h5v-2H9z"/>',
+        open: (el) => openGrimoireModal(el),
       },
     ];
 
@@ -1158,6 +1306,12 @@ function openSandboxModal(opener = null) {
       gauntlet = null;
       activeGhost = null;
   activeRaid = null;
+  activeDailyDungeon = null;
+  activeForgeLevel = null;
+  activePuzzle = null;
+  activePuzzleLevel = null;
+  activePuzzleApply = null;
+  activeCommunityMap = null;
   stage.stopVictoryOrbit?.();
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
   if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
@@ -1274,6 +1428,12 @@ function backToTitle() {
   sandboxPacts = [];
   activeGhost = null;
   activeRaid = null;
+  activeDailyDungeon = null;
+  activeForgeLevel = null;
+  activePuzzle = null;
+  activePuzzleLevel = null;
+  activePuzzleApply = null;
+  activeCommunityMap = null;
   stage.stopVictoryOrbit?.();
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
   if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
@@ -1654,10 +1814,7 @@ helpBox.addEventListener('toggle', () => {
 /** What the music should be doing right now (polled; music.setMood ignores repeats). */
 function currentMood() {
   if (!game || camp.open || game.over === 'defeat') return 'calm';
-  if (game.over) return 'explore';
-  const fighting = game.living('monsters').some((m) => !m.unaware);
-  if (!fighting) return 'explore';
-  return NODES[nodeId]?.boss ? 'boss' : 'combat';
+  return selectCombatMood(game, Boolean(NODES[nodeId]?.boss || activeRaid));
 }
 setInterval(() => music.setMood(currentMood()), 400);
 
@@ -1952,11 +2109,15 @@ function startFight(resume, watch = null) {
   game = new Game(level, { party, difficulty: runDifficulty(difficulty, tier), rng: seeded(seed), relics, bonds, rules, scout, pacts: gauntlet?.pacts ?? sandboxPacts, talents, runes, weather, chaos, companion, prestige, awakened, callings, eventBoon });
   if (activeGhost && nodeId === 'trials') applyGhostOpponent(game, activeGhost);
   if (activeRaid && nodeId === activeRaid.arena.id) applyMythicRaid(game, activeRaid);
-  if (!from && rules >= 25 && !activeRaid && !activeGhost && !activeDailyDungeon) {
+  if (activePuzzle && activePuzzleApply && nodeId === activePuzzleLevel?.id) activePuzzleApply(game, activePuzzle);
+  if (!from && rules >= 25 && !activeRaid && !activeGhost && !activeDailyDungeon && !activePuzzle) {
     const rival = getActiveNemesis();
     if (rival) {
       const injected = applyNemesisToFight(game, rival);
-      if (injected) hud.log(`☠ <b>NEMESIS AMBUSH:</b> ${injected.name} stalks this chamber!`, 'crit');
+      if (injected) {
+        sfx.nemesisAmbush();
+        hud.log(`☠ <b>NEMESIS AMBUSH:</b> ${injected.name} stalks this chamber!`, 'crit');
+      }
     }
   }
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
@@ -2078,7 +2239,7 @@ function startFight(resume, watch = null) {
     }
   });
   game.versus = !!(coop && !coop.run && coop.fight?.versus); // Versus: a player commands the monsters (replay.js aiTurn)
-  fight = daily || challenge || watch || coop || gauntlet || sandboxPacts.length || activeGhost ? null : { node: nodeId, seed, ...ru, log: [], check: null, explored: [], seen: [], ...sc, ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }) };
+  fight = daily || challenge || watch || coop || gauntlet || sandboxPacts.length || activeGhost || activePuzzle || activeForgeLevel ? null : { node: nodeId, seed, ...ru, log: [], check: null, explored: [], seen: [], ...sc, ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }) };
   if (!watch) record = { node: nodeId, seed, ...ru, ...sc, party: structuredClone(party), difficulty, ...(tier && { tier }), ...(relics.length && { relics: [...relics] }), ...(hasBonds && { bonds: { ...bonds } }), log: resume ? [...resume.log] : [] };
   feats = { maxHit: 0, sneaks: 0, stayDown: false, held: false, coals: false, pinned: false, teamwork: false, edge: false, combos: [] };
   overviewBack?.();
@@ -2271,6 +2432,10 @@ function startFight(resume, watch = null) {
   hud.commands = (u) => commanded(u); // a hero, or in Versus an aware monster
   hud.reset();
   hud.levelIntro(level, party.F.level);
+  if (activePuzzle) {
+    hud.log(`♟ <b>Trial #${activePuzzle.number}: ${activePuzzle.title}</b> — ${activePuzzle.mechanic} (Par ${activePuzzle.par})`, 'sys');
+    hud.log(`💡 ${activePuzzle.hint}`, 'info');
+  }
   if (resume) hud.log(`The fight picks up where you left it: round ${game.round}.`, 'sys');
 
   game.on('initiative', ({ order }) => {
@@ -2590,7 +2755,7 @@ function startFight(resume, watch = null) {
   });
   game.on('assist', (r) => {
     tacticalStats.assists++;
-    sfx.hit?.();
+    sfx.assist();
     hud.log(`<b class="heroes">${r.ally.name}</b> follows up on ${r.by.name}’s ${r.condition} with a <b>Coordinated Assist Strike</b>!`, 'sys');
     floatText(stage.scene, r.ally, '⚡ ASSIST!', 'crit');
     view(r.ally)?.lunge?.(r.target);
@@ -2598,7 +2763,7 @@ function startFight(resume, watch = null) {
     view(r.target)?.updateStatus();
   });
   game.on('coat', (r) => {
-    sfx.ui();
+    sfx.coatBlade(r.id);
     const label = r.id === 'frost' ? '❄ Frost Oil' : r.id === 'venom' ? '☠ Venom Oil' : '⚡ Spark Oil';
     hud.log(`<b class="heroes">${r.unit.name}</b> coats their weapon with <b>${label}</b> (3 turns).`, 'spell');
     floatText(stage.scene, r.unit, label, 'spell');
@@ -2615,6 +2780,7 @@ function startFight(resume, watch = null) {
   });
   game.on('formationBreak', (r) => {
     if (r.kind === 'shieldWall') tacticalStats.wallBreaks++;
+    sfx.formationBreak();
     const isWall = r.kind === 'shieldWall';
     hud.log(isWall
       ? `<b>Shield Wall Broken!</b> ${r.unit.name} loses +2 AC (+10 Momentum).`
@@ -2630,7 +2796,7 @@ function startFight(resume, watch = null) {
   });
   game.on('overkill', (r) => {
     tacticalStats.overkills++;
-    sfx.hit?.();
+    sfx.overkill();
     const spillNote = r.spill ? `, spilling <b>${r.roll.total}</b> dmg to ${r.spill.name}` : '';
     const strideNote = r.stride ? ', +10 ft stride' : '';
     hud.log(`<b class="heroes">${r.source.name}</b> unleashes an <b>Overkill Cleave</b> (+${r.overkill} overkill, +10 Momentum${strideNote}${spillNote})!`, 'sys');
@@ -3330,6 +3496,37 @@ async function checkGameOver() {
     else sfx.defeat();
     openDailyDungeonModal(null, runResult);
     return true;
+  }
+  // Tactical Chess Puzzles ("Crypt Trial Chambers") settlement.
+  if (activePuzzle && !gauntlet) {
+    const pz = activePuzzle;
+    const won = game.over === 'victory';
+    const rounds = game.round;
+    activePuzzle = null;
+    activePuzzleLevel = null;
+    activePuzzleApply = null;
+    import('./ui/synchro.js').then((m) => m.updateMomentumHud(null)).catch(() => {});
+    if (won) {
+      sfx.victory();
+      const { recordPuzzleSolve } = await import('./game/puzzles.js');
+      const res = recordPuzzleSolve(pz.id, rounds, pz.par);
+      if (res.newlySolved) {
+        grantRuneshards(15);
+        grantSeasonXp(60);
+      }
+      hud.toast(`${'★'.repeat(res.stars)} Trial #${pz.number} Cleared in ${rounds}t!${res.newlySolved ? ' (+15 Shards, +60 XP)' : ''}`, 'news');
+    } else {
+      sfx.defeat();
+      hud.toast(`Trial failed — Hint: ${pz.hint}`);
+    }
+    openPuzzlesModal(null);
+    return true;
+  }
+  // Community Dungeon Gallery clear-rate telemetry.
+  if (activeCommunityMap) {
+    const cm = activeCommunityMap;
+    activeCommunityMap = null;
+    import('./game/communityGallery.js').then((m) => m.reportCommunityMapResult(cm, game.over === 'victory')).catch(() => {});
   }
   // Rules 25: promote any monster that downed a hero or won the fight into a persistent Crypt Nemesis.
   if (game.rules >= 25 && !activeRaid && !activeGhost) {

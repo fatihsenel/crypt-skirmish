@@ -29,12 +29,29 @@ const CHORDS = [
 ];
 /** Target gain of each layer, per mood. */
 const MIX = {
-  off: { explore: 0, combat: 0, boss: 0 },
-  calm: { explore: 0.55, combat: 0, boss: 0 },
-  explore: { explore: 1, combat: 0, boss: 0 },
-  combat: { explore: 0.45, combat: 1, boss: 0 },
-  boss: { explore: 0.35, combat: 1, boss: 1 },
+  off: { explore: 0, combat: 0, tension: 0, boss: 0, surge: 0 },
+  calm: { explore: 0.55, combat: 0, tension: 0, boss: 0, surge: 0 },
+  explore: { explore: 1, combat: 0, tension: 0, boss: 0, surge: 0 },
+  combat: { explore: 0.45, combat: 1, tension: 0, boss: 0, surge: 0 },
+  tension: { explore: 0.25, combat: 1, tension: 1, boss: 0, surge: 0 },
+  boss: { explore: 0.3, combat: 1, tension: 0.4, boss: 1, surge: 0 },
+  surge: { explore: 0.2, combat: 1, tension: 0.5, boss: 0.85, surge: 1 },
 };
+
+/** Pure mood selector driven by live fight tension, Boss Phase 2, Nemesis & Momentum. */
+export function selectCombatMood(game, isBossRoom = false) {
+  if (!game || game.over === 'defeat') return 'calm';
+  if (game.over) return 'explore';
+  const livingMonsters = game.living?.('monsters') ?? [];
+  if (!livingMonsters.some((m) => !m.unaware)) return 'explore';
+  if (game.momentum >= 100 || livingMonsters.some((m) => m.phased)) return 'surge';
+  if (isBossRoom || livingMonsters.some((m) => m.boss)) return 'boss';
+  const livingHeroes = (game.units ?? []).filter((u) => u.alive && u.team === 'heroes' && !u.servant);
+  if (livingHeroes.some((h) => h.maxHp > 0 && h.hp / h.maxHp <= 0.35) || livingMonsters.some((m) => m.nemesis)) {
+    return 'tension';
+  }
+  return 'combat';
+}
 
 function loadEnabled() {
   try {
@@ -63,7 +80,7 @@ class Music {
     this.out.gain.value = 0.0001;
     this.out.connect(sfx.musicLevel); // the music level, then the reverb; sfx.master handles muting
     this.layers = {};
-    for (const name of ['explore', 'combat', 'boss']) {
+    for (const name of ['explore', 'combat', 'tension', 'boss', 'surge']) {
       const g = c.createGain();
       g.gain.value = 0.0001;
       g.connect(this.out);
@@ -84,13 +101,18 @@ class Music {
     this.apply(0.6);
   }
 
-  /** 'calm' | 'explore' | 'combat' | 'boss'. Cheap to call often: only a change does anything. */
+  /** 'calm' | 'explore' | 'combat' | 'tension' | 'boss' | 'surge'. Cheap to call often. */
   setMood(mood) {
     if (mood === this.mood) return;
-    // Fights build quickly and fade slowly.
-    const rising = (MIX[mood]?.combat ?? 0) > (MIX[this.mood]?.combat ?? 0);
+    // Fights and tension swells build quickly and fade slowly.
+    const energy = (m) => {
+      const mx = MIX[m];
+      if (!mx) return 0;
+      return mx.combat + mx.tension * 0.6 + mx.boss + mx.surge * 1.2;
+    };
+    const rising = energy(mood) > energy(this.mood);
     this.mood = mood;
-    this.apply(rising ? 1.2 : 3.5);
+    this.apply(rising ? 0.9 : 3.0);
   }
 
   /** Ramp every layer toward the current mood over roughly `seconds`. */
@@ -182,6 +204,26 @@ class Music {
       sfx.noise(t, { dur: 0.03, filter: 'highpass', freq: 6000, gain: s % 4 === 0 ? 0.05 : 0.025, out: L.boss });
       // an extra drum hit that drives the bar
       if (s === 10 || s === 11) sfx.tone(t, { type: 'sine', freq: 110, freqEnd: 55, dur: 0.2, gain: 0.16, out: L.boss });
+    }
+
+    if (this.audible('tension')) {
+      // urgent minor-second offbeat pulse for low-HP last stands & Nemesis ambushes
+      if (s % 4 === 2 || s === 14) {
+        sfx.tone(t, { type: 'sawtooth', freq: midi(chord[0] + 13), dur: STEP * 1.4, gain: 0.024, attack: 0.01, lowpass: 1200, out: L.tension });
+      }
+      if (s === 12 || s === 14) {
+        sfx.tone(t, { type: 'sine', freq: 92, freqEnd: 46, dur: 0.2, gain: 0.18, out: L.tension });
+      }
+    }
+
+    if (this.audible('surge')) {
+      // climactic arpeggiated heroic/boss-phase-2 lead at 100% Momentum or Phase 2
+      if (s % 2 === 0) {
+        const arp = [chord[0] + 12, chord[1] + 12, chord[2] + 12, chord[0] + 24];
+        const note = arp[(s / 2) % arp.length];
+        sfx.tone(t, { type: 'triangle', freq: midi(note), dur: STEP * 1.7, gain: 0.055, attack: 0.012, lowpass: 2400, out: L.surge });
+        sfx.noise(t, { dur: 0.04, filter: 'highpass', freq: 7200, gain: 0.04, out: L.surge });
+      }
     }
   }
 }

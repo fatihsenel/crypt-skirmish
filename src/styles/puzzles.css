@@ -1,0 +1,25 @@
+/* Tactical Chess Puzzles ("Crypt Trial Chambers") modal (lazy-loaded). */
+.pz-card { width: min(820px, 95vw); display: grid; gap: 14px; }
+.pz-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pz-item {
+  display: grid; gap: 7px; align-content: space-between;
+  padding: 12px 14px; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(255, 240, 200, 0.04), rgba(15, 11, 22, 0.92));
+}
+.pz-item.solved { border-color: rgba(217, 180, 90, 0.48); }
+.pz-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pz-top h3 { margin: 0; font: 700 14px var(--display, Cinzel, serif); color: #f6e7c4; }
+.pz-stars { font-size: 13px; letter-spacing: 0.08em; color: #f5d37a; }
+.pz-stars .off { color: rgba(255, 255, 255, 0.18); }
+.pz-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; color: var(--muted); }
+.pz-chip {
+  padding: 2px 7px; border-radius: 999px; font-weight: 600;
+  border: 1px solid rgba(96, 200, 255, 0.35); background: rgba(56, 189, 248, 0.12); color: #bae6fd;
+}
+.pz-hint {
+  margin: 0; padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.45;
+  background: rgba(240, 207, 123, 0.08); border: 1px solid rgba(240, 207, 123, 0.25); color: #f3e6c8;
+}
+.pz-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+@media (max-width: 680px) { .pz-grid { grid-template-columns: 1fr; } }

@@ -886,6 +886,57 @@ class Sfx {
     });
   }
 
+  /** Heavy sub drop + steel cleave ring on Overkill Cleave. */
+  overkill() {
+    this.play((t) => {
+      this.tone(t, { type: 'sine', freq: 130, freqEnd: 38, dur: 0.42, gain: 0.3 });
+      this.tone(t + 0.02, { type: 'triangle', freq: 660, freqEnd: 880, dur: 0.24, gain: 0.14 });
+      this.noise(t, { dur: 0.2, filter: 'bandpass', freq: 1100, q: 1.4, gain: 0.16 });
+    });
+  }
+
+  /** Crisp dual-note rising chime on Coordinated Assist Strike. */
+  assist() {
+    this.play((t) => {
+      this.tone(t, { type: 'triangle', freq: 523.25, dur: 0.14, gain: 0.14 });
+      this.tone(t + 0.07, { type: 'triangle', freq: 783.99, dur: 0.22, gain: 0.16 });
+      this.noise(t, { dur: 0.05, filter: 'highpass', freq: 3200, gain: 0.08 });
+    });
+  }
+
+  /** Resonant shield crunch when breaking a Shield Wall or Ritual Tether. */
+  formationBreak() {
+    this.play((t) => {
+      this.noise(t, { dur: 0.28, filter: 'bandpass', freq: 780, q: 1.1, gain: 0.22 });
+      this.tone(t, { type: 'sawtooth', freq: 440, freqEnd: 220, dur: 0.32, gain: 0.12, lowpass: 1400 });
+    });
+  }
+
+  /** Low brass tritone horn when a Crypt Nemesis ambushes the party. */
+  nemesisAmbush() {
+    this.play((t) => {
+      this.tone(t, { type: 'sawtooth', freq: 110, freqEnd: 106, dur: 0.85, gain: 0.14, attack: 0.06, lowpass: 540 });
+      this.tone(t + 0.04, { type: 'sawtooth', freq: 155.6, freqEnd: 150, dur: 0.8, gain: 0.1, attack: 0.06, lowpass: 540 });
+      this.tone(t, { type: 'sine', freq: 73.4, dur: 0.9, gain: 0.24, attack: 0.05 });
+    });
+  }
+
+  /** Elemental blade coating chime (`frost` | `venom` | `spark`). */
+  coatBlade(kind) {
+    this.play((t) => {
+      if (kind === 'frost') {
+        this.tone(t, { type: 'sine', freq: 1200, freqEnd: 1800, dur: 0.22, gain: 0.1 });
+        this.tone(t + 0.05, { type: 'triangle', freq: 1620, freqEnd: 2100, dur: 0.18, gain: 0.07 });
+      } else if (kind === 'venom') {
+        this.noise(t, { dur: 0.25, filter: 'bandpass', freq: 440, q: 3.5, gain: 0.14 });
+        this.tone(t, { type: 'triangle', freq: 320, freqEnd: 580, dur: 0.2, gain: 0.08 });
+      } else {
+        this.noise(t, { dur: 0.09, filter: 'highpass', freq: 4500, gain: 0.14 });
+        this.tone(t, { type: 'sawtooth', freq: 980, freqEnd: 1480, dur: 0.16, gain: 0.07, lowpass: 2400 });
+      }
+    });
+  }
+
   // --- ambience: low drone, distant wind and the odd water drip -------------
   startAmbient() {
     if (this.ambientOn || !this.ctx) return;
