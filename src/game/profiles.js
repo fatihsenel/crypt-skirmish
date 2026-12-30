@@ -5,6 +5,7 @@
 import { loadTalents, saveTalents } from './talents.js';
 import { loadRuneforge, saveRuneforge } from './runeforge.js';
 import { loadCompanions, saveCompanions } from './companions.js';
+import { loadCallings, saveCallings } from './callings.js';
 
 const STORE_KEY = 'crypt-skirmish:warband-profiles';
 
@@ -13,6 +14,7 @@ export function captureCurrentBuild() {
     talents: loadTalents(),
     runes: { ...(loadRuneforge().sockets ?? {}) },
     companion: loadCompanions().active ?? null,
+    callings: loadCallings(),
   };
 }
 
@@ -34,11 +36,14 @@ export function applyBuildSnapshot(snap) {
       saveCompanions(cp);
     }
   }
+  if (snap.callings) saveCallings(snap.callings);
   return true;
 }
 
 export function encodeBuildCode(snap = captureCurrentBuild()) {
-  const json = JSON.stringify({ t: snap.talents, r: snap.runes, c: snap.companion });
+  const payload = { t: snap.talents, r: snap.runes, c: snap.companion };
+  if (snap.callings) payload.k = snap.callings;
+  const json = JSON.stringify(payload);
   const b64 = btoa(unescape(encodeURIComponent(json)));
   return `BUILD-${b64.replace(/=+$/, '')}`;
 }
@@ -52,7 +57,7 @@ export function decodeBuildCode(code = '') {
     const json = decodeURIComponent(escape(atob(pad)));
     const obj = JSON.parse(json);
     if (!obj || typeof obj !== 'object') return null;
-    return { talents: obj.t ?? null, runes: obj.r ?? null, companion: obj.c ?? null };
+    return { talents: obj.t ?? null, runes: obj.r ?? null, companion: obj.c ?? null, ...(obj.k ? { callings: obj.k } : {}) };
   } catch {
     return null;
   }

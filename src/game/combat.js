@@ -161,7 +161,7 @@ export class Game extends Spellcasting {
    * @param party  hero state from the previous level, keyed by hero slot (F W R C)
    */
   /** senses: false makes every monster aware from the start (the old behaviour). */
-  constructor(level, { rng = Math.random, party = null, senses = true, difficulty = null, relics = [], bonds = null, rules = RULES, scout = null, pacts = [], talents = null, weather = 'none', runes = null, chaos = false, companion = null, prestige = null, awakened = [] } = {}) {
+  constructor(level, { rng = Math.random, party = null, senses = true, difficulty = null, relics = [], bonds = null, rules = RULES, scout = null, pacts = [], talents = null, weather = 'none', runes = null, chaos = false, companion = null, prestige = null, awakened = [], callings = null, eventBoon = null } = {}) {
     super();
     // Which rules the fight is played by (see RULES): a saved fight, replay or link keeps its own.
     this.rules = rules;
@@ -188,6 +188,9 @@ export class Game extends Spellcasting {
     // Rules 22: Active 2-piece Artifact Sets & Awakened (+1) Relics.
     this.artifactSets = new Set(this.rules >= 22 ? activeArtifactSets(this.relics) : []);
     this.awakened = new Set(this.rules >= 22 && Array.isArray(awakened) ? awakened : []);
+    // Rules 25: Hero Secondary Callings & Pending Crypt Event Boons.
+    this.callings = this.rules >= 25 && callings ? callings : null;
+    this.eventBoon = this.rules >= 25 && eventBoon ? eventBoon : null;
     // Rules 15: the camp's scouting (roomGoals.js): 'ambush' (the heroes go first) or 'alert' (the room starts awake).
     this.scout = rules >= 15 && (scout === 'ambush' || scout === 'alert') ? scout : null;
     this.bonds = cleanBonds(bonds); // rules 14: forged hero bonds from the campaign
@@ -458,6 +461,53 @@ export class Game extends Spellcasting {
         if (awakenedCount > 0) u.tempHp = Math.max(u.tempHp ?? 0, awakenedCount * 3);
       }
     }
+    // Rules 24: Bonus-action weapon coating charges (Frost, Venom, Spark Oils).
+    if (this.rules >= 24) {
+      for (const u of this.units) {
+        if (u.team !== 'heroes' || u.corpse || u.servant) continue;
+        if (u.attacks.some((a) => isWeapon(a))) {
+          u.coatings = 2;
+          u.coating = null;
+        }
+      }
+    }
+    // Rules 25: Hero Secondary Callings & Pending Crypt Event Boon.
+    if (this.rules >= 25 && (this.callings || this.eventBoon)) {
+      if (this.callings) {
+        for (const u of this.units) {
+          if (u.team !== 'heroes' || u.corpse || u.servant) continue;
+          const cal = this.callings[u.slot] ?? null;
+          if (!cal) continue;
+          u.calling = cal;
+          if (cal === 'spellblade') u.tempHp = Math.max(u.tempHp ?? 0, 6);
+          if (cal === 'arcaneTrickster') {
+            u.coatings = (u.coatings ?? 2) + 1;
+            u.initBonus = (u.initBonus ?? 0) + 2;
+            u.critRange = Math.min(u.critRange ?? 20, 19);
+          }
+          if (cal === 'runesmith') u.tempHp = Math.max(u.tempHp ?? 0, 8);
+        }
+      }
+      if (this.eventBoon) {
+        const b = this.eventBoon;
+        if (b.momentum) this.momentum = Math.min(100, this.momentum + b.momentum);
+        let leadHit = false;
+        for (const u of this.units) {
+          if (u.team === 'heroes' && !u.corpse && !u.servant) {
+            if (b.tempHp) u.tempHp = Math.max(u.tempHp ?? 0, b.tempHp);
+            if (b.extraCoatings && u.attacks.some((a) => isWeapon(a))) u.coatings = (u.coatings ?? 2) + b.extraCoatings;
+            if (b.speedBonus) u.speed = (u.speed ?? 6) + b.speedBonus;
+            if (b.hitBonus) u.hitBonus = (u.hitBonus ?? 0) + b.hitBonus;
+            if (b.leadHpDelta && !leadHit) {
+              leadHit = true;
+              u.hp = Math.max(1, Math.min(u.maxHp, u.hp + b.leadHpDelta));
+            }
+          } else if (u.team === 'monsters' && b.monsterHitBonus) {
+            u.hitBonus = (u.hitBonus ?? 0) + b.monsterHitBonus;
+          }
+        }
+      }
+    }
     // Rules 16: Cursed Pacts that alter hero stats or slots at fight start.
     if (this.rules >= 16 && this.pacts.size) {
       for (const u of this.units) {
@@ -606,7 +656,13 @@ export class Game extends Spellcasting {
     return this.units.filter((u) => !u.alive && !u.raised && !u.dying);
   }
 
-  toHitBonus(unit, attack) {
+  /** Rules 23: elevation difference (attacker height minus target height). */
+  highGroundDiff(attacker, target) {
+    if (this?.rules < 23 || !attacker || !target || !this.grid?.heights?.size) return 0;
+    return this.grid.heightAt(attacker.x, attacker.z) - this.grid.heightAt(target.x, target.z);
+  }
+
+  toHitBonus(unit, attack, target = null) {
     const archery = unit.passives?.includes('archery') && isWeapon(attack) && !isMelee(attack) ? 1 : 0; // SRD +2, halved for balance
     let pact = 0;
     if (this?.rules >= 16 && this.pacts?.size) {
@@ -618,7 +674,10 @@ export class Game extends Spellcasting {
       if (isWeapon(attack) && (unit.talents?.has('relentlessFury') || unit.talents?.has('marksmanEye'))) talent += 1;
       if (this.units?.some((a) => a !== unit && a.alive && a.team === 'heroes' && a.talents?.has('battleHymn') && gridDistance(a, unit) <= 1)) talent += 1;
     }
-    return abilityMod(unit.stats[attack.stat]) + unit.prof + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + archery + (unit.hitBonus ?? 0) + pact + talent;
+    const rattled = this?.rules >= 23 && this.has(unit, 'rattled') ? -2 : 0;
+    const highGround = target && this?.rules >= 23 && this.highGroundDiff(unit, target) > 0 ? 2 : 0;
+    const spellblade = this?.rules >= 25 && unit.calling === 'spellblade' && isWeapon(attack) ? 1 : 0;
+    return abilityMod(unit.stats[attack.stat]) + unit.prof + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + archery + (unit.hitBonus ?? 0) + pact + talent + rattled + highGround + spellblade;
   }
 
   /** Flat damage bonus added to an attack's dice. */
@@ -634,7 +693,16 @@ export class Game extends Spellcasting {
     const runeDmg = this?.rules >= 18 && unit.team === 'heroes' && ((isWeapon(attack) && unit.rune === 'frostbite') || unit.rune === 'embercore') ? 2 : 0;
     const weatherDmg = this?.rules >= 18 && ((this.weather === 'bloodmoon' && isMelee(attack)) || (this.weather === 'ashfall' && attack.projectile === 'fire')) ? 2 : 0;
     const setDmg = this?.rules >= 22 && unit.team === 'heroes' && (this.artifactSets?.has('stormlord') || this.artifactSets?.has('cinder')) ? 2 : 0;
-    return abilityMod(unit.stats[attack.stat]) + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + dueling + ogre + rage + pact + chainRes + runeDmg + weatherDmg + setDmg;
+    const tetherDmg = this?.rules >= 24 && this.ritualTetherFor?.(unit) ? 2 : 0;
+    let r25Dmg = 0;
+    if (this?.rules >= 25) {
+      if (unit.calling === 'spellblade' && isMelee(attack)) r25Dmg += 2;
+      if (unit.calling === 'shadowPriest') r25Dmg += 2;
+      if (unit.calling === 'oathbreaker' && isMelee(attack)) r25Dmg += 2;
+      if (unit.team === 'heroes' && this.units?.some((a) => a !== unit && a.alive && a.hp > 0 && a.team === 'heroes' && a.calling === 'battleChanter' && gridDistance(a, unit) <= 1)) r25Dmg += 1;
+      if (unit.nemesis?.traitId === 'bloodiedFury' && unit.hp * 2 <= unit.maxHp) r25Dmg += 3;
+    }
+    return abilityMod(unit.stats[attack.stat]) + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + dueling + ogre + rage + pact + chainRes + runeDmg + weatherDmg + setDmg + tetherDmg + r25Dmg;
   }
 
   acOf(unit) {
@@ -652,8 +720,90 @@ export class Game extends Spellcasting {
     }
     const runeAc = this?.rules >= 18 && unit.rune === 'bastion' ? 1 : 0;
     const setAc = this?.rules >= 22 && unit.team === 'heroes' && this.artifactSets?.has('frostspire') ? 1 : 0;
+    const wallAc = this?.rules >= 24 && this.shieldWalled?.(unit) ? 2 : 0;
+    const tetherAc = this?.rules >= 24 && this.ritualTetherFor?.(unit) ? 1 : 0;
+    let r25Ac = 0;
+    if (this?.rules >= 25) {
+      if (unit.calling === 'runesmith') r25Ac += 1;
+      if (unit.team === 'heroes' && this.units?.some((a) => a !== unit && a.alive && a.hp > 0 && a.team === 'heroes' && a.calling === 'battleChanter' && gridDistance(a, unit) <= 1)) r25Ac += 1;
+    }
     return base + (unit.acBonus ?? 0) + (unit.shielded ? 5 : 0) + (unit.faithFrom ? 2 : 0)
-      + (this?.bulwarked(unit) ? 1 : 0) + (this?.bondedGuard(unit) ? 1 : 0) + pact + talent + runeAc + setAc; // (`this` null: out of a fight, unitCard.js)
+      + (this?.bulwarked(unit) ? 1 : 0) + (this?.bondedGuard(unit) ? 1 : 0) + pact + talent + runeAc + setAc + wallAc + tetherAc + r25Ac; // (`this` null: out of a fight, unitCard.js)
+  }
+
+  /** Rules 24: adjacent awake armored monster allies form a Shield Wall (+2 AC). */
+  shieldWalled(unit) {
+    if (this?.rules < 24 || !unit?.alive || unit.team !== 'monsters' || unit.boss || unit.swarm || unit.ac < 13 || unit.unaware || unit.asleep) return false;
+    if (['prone', 'stunned', 'paralyzed', 'petrified'].some((c) => this.has(unit, c))) return false;
+    return this.units.some((a) => a !== unit && a.alive && a.team === 'monsters' && !a.boss && !a.swarm && a.ac >= 13
+      && !a.unaware && !a.asleep && gridDistance(a, unit) === 1
+      && !['prone', 'stunned', 'paralyzed', 'petrified'].some((c) => this.has(a, c)));
+  }
+
+  /** Rules 24: active monster spellcaster -> strongest non-caster ally tethers (+1 AC, +2 dmg). */
+  ritualTethers() {
+    if (this?.rules < 24 || !this.units) return [];
+    const isCaster = (u) => (u.spells?.length > 0) || u.ai === 'caster';
+    const out = [];
+    for (const c of this.units) {
+      if (!c.alive || c.team !== 'monsters' || c.unaware || c.asleep || !isCaster(c)) continue;
+      if (['prone', 'stunned', 'paralyzed', 'petrified'].some((k) => this.has(c, k))) continue;
+      const target = this.units
+        .filter((t) => t !== c && t.alive && t.team === 'monsters' && !t.unaware && !t.asleep && !isCaster(t)
+          && gridDistance(c, t) <= 6 && this.inSight(c, t))
+        .sort((a, b) => b.maxHp - a.maxHp || a.id - b.id)[0];
+      if (target) out.push({ caster: c, target });
+    }
+    return out;
+  }
+
+  /** Rules 24: the monster spellcaster currently tethering `unit`, or null. */
+  ritualTetherFor(unit) {
+    if (this?.rules < 24 || !unit?.alive || unit.team !== 'monsters') return null;
+    return this.ritualTethers().find((t) => t.target === unit)?.caster ?? null;
+  }
+
+  /** Rules 24: cache formation flags on monsters for HUD and unit labels. */
+  syncFormations() {
+    if (this.rules < 24) return;
+    for (const u of this.units) {
+      if (u.team !== 'monsters') continue;
+      u.shieldWall = false;
+      u.tethered = false;
+      u.tethering = false;
+    }
+    for (const m of this.living('monsters')) {
+      m.shieldWall = this.shieldWalled(m);
+    }
+    for (const { caster, target } of this.ritualTethers()) {
+      caster.tethering = true;
+      target.tethered = true;
+    }
+  }
+
+  /** Rules 24: why `unit` can't coat their weapon with `id`, or null. */
+  coatProblem(unit, id) {
+    if (this.rules < 24) return 'Weapon coatings require rules 24';
+    if (this.over) return 'The battle is over';
+    if (!unit || unit !== this.current) return 'Not this hero’s turn';
+    if (unit.team !== 'heroes' || unit.servant) return 'Only a hero can coat their weapon';
+    if (unit.bonusUsed) return 'Bonus action already used this turn';
+    if (unit.turned) return 'Turned: can only flee';
+    if (!(unit.coatings > 0)) return 'No weapon oils left this fight';
+    if (!['frost', 'venom', 'spark'].includes(id)) return 'Unknown weapon oil';
+    if (!unit.attacks.some((a) => isWeapon(a))) return 'No weapon to coat';
+    return null;
+  }
+
+  /** Rules 24: coat the hero's weapon for 3 turns as a bonus action. */
+  coatWeapon(unit, id) {
+    const problem = this.coatProblem(unit, id);
+    if (problem) return { ok: false, reason: problem };
+    unit.bonusUsed = true;
+    unit.coatings--;
+    unit.coating = { id, turns: 3 };
+    this.emit('coat', { unit, id, left: unit.coatings });
+    return { ok: true, kind: 'coat', unit, id, left: unit.coatings };
   }
 
   /** Rules 14, Shield of Comrades: +1 AC while standing adjacent to a conscious bonded partner. */
@@ -925,14 +1075,58 @@ export class Game extends Spellcasting {
     if (fresh) this.emit('condition', { unit, name, on: true, by });
     if (name === 'engulfed') this.addCondition(unit, 'restrained', { by }); // held inside the cube
     if (name === 'paralyzed' || name === 'stunned' || name === 'petrified') this.paralyze(unit);
+    if (this.rules >= 24) this.syncFormations();
+    if (fresh && by && !this.over) this.tryAssistStrike(unit, by, name);
+  }
+
+  /** Rules 23: knocking a foe prone, stunned, or restrained next to an ally triggers a free Assist Strike (1/round). */
+  tryAssistStrike(target, by, condition) {
+    if (this.rules < 23 || this.over || this._inAssist) return null;
+    if (!target?.alive || target.team !== 'monsters' || by?.team !== 'heroes') return null;
+    if (!['prone', 'stunned', 'restrained'].includes(condition)) return null;
+    const ally = this.units.find((a) => {
+      if (a === by || !a.alive || a.hp <= 0 || a.team !== 'heroes' || a.servant) return false;
+      if (a.reactionUsed || a.assistRound === this.round) return false;
+      if (gridDistance(a, target) !== 1) return false;
+      if (['paralyzed', 'stunned', 'petrified', 'engulfed', 'pit'].some((c) => this.has(a, c))) return false;
+      const melee = a.attacks.find((atk) => isMelee(atk));
+      return melee && !this.attackProblem(a, target, melee, { opportunity: true });
+    });
+    if (!ally) return null;
+    const melee = ally.attacks.find((atk) => isMelee(atk));
+    this._inAssist = true;
+    const [cause, via] = [this.cause, this.via];
+    let atk = null;
+    try {
+      ally.assistRound = this.round;
+      atk = this.attack(ally, target, melee, { opportunity: true });
+      if (atk?.ok) {
+        ally.reactionUsed = true;
+        this.addMomentum(5, 'assist');
+        this.emit('assist', { ally, by, target, condition, attack: atk });
+      } else {
+        ally.assistRound = undefined;
+      }
+    } finally {
+      this._inAssist = false;
+      [this.cause, this.via] = [cause, via];
+    }
+    return atk?.ok ? { ally, attack: atk } : null;
   }
 
   /** Paralysed: no move, action, bonus action or reaction, and what it held or kept up ends. */
   paralyze(unit) {
+    const wasTethering = this.rules >= 24 && unit.team === 'monsters' && unit.tethering;
     Object.assign(unit, { movesLeft: 0, actionUsed: true, bonusUsed: true, reactionUsed: true, interacted: true, dodging: false, readied: false, readiedAttack: null, readiedSpell: null });
     if (unit.grappling) this.letGo(unit, 'paralyzed');
     if (unit.helping) this.endHelp(unit);
     this.endConcentration(unit, 'paralyzed');
+    if (wasTethering) {
+      unit.tethering = false;
+      this.syncFormations();
+      this.addMomentum(10, 'tetherBreak');
+      this.emit('formationBreak', { kind: 'ritualTether', unit, by: null });
+    }
   }
 
   removeCondition(unit, name, cause = 'expired') {
@@ -941,6 +1135,7 @@ export class Game extends Spellcasting {
     delete unit.conditions[name];
     if (name === 'engulfed' && unit.conditions.restrained?.by === was.by) this.removeCondition(unit, 'restrained', 'inside');
     this.emit('condition', { unit, name, on: false, cause });
+    if (this.rules >= 24) this.syncFormations();
   }
 
   /** The unit the frightened `unit` is afraid of, if it is still up. */
@@ -1117,6 +1312,7 @@ export class Game extends Spellcasting {
       for (const h of this.living('heroes')) h.hidden = 15 + this.stealthBonus(h);
     }
     this.updateAwareness();
+    if (this.rules >= 24) this.syncFormations();
     this.beginTurn();
   }
 
@@ -1149,6 +1345,10 @@ export class Game extends Spellcasting {
       quickCast: false,
       leveledCast: false,
     });
+    if (this.rules >= 24 && u.chilled > 0) {
+      u.movesLeft = Math.max(1, u.movesLeft - 2);
+      u.chilled--;
+    }
     if (u.helping) this.endHelp(u); // Help lasts until the helper's next turn
     this.standUp(u);
     if (this.has(u, 'restrained')) u.movesLeft = 0;
@@ -1168,6 +1368,7 @@ export class Game extends Spellcasting {
       if (amount) this.emit('regen', { unit: u, amount });
     }
     this.updateAwareness();
+    if (this.rules >= 24) this.syncFormations();
     if (this.rules >= 9) this.turnStarts(u);
     this.emit('turnStart', { unit: u });
     this.checkStench(u);
@@ -1224,6 +1425,38 @@ export class Game extends Spellcasting {
     }
   }
 
+  /** Rules 23: why `unit` can't delay their turn right now, or null. */
+  delayProblem(unit) {
+    if (this.rules < 23) return 'Delay Turn requires rules 23';
+    if (this.over) return 'The battle is over';
+    if (!unit || unit !== this.current) return 'Not this hero’s turn';
+    if (unit.team !== 'heroes' || unit.servant) return 'Only a hero can delay their turn';
+    if (unit.delayedRound === this.round) return 'Already delayed this round';
+    if (unit.actionUsed || unit.bonusUsed || unit.movesLeft < unit.speed || unit.attacksLeft > 0) {
+      return 'Can only delay before moving or acting';
+    }
+    const nextIdx = this.order.findIndex((u, i) => i > this.turn && u.alive);
+    if (nextIdx === -1) return 'Already last in initiative this round';
+    return null;
+  }
+
+  /** Rules 23: hold this hero's turn and act immediately after the next living unit in initiative. */
+  delayTurn(unit) {
+    const problem = this.delayProblem(unit);
+    if (problem) return { ok: false, reason: problem };
+    const nextIdx = this.order.findIndex((u, i) => i > this.turn && u.alive);
+    const after = this.order[nextIdx];
+    this.order.splice(this.turn, 1);
+    const afterIdx = this.order.indexOf(after);
+    this.order.splice(afterIdx + 1, 0, unit);
+    this.turn = afterIdx;
+    unit.delayedRound = this.round;
+    this.emit('delay', { unit, after });
+    this.emit('initiative', { order: this.order });
+    this.beginTurn();
+    return { ok: true, kind: 'delay', unit, after };
+  }
+
   endTurn() {
     if (this.over) return;
     const u = this.current;
@@ -1235,6 +1468,10 @@ export class Game extends Spellcasting {
     this.tickConditions(u);
     this.thawIce(u);
     this.coolCoals(u);
+    if (this.rules >= 24 && u.coating) {
+      u.coating.turns--;
+      if (u.coating.turns <= 0) u.coating = null;
+    }
     this.emit('turnEnd', { unit: u });
     do {
       this.turn++;
@@ -1459,6 +1696,7 @@ export class Game extends Spellcasting {
       });
     }
     if (target.hp <= 0 && target.alive) {
+      const wasTethering = this.rules >= 24 && target.team === 'monsters' && target.tethering;
       if (t) t.kills++;
       const down = this.tally(target);
       if (down) down.downed++;
@@ -1498,6 +1736,43 @@ export class Game extends Spellcasting {
       }
       if (this.rules >= 19 && target.team === 'monsters' && !target.servant && !target.summoned) {
         this.addMomentum(20, 'kill');
+      }
+      if (this.rules >= 25) {
+        if (source?.alive && source.calling === 'shadowPriest' && source !== target) this.heal(source, 3, source);
+        if (source?.alive && source.calling === 'oathbreaker' && target.team === 'monsters') this.addMomentum(10, 'oathbreaker');
+        if (target.nemesis && target.team === 'monsters') this.emit('nemesisSlain', { nemesis: target.nemesis, unit: target, source });
+      }
+      if (this.rules >= 23 && target.team === 'monsters' && (target.leader || target.boss || target.maxHp >= 25)) {
+        this.moraleShock(target, source, 'leader', 4);
+      }
+      if (wasTethering && source?.team === 'heroes') {
+        target.tethering = false;
+        this.addMomentum(10, 'tetherBreak');
+        this.emit('formationBreak', { kind: 'ritualTether', unit: target, by: source });
+      }
+      if (this.rules >= 24) this.syncFormations();
+      if (this.rules >= 24 && !this._inOverkill && target.team === 'monsters' && !target.servant
+        && source?.team === 'heroes' && source.alive && !source.servant && over >= 6) {
+        const stride = source === this.current ? 2 : 0;
+        if (stride) source.movesLeft = (source.movesLeft ?? 0) + stride;
+        this.addMomentum(10, 'overkill');
+        const spill = this.living('monsters')
+          .filter((m) => m !== target && gridDistance(m, target) <= 1)
+          .sort((a, b) => a.hp - b.hp || a.id - b.id)[0] ?? null;
+        const spillRoll = spill ? rollExpr('1d6', { rng: this.rng }) : null;
+        this.emit('overkill', { source, target, overkill: over, spill, roll: spillRoll, stride });
+        if (spill && spillRoll) {
+          this._inOverkill = true;
+          const [c, v] = [this.cause, this.via];
+          try {
+            this.cause = 'Overkill Cleave';
+            this.via = 'melee';
+            this.applyDamage(spill, spillRoll.total, source);
+          } finally {
+            this._inOverkill = false;
+            [this.cause, this.via] = [c, v];
+          }
+        }
       }
       if (this.rules >= 16 && this.pacts?.size && target.team === 'monsters') {
         if (this.pacts.has('bloodlust') && source?.team === 'heroes' && source.alive) {
@@ -1577,6 +1852,27 @@ export class Game extends Spellcasting {
     }
     this.emit('morale', result);
     return result;
+  }
+
+  /** Rules 23: morale shockwave rattles nearby non-boss foes (-2 to hit) and tests morale on weak-willed ones. */
+  moraleShock(origin, by, why, radius = 3) {
+    if (this.rules < 23 || this.over) return [];
+    const affected = [];
+    for (const m of this.living('monsters')) {
+      if (why !== 'synchro' && m === origin) continue;
+      if (m.boss || m.immune?.includes('frightened') || m.unaware || m.asleep) continue;
+      if (why === 'synchro') {
+        if (m.hidden) continue;
+      } else {
+        if (gridDistance(m, origin) > radius) continue;
+        if (!m.morale && m.maxHp > 24) continue;
+      }
+      this.addCondition(m, 'rattled', { turns: 2, by });
+      if (m.morale && !m.braved) this.moraleCheck(m, why);
+      affected.push(m);
+    }
+    if (affected.length) this.emit('moraleShock', { origin, by, why, units: affected });
+    return affected;
   }
 
   /**
@@ -2168,6 +2464,7 @@ export class Game extends Spellcasting {
     // A door creaks open: anything close by hears it.
     for (const st of steps) if (st.type === 'door') this.noise(st, 3);
     this.updateAwareness();
+    if (this.rules >= 24) this.syncFormations();
     const clean = this.rolls === before.rolls && this.events === before.events && steps.every((st) => st.type === 'walk');
     return clean ? { steps, path, undo: before } : { steps, path };
   }
@@ -2729,7 +3026,8 @@ export class Game extends Spellcasting {
     if (attack.net && attacker.netTurn === this.turnId()) return 'A net only once a turn';
     if (target.hidden && target.team === 'monsters') return `${target.name} is hidden: Search to find it`;
     const d = gridDistance(attacker, target);
-    const far = this.rules >= 2 ? longReach(attack) : attack.reach;
+    const highReach = this.rules >= 23 && attack.reach > 1 && this.highGroundDiff(attacker, target) > 0 ? 2 : 0;
+    const far = (this.rules >= 2 ? longReach(attack) : attack.reach) + highReach;
     if (d > far) return `Out of range (${d * 5} ft, ${attack.name} reaches ${far * 5} ft${far > attack.reach ? ' at long range' : ''})`;
     if (isMelee(attack) && !this.reachesAcross(attacker, target)) return 'Too far above or below to reach';
     if (d > 1 && this.grid.lineOfSight(attacker.x, attacker.z, target.x, target.z) && this.fogBlocks(attacker, target)) return 'The fog hides it';
@@ -2765,7 +3063,8 @@ export class Game extends Spellcasting {
     const dis = [];
     if (ambush) adv.push('ambush');
     if (attack.reach > 1 && this.isAdjacentToEnemy(attacker)) dis.push('enemy adjacent');
-    if (this.rules >= 2 && attack.reach > 1 && gridDistance(attacker, target) > attack.reach) dis.push('long range');
+    const highReach = this.rules >= 23 && attack.reach > 1 && this.highGroundDiff(attacker, target) > 0 ? 2 : 0;
+    if (this.rules >= 2 && attack.reach > 1 && gridDistance(attacker, target) > attack.reach + highReach) dis.push('long range');
     if (target.dodging) dis.push('target is dodging');
     if (attacker.clumsyMultiattack && attacker.actionUsed && !opportunity) dis.push('second attack');
     if (this.has(attacker, 'prone')) dis.push('prone');
@@ -2946,14 +3245,15 @@ export class Game extends Spellcasting {
     const mods = this.attackMods(attacker, target, attack);
     const cover = this.coverBonus(attacker, target);
     const critOn = isWeapon(attack) && attacker.critRange ? attacker.critRange : 20;
-    const chance = hitChance(this.toHitBonus(attacker, attack), this.acOf(target) + cover, mods.mode, critOn);
+    const highGround = this.highGroundDiff(attacker, target) > 0;
+    const chance = hitChance(this.toHitBonus(attacker, attack, target), this.acOf(target) + cover, mods.mode, critOn);
     const dmg = attack.damage ? diceRange(attack.damage, this.damageBonus(attacker, attack)) : { min: 0, max: 0 };
     if (attack.damage && this.canSneak(attacker, target, mods)) {
       const n = attacker.sneakDice ?? 2;
       dmg.min += n;
       dmg.max += n * 6;
     }
-    return { chance, cover, mods, ...dmg };
+    return { chance, cover, mods, highGround, ...dmg };
   }
 
   /** The chance `unit` fails a `stat` save against `dc`, for the preview (luck and inspiration left out). */
@@ -3058,8 +3358,9 @@ export class Game extends Spellcasting {
 
     if (this.has(attacker, 'mocked')) this.removeCondition(attacker, 'mocked', 'used');
     const tandem = this.tandemBond(attacker, target);
+    const highGround = this.highGroundDiff(attacker, target) > 0;
     const { d20, rolls } = this.rollD20(mods.mode);
-    const toHit = this.toHitBonus(attacker, attack) + (tandem ? 1 : 0);
+    const toHit = this.toHitBonus(attacker, attack, target) + (tandem ? 1 : 0);
     let total = d20 + toHit;
     // Improved Critical: a fighter's weapon crits on 19 too.
     let crit = d20 >= (isWeapon(attack) && attacker.critRange ? attacker.critRange : 20);
@@ -3109,6 +3410,7 @@ export class Game extends Spellcasting {
     let strike = null;
     let charge = null;
     let martial = null;
+    let coating = null;
     if (hit && attack.damage) { // a web hits for no damage: only its rider matters
       // A swarm's bites thin out once it's down to half its HP (SRD swarm of rats).
       const weak = attack.weak && this.rules >= 8 && attacker.hp <= attacker.maxHp / 2;
@@ -3159,6 +3461,12 @@ export class Game extends Spellcasting {
         martial = rollExpr(attacker.martial, { crit, rng: this.rng });
         damage += martial.total;
       }
+      // Rules 24: active Weapon Coating (Frost / Venom / Spark Oil) adds 1d4 elemental damage.
+      if (this.rules >= 24 && isWeapon(attack) && attacker.coating) {
+        const coatRoll = rollExpr('1d4', { crit, rng: this.rng });
+        damage += coatRoll.total;
+        coating = { id: attacker.coating.id, roll: coatRoll };
+      }
     }
 
     // Rage: half damage from weapon attacks.
@@ -3206,12 +3514,13 @@ export class Game extends Spellcasting {
       if (attacker.talents.has('executioner') && target.hp <= target.maxHp / 2) damage += 3;
       if (attacker.talents.has('viperStrike') && target.hp < target.maxHp) damage += 2;
     }
+    if (this.rules >= 25 && hit && crit && attacker.calling === 'oathbreaker') damage += 4;
     const result = {
       ok: true, kind: 'attack', attacker, target, attack, opportunity, readied,
       d20, rolls, mods, toHit, total, ac: this.acOf(target) + cover, cover,
       hit, crit, fumble, shielded, inspired, cutting, damage, damageRoll, sneak, smite, mark, colossus, strike, uncanny, rider: null, rebuke: null, barbs: null,
       bonus, resisted, deflect, stun: null, topple: null, charge, knock: null, thrown: null,
-      ...(guard && { guard }), ...(martial && { martial }), ...(shade && { shade }), ...(steady && { steady }), ...(tandem && { tandem }),
+      ...(guard && { guard }), ...(martial && { martial }), ...(shade && { shade }), ...(steady && { steady }), ...(tandem && { tandem }), ...(highGround && { highGround }), ...(coating && { coating }),
     };
     this.emit('attack', result);
     if (shielded) {
@@ -3225,6 +3534,24 @@ export class Game extends Spellcasting {
       const hpBefore = target.hp;
       if (damage) this.applyDamage(target, damage, attacker);
       this.blow = null;
+      if (this.rules >= 24 && coating) {
+        if (coating.id === 'frost') {
+          this.freezeWater(attacker, [{ x: target.x, z: target.z }]);
+          if (target.alive) target.chilled = 1;
+        } else if (coating.id === 'venom') {
+          if (target.alive && !target.immune?.includes('poisoned')) {
+            const vs = this.save(target, 'con', 13);
+            coating.save = vs;
+            if (!vs.success) this.addCondition(target, 'poisoned', { turns: 2, by: attacker, dc: 13 });
+          }
+        } else if (coating.id === 'spark') {
+          this.electrifyWater(attacker, [{ x: target.x, z: target.z }], new Set([target.id]));
+        }
+        this.emit('coatingProc', { attacker, target, id: coating.id, roll: coating.roll, save: coating.save ?? null });
+      }
+      if (this.rules >= 23 && crit && damage > 0 && attacker.team === 'heroes' && target.team === 'monsters') {
+        this.moraleShock(target, attacker, 'crit', 3);
+      }
       if (this.rules >= 17 && damage && isMelee(attack) && target.alive && target.talents?.has('aegisRiposte') && attacker.alive) {
         this.cause = 'Aegis Riposte';
         this.applyDamage(attacker, 3, target);
@@ -4007,6 +4334,7 @@ export class Game extends Spellcasting {
       this.via = 'lightning';
       for (const s of saves) this.applyDamage(s.unit, s.damage, unit);
       if (foes.length) this.electrifyWater(unit, foes.map((f) => ({ x: f.x, z: f.z })), new Set(foes.map((f) => f.id)));
+      if (this.rules >= 23 && !this.over) this.moraleShock(unit, unit, 'synchro', 99);
       return result;
     }
     if (id === 'cataclysmicNova') {
@@ -4020,6 +4348,7 @@ export class Game extends Spellcasting {
       for (const p of [...this.grid.props.values()]) {
         if (p.kind === 'column' && gridDistance(unit, p) <= 5) this.shatterColumn(p.x, p.z, unit);
       }
+      if (this.rules >= 23 && !this.over) this.moraleShock(unit, unit, 'synchro', 99);
       return result;
     }
     if (id === 'aegisPhalanx') {
@@ -4045,6 +4374,7 @@ export class Game extends Spellcasting {
     this.cause = 'Shadow Eclipse';
     this.via = 'necrotic';
     for (const t of targets) this.applyDamage(t, roll.total, unit);
+    if (this.rules >= 23 && !this.over) this.moraleShock(unit, unit, 'synchro', 99);
     return result;
   }
 
@@ -4668,6 +4998,7 @@ export class Game extends Spellcasting {
     const roll = { d20: a.d20, rolls: a.rolls, bonus, total: a.d20 + bonus };
     const resist = { d20: b, bonus: resistBonus, total: b + resistBonus };
     const result = { ok: true, kind: 'shove', attacker, target, roll, resist, success: roll.total > resist.total, ...(shoulder && { shoulder }) };
+    const hadWall = this.rules >= 24 && this.shieldWalled(target);
     let to = push && result.success ? this.pushTo(attacker, target) : null;
     if (to?.why) to = null; // rules 13: crushed against what's behind it (below)
     const crush = push && result.success && !to;
@@ -4679,6 +5010,13 @@ export class Game extends Spellcasting {
     else if (result.success) this.addCondition(target, 'prone', { by: attacker });
     this.noise(attacker);
     this.updateAwareness();
+    if (this.rules >= 24) {
+      this.syncFormations();
+      if (hadWall && !this.shieldWalled(target) && attacker.team === 'heroes') {
+        this.addMomentum(10, 'shieldBreak');
+        this.emit('formationBreak', { kind: 'shieldWall', unit: target, by: attacker });
+      }
+    }
     return result;
   }
 
@@ -4701,12 +5039,15 @@ export class Game extends Spellcasting {
   tumble(target, by, through = false, steps = 1) { // through: true (cracked floor) or 'ledge' (rules 11; rules 12: `steps` d6)
     const roll = rollExpr(steps > 1 ? `${steps}d6` : TUMBLE_DAMAGE, { rng: this.rng });
     const ledge = through === 'ledge';
+    const ledgeBonus = this.rules >= 23 && ledge ? steps * 2 : 0;
+    const damage = roll.total + ledgeBonus;
     this.cause = ledge ? 'a fall from a ledge' : through ? 'a fall through the floor' : 'a fall down the stairs';
     this.via = 'fall';
-    const result = { unit: target, roll, damage: roll.total, lands: roll.total < target.hp + (target.tempHp ?? 0), ...(through === true && { through: true }), ...(ledge && { ledge: true }), ...(steps > 1 && { steps }) };
+    const result = { unit: target, roll, damage, lands: damage < target.hp + (target.tempHp ?? 0), ...(through === true && { through: true }), ...(ledge && { ledge: true }), ...(ledgeBonus && { ledgeBonus }), ...(steps > 1 && { steps }) };
     target.tumbled = (target.tumbled ?? 0) + 1; // for play stats; no dice
     this.emit('tumble', result);
-    this.applyDamage(target, roll.total, by);
+    this.applyDamage(target, damage, by);
+    if (this.rules >= 23 && ledge && by?.team === 'heroes') this.addMomentum(10, 'ledge');
     if (target.alive && target.hp > 0) this.addCondition(target, 'prone', { by });
     return result;
   }
@@ -4782,7 +5123,8 @@ export class Game extends Spellcasting {
   }
 
   shoveBonus(unit) {
-    return abilityMod(unit.stats.str) + (unit.team === 'heroes' ? unit.prof : 0);
+    const rs = this?.rules >= 25 && unit.calling === 'runesmith' ? 2 : 0;
+    return abilityMod(unit.stats.str) + (unit.team === 'heroes' ? unit.prof : 0) + rs;
   }
 
   shoveResist(unit) {

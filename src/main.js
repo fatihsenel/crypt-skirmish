@@ -26,6 +26,10 @@ import { recordLegendFight, prestigeBonusMap } from './game/legends.js';
 import { loadAwakenedRelics } from './game/artifactSets.js';
 import { pickBanter } from './game/banter.js';
 import { grantSeasonXp } from './game/seasonPass.js';
+import { loadCallings } from './game/callings.js';
+import { consumePendingEventBoon } from './game/cryptEvents.js';
+import { getActiveNemesis, applyNemesisToFight, promoteNemesisFromFight, claimNemesisVengeance } from './game/nemesis.js';
+import { scoreDailyDungeon, recordDailyDungeonRun } from './game/dailyDungeon.js';
 import { mountVisualLookControl, visualLookEffects } from './ui/visualLook.js';
 import { createTrajectoryArc, createAoEDome, spawnSoulWisp } from './render/cinematicFx.js';
 import { SYNCHRO_BURSTS } from './game/synchro.js';
@@ -237,6 +241,10 @@ let weatherVfx = null;
 let activeChaos = false;
 /** Active Mythic Raid encounter, else null. */
 let activeRaid = null;
+/** Active Daily Shared 3-Room Dungeon run state, else null. */
+let activeDailyDungeon = null;
+/** Per-fight Rules 23–25 tactical counters for Daily Dungeon scoring. */
+let tacticalStats = { assists: 0, wallBreaks: 0, overkills: 0 };
 /** Live 3D Crypt Companion controller (render/companionVfx.js), else null. */
 let companionVfx = null;
 /** Animated 3D Active-Hero Turn Halo & Spotlight Cone (render/turnHalo.js), else null. */
@@ -780,6 +788,86 @@ function openSeasonPassModal(opener = null) {
   import('./ui/seasonPass.js').then((m) => m.openSeasonPassModal({ opener }));
 }
 
+/** Open the lazy-loaded Interactive Crypt Choice Events modal. */
+function openCryptEventsModal(opener = null) {
+  sfx.ui();
+  import('./ui/cryptEvents.js').then((m) => m.openCryptEventsModal({
+    opener,
+    party: campaign?.party ?? null,
+    onGold: (amount) => {
+      if (campaign) {
+        campaign.gold = (campaign.gold ?? 0) + amount;
+        writeSave(campaign);
+        camp.render?.(campaign);
+      }
+    },
+  }));
+}
+
+/** Open the lazy-loaded Hero Secondary Callings modal. */
+function openCallingsModal(opener = null) {
+  sfx.ui();
+  import('./ui/callings.js').then((m) => m.openCallingsModal({ opener }));
+}
+
+/** Open the lazy-loaded Crypt Nemesis Dossier modal. */
+function openNemesisModal(opener = null) {
+  sfx.ui();
+  import('./ui/nemesis.js').then((m) => m.openNemesisModal({ opener }));
+}
+
+/** Launch a fixed-seed 3-room Daily Dungeon run. */
+function startDailyDungeon(plan) {
+  sfx.pactSeal();
+  saving = false;
+  daily = null;
+  challenge = null;
+  gauntlet = null;
+  activeGhost = null;
+  activeRaid = null;
+  activeSpire = null;
+  stage.stopVictoryOrbit?.();
+  if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
+  if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
+  if (ambientLife) { ambientLife.dispose(); ambientLife = null; }
+  if (stage._ritualTethers) import('./render/cinematicFx.js').then((m) => m.syncRitualTethers(stage, [], liftAt)).catch(() => {});
+  const base = newCampaign('normal');
+  for (const code of Object.keys(base.party)) {
+    base.party[code].level = plan.partyLevel;
+    const fresh = restedHero(code, base.party[code]);
+    base.party[code].hp = fresh.maxHp;
+    base.party[code].slots = { ...fresh.slots };
+    base.party[code].potions = 2;
+    if (fresh.layOnHands != null) base.party[code].layOnHands = fresh.layOnHands;
+  }
+  campaign = { ...base, tier: 0, relics: [] };
+  sandboxPacts = [...plan.pacts];
+  activeWeather = plan.weather || 'none';
+  activeDailyDungeon = {
+    plan,
+    roomIndex: 0,
+    totalRounds: 0,
+    assists: 0,
+    wallBreaks: 0,
+    overkills: 0,
+    combos: 0,
+  };
+  testSeed = plan.seed;
+  nodeId = plan.rooms[0].id;
+  camp.hide();
+  newGame();
+}
+
+/** Open the lazy-loaded Daily Shared 3-Room Dungeon modal. */
+function openDailyDungeonModal(opener = null, runResult = null) {
+  sfx.ui();
+  import('./ui/dailyDungeon.js').then((m) => m.openDailyDungeonModal({
+    opener,
+    runResult,
+    onStart: (plan) => startDailyDungeon(plan),
+  }));
+}
+
 /** Open the lazy-loaded Seeded Race & Chaos Wheel modal. */
 function openRaceModal(opener = null) {
   sfx.ui();
@@ -801,6 +889,7 @@ function openRaceModal(opener = null) {
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
   if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
   if (ambientLife) { ambientLife.dispose(); ambientLife = null; }
+  if (stage._ritualTethers) import('./render/cinematicFx.js').then((m) => m.syncRitualTethers(stage, [], liftAt)).catch(() => {});
         activeSpire = plan;
         activeWeather = plan.weather || 'none';
         sandboxPacts = [...plan.pacts];
@@ -842,6 +931,7 @@ function openSpireModal(opener = null) {
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
   if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
   if (ambientLife) { ambientLife.dispose(); ambientLife = null; }
+  if (stage._ritualTethers) import('./render/cinematicFx.js').then((m) => m.syncRitualTethers(stage, [], liftAt)).catch(() => {});
       activeSpire = plan;
       activeWeather = plan.weather || 'none';
       sandboxPacts = [...plan.pacts];
@@ -921,6 +1011,34 @@ function openSpireModal(opener = null) {
         desc: 'Outfits & titles',
         svg: '<path d="M12 2l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 15.4 6.8 18.2l1-5.9-4.3-4.1 5.9-.9L12 2z"/>',
         open: (el) => openCosmeticsModal(el),
+      },
+      {
+        id: 'camp-events',
+        title: 'Crypt Events',
+        desc: 'RPG skill dilemmas',
+        svg: '<path d="M12 2a9 9 0 0 0-9 9c0 3.3 1.8 6.2 4.5 7.8V21h9v-2.2A9 9 0 0 0 21 11a9 9 0 0 0-9-9zm1 15h-2v-2h2v2zm1.5-5.6-.9.9c-.6.6-.9 1.1-.9 2h-1.8v-.5c0-.9.3-1.7.9-2.3l1.1-1.1a1.6 1.6 0 1 0-2.7-1.1H8.4a3.4 3.4 0 1 1 6.1 2.1z"/>',
+        open: (el) => openCryptEventsModal(el),
+      },
+      {
+        id: 'camp-callings',
+        title: 'Callings',
+        desc: 'Secondary multiclass',
+        svg: '<path d="M12 2 4 6v6c0 5 3.4 9.5 8 10 4.6-.5 8-5 8-10V6l-8-4zm0 4.2L17 8.7v3.4c0 3.5-2.1 6.7-5 7.5-2.9-.8-5-4-5-7.5V8.7l5-2.5z"/>',
+        open: (el) => openCallingsModal(el),
+      },
+      {
+        id: 'camp-nemesis',
+        title: 'Nemesis',
+        desc: 'Rivals & bounties',
+        svg: '<path d="M12 2a8 8 0 0 0-8 8c0 3 1.6 5.6 4 7v3h3v-2h2v2h3v-3c2.4-1.4 4-4 4-7a8 8 0 0 0-8-8zm-3 9.5A1.5 1.5 0 1 1 9 8.5a1.5 1.5 0 0 1 0 3zm6 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/>',
+        open: (el) => openNemesisModal(el),
+      },
+      {
+        id: 'camp-daily-dungeon',
+        title: 'Daily Crypt',
+        desc: '3-room daily run',
+        svg: '<path d="M7 2v2H4v18h16V4h-3V2h-2v2H9V2H7zm-1 6h12v12H6V8zm3 2v3h3v-3H9zm4 4v3h3v-3h-3z"/>',
+        open: (el) => openDailyDungeonModal(el),
       },
     ];
 
@@ -1044,6 +1162,7 @@ function openSandboxModal(opener = null) {
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
   if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
   if (ambientLife) { ambientLife.dispose(); ambientLife = null; }
+  if (stage._ritualTethers) import('./render/cinematicFx.js').then((m) => m.syncRitualTethers(stage, [], liftAt)).catch(() => {});
       activeSpire = null;
       activeWeather = weather || 'none';
       sandboxPacts = [...pacts];
@@ -1159,6 +1278,7 @@ function backToTitle() {
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
   if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
   if (ambientLife) { ambientLife.dispose(); ambientLife = null; }
+  if (stage._ritualTethers) import('./render/cinematicFx.js').then((m) => m.syncRitualTethers(stage, [], liftAt)).catch(() => {});
   minimap?.setOpen(false);
   import('./ui/gauntlet.js').then((u) => u.updateGauntletHud(null)).catch(() => {});
   import('./ui/synchro.js').then((m) => m.updateMomentumHud(null)).catch(() => {});
@@ -1826,12 +1946,23 @@ function startFight(resume, watch = null) {
   const companion = !from && rules >= 21 ? loadCompanions().active : null;
   const prestige = !from && rules >= 21 ? prestigeBonusMap() : null;
   const awakened = !from && rules >= 22 ? loadAwakenedRelics() : [];
-  game = new Game(level, { party, difficulty: runDifficulty(difficulty, tier), rng: seeded(seed), relics, bonds, rules, scout, pacts: gauntlet?.pacts ?? sandboxPacts, talents, runes, weather, chaos, companion, prestige, awakened });
+  const callings = !from && rules >= 25 ? loadCallings() : null;
+  const eventBoon = !from && rules >= 25 ? consumePendingEventBoon() : null;
+  tacticalStats = { assists: 0, wallBreaks: 0, overkills: 0 };
+  game = new Game(level, { party, difficulty: runDifficulty(difficulty, tier), rng: seeded(seed), relics, bonds, rules, scout, pacts: gauntlet?.pacts ?? sandboxPacts, talents, runes, weather, chaos, companion, prestige, awakened, callings, eventBoon });
   if (activeGhost && nodeId === 'trials') applyGhostOpponent(game, activeGhost);
   if (activeRaid && nodeId === activeRaid.arena.id) applyMythicRaid(game, activeRaid);
+  if (!from && rules >= 25 && !activeRaid && !activeGhost && !activeDailyDungeon) {
+    const rival = getActiveNemesis();
+    if (rival) {
+      const injected = applyNemesisToFight(game, rival);
+      if (injected) hud.log(`☠ <b>NEMESIS AMBUSH:</b> ${injected.name} stalks this chamber!`, 'crit');
+    }
+  }
   if (companionVfx) { companionVfx.dispose(); companionVfx = null; }
   if (turnHalo) { turnHalo.dispose(); turnHalo = null; }
   if (ambientLife) { ambientLife.dispose(); ambientLife = null; }
+  if (stage._ritualTethers) import('./render/cinematicFx.js').then((m) => m.syncRitualTethers(stage, [], liftAt)).catch(() => {});
   stage.stopVictoryOrbit?.();
   import('./render/turnHalo.js').then((m) => {
     turnHalo = m.createTurnHalo(stage);
@@ -2444,6 +2575,86 @@ function startFight(resume, watch = null) {
       view(r.unit)?.updateStatus();
     }
   });
+  game.on('moraleShock', (r) => {
+    for (const m of r.units) {
+      if (unseen(m)) continue;
+      floatText(stage.scene, m, '⚠ Rattled!', 'warn');
+      view(m)?.updateStatus();
+    }
+  });
+  game.on('delay', (r) => {
+    sfx.ui();
+    hud.log(`<b class="heroes">${r.unit.name}</b> delays their turn to act after <b>${r.after.name}</b>.`, 'sys');
+    floatText(stage.scene, r.unit, '⏳ Delayed', 'cond');
+    hud.renderInitiative(game);
+  });
+  game.on('assist', (r) => {
+    tacticalStats.assists++;
+    sfx.hit?.();
+    hud.log(`<b class="heroes">${r.ally.name}</b> follows up on ${r.by.name}’s ${r.condition} with a <b>Coordinated Assist Strike</b>!`, 'sys');
+    floatText(stage.scene, r.ally, '⚡ ASSIST!', 'crit');
+    view(r.ally)?.lunge?.(r.target);
+    view(r.ally)?.updateStatus();
+    view(r.target)?.updateStatus();
+  });
+  game.on('coat', (r) => {
+    sfx.ui();
+    const label = r.id === 'frost' ? '❄ Frost Oil' : r.id === 'venom' ? '☠ Venom Oil' : '⚡ Spark Oil';
+    hud.log(`<b class="heroes">${r.unit.name}</b> coats their weapon with <b>${label}</b> (3 turns).`, 'spell');
+    floatText(stage.scene, r.unit, label, 'spell');
+    view(r.unit)?.updateStatus();
+  });
+  game.on('coatingProc', (r) => {
+    if (unseen(r.target)) return;
+    const icon = r.id === 'frost' ? '❄' : r.id === 'venom' ? '☠' : '⚡';
+    floatText(stage.scene, r.target, `${icon} +${r.roll.total}`, 'spell');
+    if (r.id === 'venom' && r.save && !r.save.success) {
+      hud.log(`${r.target.name} fails DC 13 CON save and is <b class="cond">poisoned</b> by Venom Oil!`, 'sys');
+    }
+    view(r.target)?.updateStatus();
+  });
+  game.on('formationBreak', (r) => {
+    if (r.kind === 'shieldWall') tacticalStats.wallBreaks++;
+    const isWall = r.kind === 'shieldWall';
+    hud.log(isWall
+      ? `<b>Shield Wall Broken!</b> ${r.unit.name} loses +2 AC (+10 Momentum).`
+      : `<b>Ritual Tether Severed!</b> ${r.unit.name}’s dark link collapses (+10 Momentum).`, 'sys');
+    if (!unseen(r.unit)) {
+      floatText(stage.scene, r.unit, isWall ? '💥 Wall Broken!' : '⚡ Tether Broken!', 'crit');
+      import('./render/cinematicFx.js').then((m) => m.spawnShockwave(stage, {
+        x: r.unit.x, z: r.unit.z, y: 0.14 + liftAt(r.unit.x, r.unit.z),
+        color: isWall ? 0xf59e0b : 0xc084fc, maxRadius: 2.2,
+      })).catch(() => {});
+    }
+    syncStatus();
+  });
+  game.on('overkill', (r) => {
+    tacticalStats.overkills++;
+    sfx.hit?.();
+    const spillNote = r.spill ? `, spilling <b>${r.roll.total}</b> dmg to ${r.spill.name}` : '';
+    const strideNote = r.stride ? ', +10 ft stride' : '';
+    hud.log(`<b class="heroes">${r.source.name}</b> unleashes an <b>Overkill Cleave</b> (+${r.overkill} overkill, +10 Momentum${strideNote}${spillNote})!`, 'sys');
+    if (!unseen(r.target)) {
+      floatText(stage.scene, r.target, '💥 OVERKILL!', 'crit');
+      import('./render/cinematicFx.js').then((m) => m.spawnShockwave(stage, {
+        x: r.target.x, z: r.target.z, y: 0.16 + liftAt(r.target.x, r.target.z),
+        color: 0xff6b4a, maxRadius: 2.5,
+      })).catch(() => {});
+    }
+    if (r.spill && !unseen(r.spill)) floatText(stage.scene, r.spill, `-${r.roll.total}`, 'dmg');
+  });
+  game.on('nemesisSlain', (r) => {
+    const res = claimNemesisVengeance(r.nemesis.id);
+    if (!res.ok) return;
+    if (campaign) {
+      campaign.gold = (campaign.gold ?? 0) + res.reward.gold;
+      writeSave(campaign);
+    }
+    grantRuneshards(res.reward.shards);
+    grantSeasonXp(res.reward.seasonXp);
+    hud.log(`✦ <b>VENGEANCE CLAIMED!</b> ${r.nemesis.fullName} falls (+${res.reward.gold}g, +${res.reward.shards} Shards, +${res.reward.seasonXp} Season XP)!`, 'crit');
+    if (!unseen(r.unit)) floatText(stage.scene, r.unit, '✦ AVENGED!', 'crit');
+  });
   game.on('digest', (r) => {
     hud.logDigest(r);
     sfx.fireImpact();
@@ -2715,6 +2926,14 @@ function showBackdrop() {
 }
 
 function syncStatus() {
+  if (game?.rules >= 24) {
+    game.syncFormations();
+    const tethers = game.ritualTethers();
+    if (tethers.length || stage._ritualTethers) {
+      const visible = tethers.filter((t) => !unseen(t.caster) && !unseen(t.target));
+      import('./render/cinematicFx.js').then((m) => m.syncRitualTethers(stage, visible, liftAt)).catch(() => {});
+    }
+  }
   flushAlerts();
   for (const v of views.values()) v.updateStatus();
 }
@@ -3054,6 +3273,71 @@ async function checkGameOver() {
     }
     return true;
   }
+  // Daily Shared 3-Room Dungeon progression & Wordle-style result card.
+  if (activeDailyDungeon && !gauntlet) {
+    const dd = activeDailyDungeon;
+    dd.totalRounds += game.round;
+    dd.assists += tacticalStats.assists;
+    dd.wallBreaks += tacticalStats.wallBreaks;
+    dd.overkills += tacticalStats.overkills;
+    dd.combos += feats?.combos?.length ?? 0;
+    const won = game.over === 'victory';
+    if (won && dd.roomIndex + 1 < dd.plan.rooms.length) {
+      dd.roomIndex++;
+      // Carry living hero HP into next Daily room.
+      for (const h of game.units.filter((u) => u.team === 'heroes' && !u.servant)) {
+        if (campaign?.party?.[h.slot]) campaign.party[h.slot].hp = Math.max(1, h.hp);
+      }
+      sfx.victory();
+      nodeId = dd.plan.rooms[dd.roomIndex].id;
+      testSeed = dd.plan.seed + dd.roomIndex * 101;
+      hud.toast(`Daily Room ${dd.roomIndex} cleared! Entering ${dd.plan.rooms[dd.roomIndex].name}…`);
+      setTimeout(() => newGame(), 950);
+      return true;
+    }
+    const roomsCleared = won ? dd.plan.rooms.length : dd.roomIndex;
+    const heroes = game.units.filter((u) => u.team === 'heroes' && !u.servant);
+    const totalMax = heroes.reduce((s, h) => s + h.maxHp, 0) || 1;
+    const totalCur = heroes.reduce((s, h) => s + Math.max(0, h.hp), 0);
+    const hpPct = Math.round((totalCur / totalMax) * 100);
+    const score = scoreDailyDungeon({
+      roomsCleared,
+      totalRooms: dd.plan.rooms.length,
+      totalRounds: dd.totalRounds,
+      hpPct,
+      assists: dd.assists,
+      wallBreaks: dd.wallBreaks,
+      overkills: dd.overkills,
+      combos: dd.combos,
+    });
+    const runResult = {
+      dateKey: dd.plan.dateKey,
+      mutators: dd.plan.mutators,
+      roomsCleared,
+      totalRooms: dd.plan.rooms.length,
+      totalRounds: dd.totalRounds,
+      hpPct,
+      score,
+      assists: dd.assists,
+      wallBreaks: dd.wallBreaks,
+      overkills: dd.overkills,
+      failed: !won,
+    };
+    recordDailyDungeonRun(runResult);
+    activeDailyDungeon = null;
+    import('./ui/synchro.js').then((m) => m.updateMomentumHud(null)).catch(() => {});
+    if (won) { sfx.victory(); grantRuneshards(30); grantSeasonXp(150); }
+    else sfx.defeat();
+    openDailyDungeonModal(null, runResult);
+    return true;
+  }
+  // Rules 25: promote any monster that downed a hero or won the fight into a persistent Crypt Nemesis.
+  if (game.rules >= 25 && !activeRaid && !activeGhost) {
+    const promo = promoteNemesisFromFight(game);
+    if (promo.promoted && promo.nemesis) {
+      hud.log(`☠ <b>Nemesis Forged:</b> ${promo.nemesis.fullName} remembers your party!`, 'crit');
+    }
+  }
   // A co-op fight leaves nothing behind on this device but the bestiary's blows.
   const none = () => {};
   const store = coop ? { writeSave: none, clearSave: none, setWonRun: none, clearEndless: none } : { writeSave, clearSave, setWonRun, clearEndless };
@@ -3249,7 +3533,7 @@ async function runMonsterTurn(unit) {
 }
 
 const STEP_VERBS = { dash: 'dashes', dodge: 'dodges', disengage: 'disengages', hide: 'hides', nimbleHide: 'hides',
-  nimbleEscape: 'slips away', search: 'searches', aggressive: 'charges', potion: 'drinks a potion', ready: 'readies' };
+  nimbleEscape: 'slips away', search: 'searches', aggressive: 'charges', potion: 'drinks a potion', ready: 'readies', delay: 'delays', coat: 'coats weapon' };
 
 /** What a step (a monster's, or a hero's command) adds to its turn's line in the log (attacks add their own). */
 function stepNote(step) {
@@ -3448,7 +3732,7 @@ async function replayHeroTurn(unit) {
     const r = cmd ? applyCommand(game, cmd) : null;
     if (!r?.ok) return endReplay(); // the record ran out or went astray
     barProgress(replay);
-    if (cmd.type === 'end') return; // the next turn has begun
+    if (cmd.type === 'end' || cmd.type === 'delay') return; // the next turn has begun
     hud.turnNote(stepNote(cmd));
     try {
       await play(unit, cmd.type, r);
@@ -3806,14 +4090,14 @@ async function coopRemoteTurn(unit) {
       c.log.push(cmd);
       c.at++;
       record?.log.push(cmd);
-      if (cmd.type === 'end') busy = false; // the next turn starts inside applyCommand
+      if (cmd.type === 'end' || cmd.type === 'delay') busy = false; // the next turn starts inside applyCommand
       const r = applyCommand(game, cmd);
       if (!r?.ok) {
         coopRebuild();
         return false;
       }
       c.checks[c.at - 1] = fightCheck(game);
-      if (cmd.type === 'end') return false;
+      if (cmd.type === 'end' || cmd.type === 'delay') return false;
       hud.turnNote(stepNote(cmd));
       try {
         await playCommand(unit, cmd, r);
@@ -4086,6 +4370,16 @@ function choose(choice) {
   if (!isHeroTurn() || busy) return;
   sfx.ui();
   const u = game.current;
+  if (choice.kind === 'delay') {
+    const r = command({ type: 'delay' });
+    if (!r.ok) hud.toast(r.reason);
+    else refresh();
+    return;
+  }
+  if (choice.kind === 'coat') {
+    heroCommand({ type: 'coat', id: choice.id });
+    return;
+  }
   if (choice.kind === 'action') {
     heroCommand({ type: 'action', id: choice.id });
     return;

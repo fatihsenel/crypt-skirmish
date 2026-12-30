@@ -29,10 +29,15 @@ import { hash } from './dice.js';
  * Zones, and destructible stone columns. 20: Chaos Wheel mid-fight twists & Seeded Race Mode.
  * 21: Mythic Raid Encounters (Phylactery Pillars), 3D Crypt Companions, and Class Prestige Ranks.
  * 22: Artifact Sets, Awakened (+1) Relics, Contextual Combat Banter, Warband Profiles, and Season
- * Mastery Track. A saved fight, replay or link carries the number it began under (none means 1),
- * so it plays back by its own rules.
+ * Mastery Track. 23: Delay Turn initiative manipulation, Coordinated Assist Strikes, High-Ground
+ * Mastery (+2 to hit, +10 ft ranged reach, ledge impact damage), and Enemy Morale Shockwaves
+ * (Rattled). 24: Bonus-Action Weapon Coatings (Frost, Venom, Spark Oils), Breakable Enemy
+ * Formations (Shield Wall & Ritual Tether), and Overkill Cleave & Execution Chains. 25:
+ * Interactive Crypt Choice Events, Hero Secondary Callings, Crypt Nemesis System, and Daily
+ * Shared 3-Room Dungeon. A saved fight, replay or link carries the number it began under (none
+ * means 1), so it plays back by its own rules.
  */
-export const RULES = 22;
+export const RULES = 25;
 
 /**
  * New Game+ 2 and deeper: each room's strongest monster is an elite with one of these traits

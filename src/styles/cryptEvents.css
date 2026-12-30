@@ -1,0 +1,47 @@
+/* Interactive Crypt Choice Events modal (lazy-loaded with ui/cryptEvents.js). */
+.ce-card { width: min(640px, 95vw); display: grid; gap: 14px; }
+.ce-story {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(255, 240, 200, 0.05), rgba(16, 12, 22, 0.85));
+  border: 1px solid rgba(217, 180, 90, 0.28);
+  font-style: italic;
+  line-height: 1.55;
+  color: #ece0c4;
+}
+.ce-boon {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.12);
+  color: #a7f3d0;
+  font-size: 12.5px;
+}
+.ce-choices { display: grid; gap: 10px; }
+.ce-choice {
+  display: grid; gap: 4px; text-align: left;
+  padding: 12px 14px; border-radius: 10px;
+  border: 1px solid rgba(217, 180, 90, 0.34);
+  background: linear-gradient(180deg, rgba(255, 236, 190, 0.06), rgba(20, 15, 26, 0.92));
+  color: #f3e6c8; cursor: pointer;
+  transition: border-color 0.15s, transform 0.12s, background 0.15s;
+}
+.ce-choice:hover { border-color: var(--gold); transform: translateY(-1px); background: rgba(217, 180, 90, 0.12); }
+.ce-choice b { font: 700 13.5px var(--display, Cinzel, serif); letter-spacing: 0.04em; color: #f6e09a; }
+.ce-choice small { font-size: 12px; color: var(--muted); }
+.ce-odds { font-size: 11.5px; color: #93c5fd; font-weight: 600; }
+.ce-result {
+  padding: 14px 16px; border-radius: 10px;
+  border: 1px solid rgba(217, 180, 90, 0.42);
+  background: rgba(20, 16, 28, 0.95);
+  display: grid; gap: 8px;
+}
+.ce-result.win { border-color: rgba(52, 211, 153, 0.6); }
+.ce-result.fail { border-color: rgba(248, 113, 113, 0.55); }
+.ce-roll { font: 700 12.5px var(--display, Cinzel, serif); letter-spacing: 0.04em; color: #fde68a; }
+.ce-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.ce-tag {
+  padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+  border: 1px solid rgba(240, 207, 123, 0.4); background: rgba(240, 207, 123, 0.1); color: #f6e09a;
+}
+.ce-foot { display: flex; justify-content: flex-end; gap: 8px; }

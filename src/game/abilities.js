@@ -116,6 +116,7 @@ export const CONDITION_INFO = {
   engulfed: 'Engulfed: inside a gelatinous cube, restrained. 2d6 acid at the start of each of its turns, then a DC 12 STR save gets it out. Out too when the cube dies or moves away.',
   pit: 'In a pit: at the bottom of a pit trap. Attacks from beyond 5 ft against it have disadvantage, and its own have disadvantage. As its turn starts, a DC 10 STR check climbs out (half its movement left).',
   blinded: 'Blinded (a Lantern Burst): its attacks have disadvantage, and attacks against it have advantage. Wears off at the end of its next turn.',
+  rattled: 'Rattled: -2 to attack rolls from a morale shock. Wears off after 2 turns.',
   paralyzed: 'Paralysed (a ghoul’s claws): can’t move, act or react, and fails STR and DEX saves. Attacks against it have advantage, and a hit from within 5 ft is a critical hit. A CON save as each of its turns starts ends it, in time to act.',
 };
 

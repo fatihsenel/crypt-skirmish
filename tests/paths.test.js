@@ -282,7 +282,7 @@ describe('Pact of the Deep, Thunderborn and Nightblade', () => {
   });
 
   it('Tailwind: a levelled spell gives 10 ft more and a free move; a cantrip doesn’t', () => {
-    const { g, hero, foe } = fight({ rows: ['########', '#W...o.#', '########'] }, { party: { W: rec({ cls: 'S', path: 'thunderborn' }) } });
+    const { g, hero, foe } = fight({ rows: ['########', '#W...o.#', '########'] }, { rules: 23, party: { W: rec({ cls: 'S', path: 'thunderborn' }) } });
     const s = hero('Sorcerer');
     turnOf(g, s);
     const moves = s.movesLeft;

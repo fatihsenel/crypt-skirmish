@@ -343,3 +343,44 @@ export function spawnSoulWisp(stage, { from, to, color = 0x60c8ff, duration = 76
   stage.tickers.add(tick);
   keepAwake(duration + 120);
 }
+
+/**
+ * Rules 24: render/update glowing violet-gold 3D Ritual Tether lines linking each active monster
+ * spellcaster to its empowered ally. Pass an empty array to remove and dispose all lines.
+ */
+export function syncRitualTethers(stage, tethers = [], liftAt = () => 0) {
+  if (!stage?.scene) return;
+  const prev = stage._ritualTethers;
+  if (prev) {
+    prev.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) obj.material.dispose();
+    });
+    stage.scene.remove(prev);
+    stage._ritualTethers = null;
+  }
+  if (!tethers.length) return;
+  const group = new THREE.Group();
+  for (const { caster, target } of tethers) {
+    const y0 = 0.92 + liftAt(caster.x, caster.z);
+    const y1 = 0.92 + liftAt(target.x, target.z);
+    const midY = Math.max(y0, y1) + 0.48;
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(caster.x, y0, caster.z),
+      new THREE.Vector3((caster.x + target.x) * 0.5, midY, (caster.z + target.z) * 0.5),
+      new THREE.Vector3(target.x, y1, target.z),
+    );
+    const pts = curve.getPoints(18);
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = new THREE.LineBasicMaterial({
+      color: 0xc084fc,
+      transparent: true,
+      opacity: 0.82,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    group.add(new THREE.Line(geo, mat));
+  }
+  stage._ritualTethers = group;
+  stage.scene.add(group);
+}

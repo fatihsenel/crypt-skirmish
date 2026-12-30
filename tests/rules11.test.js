@@ -103,7 +103,7 @@ describe('high ground (rules 11)', () => {
   });
 
   it('a push off the edge is a fall: 1d6 and prone', () => {
-    const { g, dice, hero, foe } = fight({ rows: ['######', '#Fo..#', '#....#', '######'], high: [[1, 1, 2, 1]] });
+    const { g, dice, hero, foe } = fight({ rows: ['######', '#Fo..#', '#....#', '######'], high: [[1, 1, 2, 1]] }, { rules: 11 });
     const f = hero('Fighter');
     const orc = foe('o');
     // Both up on the ledge: pushed east, the orc goes off its end.

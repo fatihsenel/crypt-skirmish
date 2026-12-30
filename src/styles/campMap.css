@@ -214,7 +214,7 @@
 .camp-menu-wrap { position: relative; display: inline-flex; }
 .camp-menu {
   position: absolute; top: calc(100% + 8px); right: 0; z-index: 30;
-  width: 348px; padding: 8px; border-radius: 12px;
+  width: 392px; padding: 8px; border-radius: 12px;
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
   background: linear-gradient(180deg, #231c29, #15101a);
   border: 1px solid rgba(217, 180, 90, 0.42);
@@ -315,3 +315,20 @@
 }
 .float-text.crit > span::before { content: '✦ '; color: #ffe999; -webkit-text-fill-color: #ffe999; }
 [data-motion=reduce] .float-text > span { animation: none; }
+
+/* Rules 23: Rattled & High Ground badges (off title budget) */
+.tag.rattled, .cond.rattled { color: #f59e0b; }
+.passive-tag.high-ground {
+  border-color: rgba(240, 207, 123, 0.55);
+  color: #f6e09a;
+  background: rgba(240, 207, 123, 0.12);
+}
+
+/* Rules 24: Weapon Coating badges (off title budget) */
+.tag.coat-frost { color: #7dd3fc; }
+.tag.coat-venom { color: #86efac; }
+.tag.coat-spark { color: #fde047; }
+.passive-tag.coat-frost { border-color: rgba(125, 211, 252, 0.55); color: #bae6fd; background: rgba(56, 189, 248, 0.14); }
+.passive-tag.coat-venom { border-color: rgba(134, 239, 172, 0.55); color: #bbf7d0; background: rgba(34, 197, 94, 0.14); }
+.passive-tag.coat-spark { border-color: rgba(253, 224, 71, 0.55); color: #fef08a; background: rgba(234, 179, 8, 0.14); }
+.passive-tag.calling-tag { border-color: rgba(96, 200, 255, 0.52); color: #bae6fd; background: rgba(56, 189, 248, 0.12); }

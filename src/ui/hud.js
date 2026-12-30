@@ -61,7 +61,7 @@ const dice = (roll) => `<span class="dice">[${roll.rolls.join('+')}${roll.bonus 
 const stealthRoll = (r) => !r.rolls ? '' : `<span class="dice">${r.rolls.length > 1 ? `d20 [${r.rolls.join(', ')}] → ${r.d20}` : `d20 ${r.d20}`} ${signed(r.bonus)}${r.noisy ? ' · noisy armour' : ''}${r.poisoned ? ' · poisoned' : ''}</span>`;
 const saveText = (s, fail = 'fails') =>
   `${who(s.unit)} <span class="dice">${s.total}${s.aura ? ` (aura +${s.aura})` : ''}${s.inspired ? ` (inspired +${s.inspired.total})` : ''}${s.paralyzed ? ' (paralysed: fails)' : ''}</span> ` + (s.success ? '<b class="hit">saves</b>' : `<b class="crit">${fail}</b>`);
-const CONDITION_VERB = { prone: 'is knocked prone!', poisoned: 'is poisoned!', frightened: 'is frightened!', restrained: 'is caught in the web!', petrified: 'turns to stone!', rotting: 'is wracked by mummy rot!', mocked: 'is mocked!', paralyzed: 'is paralysed!', stunned: 'is stunned!', burning: 'catches fire!', engulfed: 'is engulfed!', pit: 'is in a pit!' };
+const CONDITION_VERB = { prone: 'is knocked prone!', poisoned: 'is poisoned!', frightened: 'is frightened!', rattled: 'is rattled (−2 to hit)!', restrained: 'is caught in the web!', petrified: 'turns to stone!', rotting: 'is wracked by mummy rot!', mocked: 'is mocked!', paralyzed: 'is paralysed!', stunned: 'is stunned!', burning: 'catches fire!', engulfed: 'is engulfed!', pit: 'is in a pit!' };
 
 /** Blessed Healer's line under a healing spell, if the cleric healed too. */
 const blessed = (r) => (r.selfHeal ? `<br>${who(r.caster)} is <b class="spell">Blessed Healer</b>: <b class="heal">+${r.selfHeal} HP</b>` : '');
@@ -1121,7 +1121,7 @@ export class Hud {
 
   /** Rules 7: a monster tests its nerve. */
   logMorale(r) {
-    const why = r.why === 'leader' ? 'sees its leader fall' : r.why === 'dirge' ? 'hears the dirge as a friend falls' : 'is badly hurt';
+    const why = r.why === 'leader' ? 'sees its leader fall' : r.why === 'dirge' ? 'hears the dirge as a friend falls' : r.why === 'crit' ? 'is shaken by the critical strike' : r.why === 'synchro' ? 'reels from the Synchro Burst' : 'is badly hurt';
     this.log(`${who(r.unit)} ${why}. WIS save DC ${r.dc}: ${saveText(r, 'breaks')}` + (r.success ? ': stands its ground.' : ' and <b class="cond">runs</b>!'));
   }
 
@@ -1172,7 +1172,8 @@ export class Hud {
   }
 
   logTumble(r) {
-    this.log(`${who(r.unit)} ${r.ledge ? 'falls off the ledge' : r.through ? 'crashes through the floor to the hall below' : 'tumbles down the stairs'} and takes <b class="hit">${r.damage} bludgeoning</b> ${dice(r.roll)}${r.lands ? ', landing prone' : ''}.`);
+    const bonus = r.ledgeBonus > 0 ? ` (+${r.ledgeBonus} ledge impact)` : '';
+    this.log(`${who(r.unit)} ${r.ledge ? 'falls off the ledge' : r.through ? 'crashes through the floor to the hall below' : 'tumbles down the stairs'} and takes <b class="hit">${r.damage} bludgeoning</b> ${dice(r.roll)}${bonus}${r.lands ? ', landing prone' : ''}.`);
   }
 
   logTrapFound({ unit }) {
@@ -1389,6 +1390,14 @@ export class Hud {
       .filter(([l, n]) => n > 0 || (u.slotMax?.[l] ?? 0) > 0) // a warlock's old 2nd-level slots are gone at 5
       .map(([l, n]) => `<span class="slots" data-hint="${ordinal(+l)}-level spell slots">${ordinal(+l)} ${'◆'.repeat(n)}<s>${'◇'.repeat(Math.max(0, (u.slotMax?.[l] ?? n) - n))}</s></span>`)
       .join('');
+    const onHigh = game.rules >= 23 && game.grid?.heightAt(u.x, u.z) > 0;
+    const coat = game.rules >= 24 && u.coating ? u.coating : null;
+    const coatBadge = coat
+      ? `<span class="passive-tag item coat-${coat.id}" data-hint="Weapon coated (${coat.turns} turns left): +1d4 ${coat.id === 'frost' ? 'cold & freezes water' : coat.id === 'venom' ? 'poison & CON save' : 'lightning & arcs water'}">${coat.id === 'frost' ? '❄ Frost Blade' : coat.id === 'venom' ? '☠ Venom Blade' : '⚡ Spark Blade'} (${coat.turns}t)</span>`
+      : '';
+    const callingBadge = game.rules >= 25 && u.calling
+      ? `<span class="passive-tag item calling-tag" data-hint="Secondary Calling">${esc(u.calling.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()))}</span>`
+      : '';
     this.setHtml($('#who'), `
       <div class="who-name ${u.team}">${esc(u.name)} <small>${esc(u.cls)}${u.team === 'heroes' && !u.servant ? ` · Lv ${u.level}` : ''}</small></div>
       <div class="stats">
@@ -1402,7 +1411,7 @@ export class Hud {
         ${u.ki !== undefined ? `<span data-hint="Ki points: your level, back every fight">Ki <b>${u.ki}</b></span>` : ''}
         ${u.sorcery !== undefined ? `<span data-hint="Sorcery points: your level, back every fight">Sorcery <b>${u.sorcery}</b></span>` : ''}
       </div>
-      ${u.passives.length || u.items?.length || conds.length || u.marked || u.inspired || u.invisibleFrom || u.concentrating ? `<div class="passives">${u.faithFrom ? `<span class="passive-tag item" data-hint="${esc(SPELLS.shieldOfFaith.desc)}">Shield of Faith</span>` : ''}${u.inspired ? `<span class="passive-tag item" data-hint="${esc(SPELLS.bardicInspiration.desc)}">Inspired d${u.inspired.die}</span>` : ''}${u.invisibleFrom ? `<span class="passive-tag item" data-hint="${esc(SPELLS.greaterInvisibility.desc)}">Invisible</span>` : ''}${u.concentrating ? `<span class="passive-tag item" data-hint="${esc(SPELLS[u.concentrating].desc)}">Concentrating: ${esc(SPELLS[u.concentrating].name)}</span>` : ''}${u.marked ? `<span class="passive-tag cond" data-hint="${esc(SPELLS[markOf(u)].desc)}">${esc(SPELLS[markOf(u)].name)}</span>` : ''}${conds.map((c) =>
+      ${onHigh || coat || callingBadge || u.passives.length || u.items?.length || conds.length || u.marked || u.inspired || u.invisibleFrom || u.concentrating ? `<div class="passives">${onHigh ? `<span class="passive-tag item high-ground" data-hint="High Ground: +2 to hit downhill, +10 ft ranged reach, and advantage on ranged shots against lower foes.">⛰ High Ground</span>` : ''}${callingBadge}${coatBadge}${u.faithFrom ? `<span class="passive-tag item" data-hint="${esc(SPELLS.shieldOfFaith.desc)}">Shield of Faith</span>` : ''}${u.inspired ? `<span class="passive-tag item" data-hint="${esc(SPELLS.bardicInspiration.desc)}">Inspired d${u.inspired.die}</span>` : ''}${u.invisibleFrom ? `<span class="passive-tag item" data-hint="${esc(SPELLS.greaterInvisibility.desc)}">Invisible</span>` : ''}${u.concentrating ? `<span class="passive-tag item" data-hint="${esc(SPELLS[u.concentrating].desc)}">Concentrating: ${esc(SPELLS[u.concentrating].name)}</span>` : ''}${u.marked ? `<span class="passive-tag cond" data-hint="${esc(SPELLS[markOf(u)].desc)}">${esc(SPELLS[markOf(u)].name)}</span>` : ''}${conds.map((c) =>
         `<span class="passive-tag cond ${c}" data-hint="${esc(CONDITION_INFO[c])}">${esc(c[0].toUpperCase() + c.slice(1))}</span>`).join('')}${u.passives.map((p) =>
         `<span class="passive-tag" data-hint="${esc(PASSIVES[p])}">${esc(PASSIVES[p].split(':')[0])}</span>`).join('')}${(u.items ?? []).map((i) =>
         `<span class="passive-tag item" data-hint="${esc(ITEMS[i].desc)}">${esc(ITEMS[i].name)}</span>`).join('')}</div>` : ''}
@@ -1607,6 +1616,40 @@ export class Hud {
         disabled: !!problem,
         active: armed || (id === 'ready' && selected?.kind === 'ready'),
       }));
+    }
+
+    if (game.rules >= 23 && u.team === 'heroes' && !u.servant) {
+      const delayWhy = game.delayProblem(u);
+      acts.push(button({
+        kind: 'delay', id: 'delay', name: 'Delay', cls: 'act',
+        sub: 'wait · 1/round',
+        tip: {
+          kind: 'Turn order · free',
+          chips: ['once a round', 'before moving or acting'],
+          desc: 'Hold your turn and act right after the next creature in initiative — ideal for setting up elemental combos or buffs.',
+        },
+        problem: delayWhy && `${delayWhy}.`,
+        disabled: !!delayWhy,
+      }));
+    }
+
+    if (game.rules >= 24 && u.team === 'heroes' && !u.servant && u.attacks.some((a) => isWeapon(a))) {
+      const oils = [
+        ['frost', 'Frost Oil', '+1d4 cold for 3 turns, freezes water & chills target (−10 ft move).'],
+        ['venom', 'Venom Oil', '+1d4 poison for 3 turns & DC 13 CON save or Poisoned (2 turns).'],
+        ['spark', 'Spark Oil', '+1d4 lightning for 3 turns & arcs through connected water tiles.'],
+      ];
+      for (const [id, name, desc] of oils) {
+        const problem = game.coatProblem(u, id);
+        more.push(button({
+          kind: 'coat', id, name, cls: 'bonus',
+          sub: `bonus · ${u.coatings ?? 0} left`,
+          tip: { kind: 'Bonus action · Weapon oil', chips: ['3 turns', `${u.coatings ?? 0} left`], desc },
+          problem: problem && `${problem}.`,
+          disabled: !!problem,
+          active: u.coating?.id === id,
+        }));
+      }
     }
 
     if (u.team === 'heroes') {
@@ -1854,8 +1897,8 @@ export class Hud {
       this.handlers.onChoose({ kind: 'readySpell', id });
     }
     else if (kind === 'attack') this.handlers.onChoose({ kind, attack: this.current.attacks[Number(id)] });
-    else if (['shove', 'push', 'grapple', 'help', 'feed', 'flask', 'caltrops', 'oil', 'snare', 'torch', 'light', 'smash', 'bar', 'disarm', 'owl', 'free', 'ready', 'smite', 'rebuke', 'dungeon'].includes(kind)) this.handlers.onChoose({ kind });
-    else if (kind === 'spell' || kind === 'action') this.handlers.onChoose({ kind, id });
+    else if (['shove', 'push', 'grapple', 'help', 'feed', 'flask', 'caltrops', 'oil', 'snare', 'torch', 'light', 'smash', 'bar', 'disarm', 'owl', 'free', 'ready', 'delay', 'smite', 'rebuke', 'dungeon'].includes(kind)) this.handlers.onChoose({ kind });
+    else if (kind === 'spell' || kind === 'action' || kind === 'coat') this.handlers.onChoose({ kind, id });
     else if (kind === 'scroll') this.handlers.onChoose({ kind: 'spell', id: ITEMS[id].spell, scroll: id }); // rules 10
   }
 

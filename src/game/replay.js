@@ -128,6 +128,10 @@ export function applyCommand(game, cmd) {
       return game.toggleSmite(u);
     case 'rebuke':
       return game.toggleRebuke(u);
+    case 'delay':
+      return game.delayTurn(u);
+    case 'coat':
+      return game.coatWeapon(u, cmd.id);
     case 'end':
       game.endTurn();
       return { ok: true };
@@ -201,7 +205,7 @@ export function replayFight(game, log) {
     const r = applyCommand(game, cmd);
     if (!r?.ok) return { ok: false, at: i - 1 };
     check = fightCheck(game);
-    if (cmd.type !== 'end') heroFell(game, u);
+    if (cmd.type !== 'end' && cmd.type !== 'delay') heroFell(game, u);
   }
   return i === log.length ? { ok: true, check } : { ok: false, at: i };
 }

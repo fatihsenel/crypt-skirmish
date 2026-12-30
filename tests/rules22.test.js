@@ -23,7 +23,7 @@ const LAB = {
 
 describe('RULES = 22: Artifact Sets, Banter, Warband Profiles & Season Pass', () => {
   it('bumps RULES to 22 and activates 2-piece Artifact Sets + Awakened bonuses', () => {
-    expect(RULES).toBe(22);
+    expect(RULES).toBeGreaterThanOrEqual(22);
     expect(ARTIFACT_SETS).toHaveLength(4);
     expect(activeArtifactSets(['scale', 'cryoLens'])).toEqual(['frostspire']);
 
