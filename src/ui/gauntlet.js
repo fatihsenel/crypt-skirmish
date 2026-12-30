@@ -34,17 +34,32 @@ function ensurePanel() {
   return panel;
 }
 
+/** Sync CSS offset so Controls (#help) always sits cleanly beneath #gauntlet-hud. */
+function syncGauntletHudOffset() {
+  if (typeof document === 'undefined') return;
+  const visible = Boolean(hudEl && !hudEl.hidden);
+  document.body.classList.toggle('gauntlet-live', visible);
+  if (visible) {
+    const h = Math.ceil(hudEl.getBoundingClientRect().height || hudEl.offsetHeight || 34);
+    document.documentElement.style.setProperty('--gt-hud-h', `${h + 8}px`);
+  } else {
+    document.documentElement.style.removeProperty('--gt-hud-h');
+  }
+}
+
 /** Update or hide the live Gauntlet / Boss Rush HUD pill during combat. */
 export function updateGauntletHud(run, { onAbandon } = {}) {
   if (typeof document === 'undefined') return;
   if (!run) {
     if (hudEl) hudEl.hidden = true;
+    syncGauntletHudOffset();
     return;
   }
   if (!hudEl) {
     hudEl = document.createElement('div');
     hudEl.id = 'gauntlet-hud';
     document.body.append(hudEl);
+    window.addEventListener('resize', syncGauntletHudOffset, { passive: true });
   }
   const total = run.rooms.length;
   const od = run.overdrive ?? 0;
@@ -65,8 +80,10 @@ export function updateGauntletHud(run, { onAbandon } = {}) {
     + `<span style="opacity:0.75">·</span><span>${score.toLocaleString()} pts</span>`
     + (mult > 1 ? `<span style="padding:1px 6px;border-radius:999px;background:#8f232344;color:#ffb8b8;font-weight:600">${mult.toFixed(2)}×</span>` : '')
     + pactChips
-    + (onAbandon ? '<button type="button" id="gt-hud-quit" title="Abandon Gauntlet run" style="margin-left:4px;padding:1px 6px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:#e9dec4;font-size:11px;cursor:pointer">✕ Quit</button>' : '');
+    + (onAbandon ? '<button type="button" id="gt-hud-quit" title="Abandon Gauntlet run" style="margin-left:auto;padding:1px 6px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:#e9dec4;font-size:11px;cursor:pointer">✕ Quit</button>' : '');
   if (onAbandon) hudEl.querySelector('#gt-hud-quit')?.addEventListener('click', () => onAbandon());
+  requestAnimationFrame(syncGauntletHudOffset);
+  syncGauntletHudOffset();
 }
 
 function pipsHtml(run) {
