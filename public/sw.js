@@ -7,7 +7,7 @@
 // The page sends the files it loaded before this worker was running (see src/offline.js).
 // Registered only in production builds (the dev server never sees it).
 
-const CACHE = 'crypt-skirmish-v1';
+const CACHE = 'crypt-skirmish-v2';
 const SCOPE = new URL(self.registration.scope);
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com$/;
 

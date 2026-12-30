@@ -507,3 +507,25 @@
   #tactical-dock { left: 10px; gap: 5px; max-width: calc(100vw - 180px); }
   .tac-pill { height: 29px; padding: 0 9px; font-size: 11px; }
 }
+
+/* Match dynamically injected combat toolbar buttons (Map, Cam, Ping) to native #audio buttons (0 bytes on title) */
+#map-toggle, #action-cam-toggle, #ping-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border-color: var(--panel-edge);
+  font-size: 12px;
+}
+#map-toggle[aria-pressed='true'], #action-cam-toggle[aria-pressed='true'] {
+  border-color: rgba(217, 180, 90, 0.68);
+  color: var(--gold);
+}
+#app:has(#title:not([hidden])) :is(#map-toggle, #action-cam-toggle, #ping-toggle),
+#app:has(#camp:not([hidden])) :is(#map-toggle, #action-cam-toggle, #ping-toggle),
+#app:has(#loading:not([hidden])) :is(#map-toggle, #action-cam-toggle, #ping-toggle),
+body:has(#banner:not([hidden])) :is(#map-toggle, #action-cam-toggle, #ping-toggle) {
+  display: none;
+}
+#settings { z-index: 35; }

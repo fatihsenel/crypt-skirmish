@@ -17,6 +17,7 @@ import { JELLY_SCALE } from './render/models.js';
 import { lootFx, rarityBeam, rarityOf } from './render/loot.js';
 import { critPanel } from './ui/critPanel.js';
 import { sfx } from './audio/sfx.js';
+import { music } from './audio/music.js';
 import { voices } from './audio/voices.js';
 import { attackMoment, spellMoment, lineFor, downSpeaker, replySpeaker, lastWordsSpeaker, canSay, SPEECH } from './speech.js';
 import { hear } from './game/bestiary.js';
@@ -187,13 +188,14 @@ export function createAnimations(app) {
         view(r.cutting.by).updateStatus();
       }
       if (r.shielded) {
-        sfx.shield();
+        sfx.at(pos, () => sfx.shield());
         shieldFx(stage.scene, pos);
         floatText(stage.scene, pos, 'Shield!', 'spell');
         tv.updateStatus();
         hud.renderActionBar(app.game(), { selected: app.selected(), busy: app.busy() });
       } else if (r.hit) {
-        sfx.hit(target.code, { crit: r.crit, fire: attack.projectile === 'fire' });
+        sfx.at(pos, () => sfx.hit(target.code, { crit: r.crit, fire: attack.projectile === 'fire' }));
+        if (r.crit) music.stinger('crit');
         hitFx(stage.scene, { ...pos, undead: target.undead, code: target.code, ac: target.ac }, attacker, { crit: r.crit });
         tv?.impact(r.crit, av);
         const blow = blowOf(attack, r);
@@ -204,7 +206,7 @@ export function createAnimations(app) {
         if (r.crit || !target.alive) { // the crit/kill punch: hit-stop, zoom bump, colour fringes and a heartbeat
           stage.hitStop?.(r.crit ? 75 : 45);
           stage.punch(r.crit ? 1 : 0.6);
-          if (!unseen(target)) sfx.thump(r.crit ? 1 : 0.6);
+          if (!unseen(target)) sfx.at(pos, () => sfx.thump(r.crit ? 1 : 0.6));
         }
         const splash = splashOf(target);
         if (splash && !unseen(target) && (r.crit || !target.alive || r.damage >= target.maxHp / 3)) {
@@ -222,7 +224,7 @@ export function createAnimations(app) {
           tv.updateStatus();
         }
         if (r.smite) {
-          sfx.radiant();
+          sfx.at(pos, () => sfx.radiant());
           radiantFx(stage.scene, pos);
           floatText(stage.scene, { x: pos.x, z: pos.z - 0.6 }, 'Divine Smite!', 'spell');
         }
@@ -236,9 +238,12 @@ export function createAnimations(app) {
           tv.updateStatus();
         }
         reaction = r.thrown?.push?.fall ? null : damageReaction(target); // over the edge: playThrown shows the fall
-        if (moment === 'kill' || moment === 'crit') quip(attacker, moment);
+        if (moment === 'kill' || moment === 'crit') {
+          quip(attacker, moment);
+          if (attacker.team === 'heroes' && !attacker.servant && !unseen(attacker)) voices.bark(attacker, 'crit');
+        }
       } else {
-        sfx.miss();
+        sfx.at(pos, () => sfx.miss());
         // Blocked on plate, parried by a blade, or dodged (render/evade.js)
         const how = evasionOf(target, { melee: !attack.projectile, blade: !!tv?.rig?.blade });
         const seen = tv && !unseen(target);
@@ -524,7 +529,7 @@ export function createAnimations(app) {
     // Heroes grunt when hit; monsters only cry out when they fall.
     if (!unseen(unit) && (!unit.alive || (unit.team === 'heroes' && !unit.servant))) voices.bark(unit, unit.alive ? 'hurt' : 'die');
     if (unit.alive) return v.flinch();
-    sfx.death(unit.code);
+    sfx.at(unit, () => sfx.death(unit.code));
     if (unit.team !== 'heroes') hud.burn?.(unit); // its card burns out of the turn order
     if (unit.team === 'monsters' && !unseen(unit)) wait(250).then(() => mark(remainsOf(unit), [unit]));
     // and the gold it carried spills out (coins.js), unless it went over an edge

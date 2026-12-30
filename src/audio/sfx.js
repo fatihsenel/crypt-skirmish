@@ -9,9 +9,31 @@
 import { loadSettings, levelGain } from '../game/settings.js';
 
 const STORAGE_KEY = 'crypt-skirmish:muted';
+const SPATIAL_KEY = 'crypt-skirmish:spatial';
+const ACOUSTICS_KEY = 'crypt-skirmish:acoustics';
 const rand = (a, b) => a + Math.random() * (b - a);
 /** Monsters that borrow another's voice: the ghast and the ghosts hiss like ghouls, spiders and the basilisk like rats, gargoyles like the wight, the ochre jelly like the mimic, zombies like ghouls and a swarm like the rats. */
 const SOUND_ALIAS = { h: 'u', e: 'u', q: 'u', k: 'r', y: 'u', t: 'u', x: 'w', l: 'w', z: 'r', a: 'w', v: 'o', j: 'm', i: 'm', d: 'u', c: 'r', f: 'n', p: 'u', H: 'o', Y: 'g', E: 'u', O: 'r', G: 'o', V: 'o' };
+
+/** Per-biome room acoustics (procedural reverb impulse duration, decay, wet mix & HF damping). */
+export const ACOUSTICS = {
+  camp:    { id: 'camp',    label: 'Warm Hearth',      seconds: 0.9, decay: 3.8, wet: 0.16, dampHz: 2400 },
+  crypt:   { id: 'crypt',   label: 'Damp Stone Crypt', seconds: 1.8, decay: 2.8, wet: 0.28, dampHz: 3200 },
+  cistern: { id: 'cistern', label: 'Flooded Cistern',  seconds: 2.9, decay: 1.9, wet: 0.42, dampHz: 4600 },
+  ossuary: { id: 'ossuary', label: 'Bone Catacombs',   seconds: 1.5, decay: 2.3, wet: 0.32, dampHz: 5400 },
+  vault:   { id: 'vault',   label: 'Cathedral Vault',  seconds: 3.4, decay: 1.7, wet: 0.46, dampHz: 3800 },
+  frost:   { id: 'frost',   label: 'Glacial Cavern',   seconds: 2.6, decay: 2.0, wet: 0.40, dampHz: 6200 },
+};
+
+/** Select the matching acoustic room impulse for the current camp / room / act. */
+export function acousticsForRoom({ campOpen = false, nodeId = '', act = 0, isBoss = false } = {}) {
+  if (campOpen) return 'camp';
+  if (isBoss || ['vault', 'throne', 'sanctum', 'tomb', 'labyrinth'].includes(nodeId)) return 'vault';
+  if (['cistern', 'halls'].includes(nodeId)) return 'cistern';
+  if (['ossuary', 'catacombs', 'barrow'].includes(nodeId)) return 'ossuary';
+  if (act === 5 || ['rimegate', 'icefall', 'hoard'].includes(nodeId)) return 'frost';
+  return 'crypt';
+}
 
 function loadMuted() {
   try {
@@ -21,10 +43,33 @@ function loadMuted() {
   }
 }
 
+function loadSpatial() {
+  try {
+    return localStorage.getItem(SPATIAL_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function loadAcousticsOverride() {
+  try {
+    const v = localStorage.getItem(ACOUSTICS_KEY);
+    return v && ACOUSTICS[v] ? v : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
 class Sfx {
   constructor() {
     this.ctx = null;
     this.muted = loadMuted();
+    this.spatial = loadSpatial();
+    this.acoustics = 'crypt';
+    this.acousticsOverride = loadAcousticsOverride();
+    this._spatializer = null;
+    this._pan = 0;
+    this.impulses = new Map();
     this.volume = 0.7;
     /** Each kind of sound's own level (0..1), under the mute switch: see setLevel. */
     this.levels = (({ music, effects, voices }) => ({ music, effects, voices }))(loadSettings());
@@ -61,14 +106,15 @@ class Sfx {
       comp.ratio.value = 4;
       this.master.connect(comp).connect(c.destination);
 
-      // Effects go dry + through a generated "stone room" reverb.
+      // Effects go dry + through a biome-reactive damped ConvolverNode reverb.
       this.bus = c.createGain();
       this.bus.connect(this.master);
-      const verb = c.createConvolver();
-      verb.buffer = this.makeImpulse(1.9, 2.8);
-      const wet = c.createGain();
-      wet.gain.value = 0.28;
-      this.bus.connect(verb).connect(wet).connect(this.master);
+      this.verbFilter = c.createBiquadFilter();
+      this.verbFilter.type = 'lowpass';
+      this.verb = c.createConvolver();
+      this.verbWet = c.createGain();
+      this.bus.connect(this.verbFilter).connect(this.verb).connect(this.verbWet).connect(this.master);
+      this.applyAcoustics(this.activeAcoustics(), true);
 
       // One level stage per kind of sound: effects (and the ambience, kept dry), music, voices.
       const stage = (kind, to) => {
@@ -159,7 +205,106 @@ class Sfx {
     return g;
   }
 
-  noise(t, { dur = 0.2, filter = 'bandpass', freq = 1000, freqEnd, q = 1, gain = 0.4, attack = 0.004, out } = {}) {
+  /** Active acoustic profile id (user override takes precedence over room auto-selection). */
+  activeAcoustics() {
+    return this.acousticsOverride !== 'auto' && ACOUSTICS[this.acousticsOverride]
+      ? this.acousticsOverride
+      : (ACOUSTICS[this.acoustics] ? this.acoustics : 'crypt');
+  }
+
+  /** Set room acoustics automatically for the current biome/camp. */
+  setAcoustics(presetId) {
+    if (!ACOUSTICS[presetId]) return;
+    const prev = this.activeAcoustics();
+    this.acoustics = presetId;
+    const next = this.activeAcoustics();
+    if (next !== prev) this.applyAcoustics(next);
+  }
+
+  /** Set a manual room acoustics override ('auto' or any key of ACOUSTICS). */
+  setAcousticsOverride(presetId) {
+    this.acousticsOverride = presetId !== 'auto' && ACOUSTICS[presetId] ? presetId : 'auto';
+    try {
+      localStorage.setItem(ACOUSTICS_KEY, this.acousticsOverride);
+    } catch { /* private mode */ }
+    this.applyAcoustics(this.activeAcoustics());
+  }
+
+  applyAcoustics(presetId, snap = false) {
+    if (!this.ctx || !this.verb || !this.verbWet || !this.verbFilter) return;
+    const p = ACOUSTICS[presetId] ?? ACOUSTICS.crypt;
+    let buf = this.impulses.get(p.id);
+    if (!buf) {
+      buf = this.makeImpulse(p.seconds, p.decay);
+      this.impulses.set(p.id, buf);
+    }
+    if (this.verb.buffer !== buf) this.verb.buffer = buf;
+    const t = this.ctx.currentTime;
+    this.verbFilter.frequency.cancelScheduledValues(t);
+    this.verbWet.gain.cancelScheduledValues(t);
+    if (snap) {
+      this.verbFilter.frequency.setValueAtTime(p.dampHz, t);
+      this.verbWet.gain.setValueAtTime(p.wet, t);
+    } else {
+      this.verbFilter.frequency.setTargetAtTime(p.dampHz, t, 0.12);
+      this.verbWet.gain.setTargetAtTime(p.wet, t, 0.12);
+    }
+  }
+
+  /** Toggle 3D stereo panning on/off. */
+  setSpatial(on) {
+    this.spatial = Boolean(on);
+    try {
+      localStorage.setItem(SPATIAL_KEY, this.spatial ? '1' : '0');
+    } catch { /* private mode */ }
+  }
+
+  /** Register a board-to-stereo panner function `(pos) => -0.85..+0.85`. */
+  setSpatializer(fn) {
+    this._spatializer = typeof fn === 'function' ? fn : null;
+  }
+
+  /** Compute clamped stereo pan (-0.85..+0.85) for a world `{ x, z }` or unit. */
+  panFor(pos) {
+    if (!this.spatial || !pos || typeof pos.x !== 'number' || typeof pos.z !== 'number') return 0;
+    if (!this._spatializer) return 0;
+    const raw = Number(this._spatializer(pos));
+    return Number.isFinite(raw) ? Math.max(-0.85, Math.min(0.85, raw)) : 0;
+  }
+
+  /** Execute `fn()` with spatial stereo focus bound to a board tile or unit. */
+  at(pos, fn) {
+    const prev = this._pan;
+    this._pan = this.panFor(pos);
+    try {
+      return fn();
+    } finally {
+      this._pan = prev;
+    }
+  }
+
+  /** Return `out` wrapped with a StereoPannerNode when `pan` is non-zero and spatial audio is enabled. */
+  routePanned(out, pan = this._pan) {
+    if (!this.ctx || !this.spatial || !pan || Math.abs(pan) < 0.02 || typeof this.ctx.createStereoPanner !== 'function') {
+      return out;
+    }
+    const p = this.ctx.createStereoPanner();
+    p.pan.value = Math.max(-0.9, Math.min(0.9, pan));
+    p.connect(out);
+    return p;
+  }
+
+  /** Audition left-to-right stereo panning with a crisp chime sweep (for Settings Studio). */
+  testStereoPan() {
+    this.play((t) => {
+      const notes = [[440, -0.85, 0], [554.37, 0, 0.16], [659.25, 0.85, 0.32]];
+      for (const [freq, pan, delay] of notes) {
+        this.tone(t + delay, { type: 'triangle', freq, dur: 0.24, gain: 0.18, lowpass: 3400, pan });
+      }
+    });
+  }
+
+  noise(t, { dur = 0.2, filter = 'bandpass', freq = 1000, freqEnd, q = 1, gain = 0.4, attack = 0.004, out, pan } = {}) {
     const c = this.ctx;
     const src = c.createBufferSource();
     src.buffer = this.noiseBuf;
@@ -169,12 +314,13 @@ class Sfx {
     f.Q.value = q;
     f.frequency.setValueAtTime(freq, t);
     if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
-    src.connect(f).connect(this.env(t, gain, attack, dur)).connect(out || this.fx);
+    const dest = this.routePanned(out || this.fx, pan !== undefined ? pan : (out ? 0 : this._pan));
+    src.connect(f).connect(this.env(t, gain, attack, dur)).connect(dest);
     src.start(t, Math.random());
     src.stop(t + dur + 0.05);
   }
 
-  tone(t, { type = 'sine', freq = 440, freqEnd, dur = 0.2, gain = 0.2, attack = 0.004, lowpass, out } = {}) {
+  tone(t, { type = 'sine', freq = 440, freqEnd, dur = 0.2, gain = 0.2, attack = 0.004, lowpass, out, pan } = {}) {
     const c = this.ctx;
     const o = c.createOscillator();
     o.type = type;
@@ -187,7 +333,8 @@ class Sfx {
       f.frequency.value = lowpass;
       node = o.connect(f);
     }
-    node.connect(this.env(t, gain, attack, dur)).connect(out || this.fx);
+    const dest = this.routePanned(out || this.fx, pan !== undefined ? pan : (out ? 0 : this._pan));
+    node.connect(this.env(t, gain, attack, dur)).connect(dest);
     o.start(t);
     o.stop(t + dur + 0.05);
   }
@@ -296,19 +443,24 @@ class Sfx {
         } else if (targetCode === 'r') {
           this.squeakNow(t, 0.7);
         } else if (targetCode === 's') {
-          for (let i = 0; i < 6; i++) this.click(t + Math.random() * 0.14, rand(1800, 3600), 0.2); // bones clatter
+          // hollow bone impact: resonant woody-bone clacks
+          for (let i = 0; i < 6; i++) {
+            this.noise(t + Math.random() * 0.14, { dur: 0.028, filter: 'bandpass', freq: rand(1200, 2900), q: 6.5, gain: 0.22, attack: 0.002 });
+          }
         } else if (targetCode === 'u') {
-          this.hissNow(t, 0.5);
+          this.hissNow(t, 0.45);
         } else if (targetCode === 'w') {
-          for (const [f, g] of [[380, 0.07], [960, 0.05], [1720, 0.03]]) {
+          for (const [f, g] of [[360, 0.07], [920, 0.05], [1680, 0.03]]) {
             this.tone(t, { type: 'sine', freq: f * rand(0.97, 1.03), dur: 0.35, gain: g, attack: 0.002 }); // dull, rusted mail
           }
-          this.groanNow(t + 0.05, 0.5);
+          this.groanNow(t + 0.04, 0.45);
         } else if (targetCode === 'm') {
-          this.noise(t, { dur: 0.1, filter: 'highpass', freq: 1800, gain: 0.12 });
-          this.click(t + 0.02, 600, 0.2); // splintering lid
+          this.noise(t, { dur: 0.14, filter: 'bandpass', freq: 620, freqEnd: 1450, q: 3.2, gain: 0.22 }); // wet ooze / splintering lid
+          this.click(t + 0.02, 580, 0.24);
         } else if (targetCode === 'o') {
-          this.tone(t, { type: 'sawtooth', freq: 130, freqEnd: 95, dur: 0.22, gain: 0.12, lowpass: 800 }); // a grunt
+          // heavy leather + muscular impact thud (no raw buzz over recorded orc hurt clips)
+          this.noise(t, { dur: 0.11, filter: 'lowpass', freq: 480, gain: 0.34 });
+          this.tone(t, { type: 'triangle', freq: 115, freqEnd: 68, dur: 0.16, gain: 0.22, lowpass: 340 });
         }
         // body thud underneath everything
         this.tone(t, { type: 'sine', freq: 150, freqEnd: 55, dur: 0.2, gain: 0.5 });
@@ -338,80 +490,97 @@ class Sfx {
     });
   }
 
+  /** Visceral physical death foley (vocals handled cleanly by voices.js so no synth sirens clash with clips). */
   death(code) {
-    code = SOUND_ALIAS[code] ?? code; // a ghast sounds like a ghoul, a spider like a rat
-    if (code === 'P') code = 'F'; // a paladin clanks like a fighter
+    code = SOUND_ALIAS[code] ?? code;
+    if (code === 'P') code = 'F';
     this.play((t) => {
       if (code === 'g' || code === 'b') {
-        this.tone(t, { type: 'sawtooth', freq: code === 'b' ? 520 : 820, freqEnd: 180, dur: 0.5, gain: 0.12, lowpass: 2200 }); // squeal
+        // light gear scatter + small tumble
+        this.noise(t + 0.08, { dur: 0.14, filter: 'bandpass', freq: 1400, freqEnd: 520, q: 1.5, gain: 0.18 });
       } else if (code === 'r') {
-        this.squeakNow(t, 1.4);
+        this.squeakNow(t, 1.25);
       } else if (code === 'o') {
-        this.tone(t, { type: 'sawtooth', freq: 160, freqEnd: 60, dur: 0.9, gain: 0.16, lowpass: 700 }); // dying groan
+        // heavy armored brute collapse + weapon clatter
+        this.noise(t + 0.12, { dur: 0.22, filter: 'lowpass', freq: 420, gain: 0.35 });
+        this.noise(t + 0.32, { dur: 0.12, filter: 'highpass', freq: 2600, gain: 0.14 });
       } else if (code === 'n') {
-        this.tone(t, { type: 'sawtooth', freq: 300, freqEnd: 80, dur: 1.4, gain: 0.1, lowpass: 1200 });
-        this.noise(t, { dur: 1.4, filter: 'bandpass', freq: 600, freqEnd: 120, q: 1, gain: 0.25, attack: 0.2 }); // the soul escapes
+        // dark soul escaping in a breathy swirl
+        this.noise(t, { dur: 1.25, filter: 'bandpass', freq: 780, freqEnd: 140, q: 1.8, gain: 0.26, attack: 0.18 });
+        this.tone(t + 0.05, { type: 'sine', freq: 220, freqEnd: 68, dur: 1.1, gain: 0.14, lowpass: 600 });
       } else if (code === 's') {
-        for (let i = 0; i < 16; i++) this.click(t + 0.1 + Math.random() * 0.6, rand(1500, 3800), rand(0.08, 0.2));
+        // tumbling pile of dry bones
+        for (let i = 0; i < 16; i++) {
+          this.noise(t + 0.08 + Math.random() * 0.58, { dur: 0.03, filter: 'bandpass', freq: rand(1100, 3200), q: 6.5, gain: rand(0.1, 0.24), attack: 0.002 });
+        }
       } else if (code === 'u') {
-        this.hissNow(t, 1.6);
-        this.tone(t + 0.2, { type: 'sawtooth', freq: 140, freqEnd: 60, dur: 0.6, gain: 0.08, lowpass: 600 }); // a gurgle
+        this.hissNow(t, 1.25);
+        this.noise(t + 0.2, { dur: 0.45, filter: 'bandpass', freq: 340, freqEnd: 140, q: 2.5, gain: 0.2 });
       } else if (code === 'w') {
-        this.groanNow(t, 2);
-        this.noise(t + 0.3, { dur: 1.4, filter: 'bandpass', freq: 500, freqEnd: 100, q: 1, gain: 0.22, attack: 0.3 }); // crumbles to dust
+        this.groanNow(t, 1.35);
+        this.noise(t + 0.25, { dur: 1.2, filter: 'bandpass', freq: 520, freqEnd: 110, q: 1.4, gain: 0.24, attack: 0.25 }); // crumbles to ash
       } else if (code === 'm') {
-        for (let i = 0; i < 8; i++) this.click(t + Math.random() * 0.4, rand(400, 1200), rand(0.15, 0.3)); // the lid splits
-        this.tone(t + 0.1, { type: 'sawtooth', freq: 90, freqEnd: 40, dur: 0.8, gain: 0.14, lowpass: 500 });
-      } else {
-        this.tone(t, { type: 'triangle', freq: 330, freqEnd: 120, dur: 0.7, gain: 0.12, lowpass: 900 });
+        for (let i = 0; i < 8; i++) this.click(t + Math.random() * 0.38, rand(420, 1250), rand(0.16, 0.32)); // splintering timber lid
+        this.noise(t + 0.1, { dur: 0.55, filter: 'bandpass', freq: 680, freqEnd: 180, q: 3, gain: 0.28 }); // wet collapse
+      } else if (code === 'F' || code === 'C') {
+        // steel plate/mail clatter on fall
+        this.noise(t + 0.22, { dur: 0.18, filter: 'highpass', freq: 2800, gain: 0.16 });
       }
-      // body hits the floor
-      this.tone(t + 0.55, { type: 'sine', freq: 110, freqEnd: 45, dur: 0.3, gain: 0.5 });
-      this.noise(t + 0.55, { dur: 0.2, filter: 'lowpass', freq: 600, gain: 0.35 });
+      // realistic body hits the stone floor
+      this.tone(t + 0.48, { type: 'sine', freq: 98, freqEnd: 38, dur: 0.28, gain: 0.48, lowpass: 240 });
+      this.noise(t + 0.48, { dur: 0.18, filter: 'lowpass', freq: 520, gain: 0.32 });
     });
   }
 
-  /** A monster's cry as it attacks: rat squeak, ghoul hiss, wight groan, mimic chomp, orc grunt. */
+  /** A monster's organic cry as it attacks (fallback for creatures without recorded clips). */
   voice(code) {
-    code = SOUND_ALIAS[code] ?? code; // a ghast sounds like a ghoul, a spider like a rat
-    if (code === 'P') code = 'F'; // a paladin clanks like a fighter
+    code = SOUND_ALIAS[code] ?? code;
+    if (code === 'P') code = 'F';
     this.play((t) => {
       if (code === 'r') this.squeakNow(t, 1);
       else if (code === 'u') this.hissNow(t, 1);
       else if (code === 'w') this.groanNow(t, 1);
-      else if (code === 'o') this.tone(t, { type: 'sawtooth', freq: 120, freqEnd: 150, dur: 0.3, gain: 0.12, attack: 0.03, lowpass: 900 });
-      else if (code === 'm') {
-        // jaws gape (a creak) and slam shut (two wet clacks)
-        this.tone(t, { type: 'sawtooth', freq: 70, freqEnd: 110, dur: 0.25, gain: 0.08, lowpass: 700 });
-        for (const d of [0.26, 0.31]) {
-          this.click(t + d, rand(500, 800), 0.35);
-          this.noise(t + d, { dur: 0.08, filter: 'lowpass', freq: 900, gain: 0.3 });
+      else if (code === 'o') {
+        this.noise(t, { dur: 0.24, filter: 'bandpass', freq: 340, freqEnd: 220, q: 2.2, gain: 0.28, attack: 0.03 });
+        this.tone(t, { type: 'triangle', freq: 112, freqEnd: 82, dur: 0.24, gain: 0.16, lowpass: 420 });
+      } else if (code === 'm') {
+        // wooden hinge creak + wet squelch + heavy jaw slam
+        this.noise(t, { dur: 0.22, filter: 'bandpass', freq: 380, freqEnd: 820, q: 4.5, gain: 0.22, attack: 0.03 });
+        for (const d of [0.24, 0.30]) {
+          this.click(t + d, rand(520, 860), 0.34);
+          this.noise(t + d, { dur: 0.09, filter: 'bandpass', freq: 740, freqEnd: 280, q: 2.2, gain: 0.3 });
         }
       }
     });
   }
 
-  /** Ghoul hiss: breathy noise through a narrow band, falling. */
+  /** Ghoul/feral hiss: dual vocal-tract breath bands + low guttural snarl undertone. */
   hissNow(t, len = 1) {
-    this.noise(t, { dur: 0.45 * len, filter: 'bandpass', freq: 4200, freqEnd: 2600, q: 2.5, gain: 0.22, attack: 0.03 });
-    this.noise(t, { dur: 0.3 * len, filter: 'highpass', freq: 6000, gain: 0.06, attack: 0.02 });
+    this.noise(t, { dur: 0.44 * len, filter: 'bandpass', freq: 3800, freqEnd: 2100, q: 2.4, gain: 0.22, attack: 0.03 });
+    this.noise(t + 0.02, { dur: 0.38 * len, filter: 'bandpass', freq: 1450, freqEnd: 880, q: 3.2, gain: 0.16, attack: 0.04 });
+    this.tone(t + 0.02, { type: 'triangle', freq: 132, freqEnd: 84, dur: 0.34 * len, gain: 0.11, attack: 0.05, lowpass: 460 });
   }
 
-  /** Wight groan: two low, detuned voices sliding down. */
+  /** Wight/undead tomb groan: formant-filtered chest resonance + hollow breath. */
   groanNow(t, len = 1) {
-    this.tone(t, { type: 'sawtooth', freq: 105, freqEnd: 75, dur: 0.6 * len, gain: 0.12, attack: 0.08, lowpass: 650 });
-    this.tone(t, { type: 'sawtooth', freq: 111, freqEnd: 78, dur: 0.6 * len, gain: 0.09, attack: 0.08, lowpass: 650 });
-    this.noise(t, { dur: 0.5 * len, filter: 'bandpass', freq: 420, q: 2, gain: 0.12, attack: 0.1 });
+    this.tone(t, { type: 'triangle', freq: 94, freqEnd: 62, dur: 0.62 * len, gain: 0.18, attack: 0.09, lowpass: 380 });
+    this.tone(t, { type: 'sawtooth', freq: 101, freqEnd: 66, dur: 0.62 * len, gain: 0.075, attack: 0.1, lowpass: 480 });
+    this.noise(t, { dur: 0.56 * len, filter: 'bandpass', freq: 420, freqEnd: 260, q: 2.6, gain: 0.16, attack: 0.1 });
+    this.noise(t + 0.05, { dur: 0.48 * len, filter: 'bandpass', freq: 980, freqEnd: 680, q: 3.4, gain: 0.08, attack: 0.12 });
   }
 
-  /** Rat squeak (attacks, hits, deaths). */
+  /** Rat / vermin chitter (organic rapid chirps + scurrying breath — no raw 8-bit square beeps). */
   squeak() {
     this.play((t) => this.squeakNow(t, 1));
   }
 
   squeakNow(t, len = 1) {
-    this.tone(t, { type: 'square', freq: rand(2600, 3400), freqEnd: rand(1800, 2400), dur: 0.09 * len, gain: 0.045, lowpass: 5000 });
-    this.tone(t + 0.1 * len, { type: 'square', freq: rand(2800, 3600), freqEnd: rand(1500, 2000), dur: 0.12 * len, gain: 0.04, lowpass: 5000 });
+    for (let i = 0; i < 3; i++) {
+      const at = t + i * 0.068 * len;
+      const start = rand(2100, 2900);
+      this.tone(at, { type: 'sine', freq: start, freqEnd: start * rand(0.62, 0.78), dur: 0.055 * len, gain: 0.09, attack: 0.005, lowpass: 3800 });
+      this.noise(at, { dur: 0.045 * len, filter: 'bandpass', freq: start * 1.1, q: 4.5, gain: 0.09, attack: 0.004 });
+    }
   }
 
   /** Orc war cry (Aggressive). */

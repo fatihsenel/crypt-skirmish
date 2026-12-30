@@ -33,6 +33,7 @@ import { consumePendingEventBoon } from './game/cryptEvents.js';
 import { getActiveNemesis, applyNemesisToFight, promoteNemesisFromFight, claimNemesisVengeance } from './game/nemesis.js';
 import { scoreDailyDungeon, recordDailyDungeonRun } from './game/dailyDungeon.js';
 import { mountVisualLookControl, visualLookEffects } from './ui/visualLook.js';
+import { mountAudioStudioControl } from './ui/audioStudio.js';
 import { createTrajectoryArc, createAoEDome, spawnSoulWisp } from './render/cinematicFx.js';
 import { SYNCHRO_BURSTS } from './game/synchro.js';
 import { WEATHERS } from './game/weather.js';
@@ -72,8 +73,8 @@ import { Coach, drillsDone, markDrill } from './ui/coach.js';
 import { levelOf, newEndless, nextFloor, afterFloor, loadEndless, saveBestFloor, clearEndless, ENDLESS_KEY } from './game/endless.js';
 import { meet, metBefore, slay, slayElite } from './game/bestiary.js';
 import { TEMPLATES, PATH_CLASSES, classOf } from './game/units.js';
-import { sfx } from './audio/sfx.js';
-import { music, selectCombatMood } from './audio/music.js';
+import { sfx, acousticsForRoom } from './audio/sfx.js';
+import { music, selectCombatMood, themeForRoom } from './audio/music.js';
 import { loadSettings, saveSettings, SPEEDS } from './game/settings.js';
 import { SettingsPanel } from './ui/settings.js';
 import { mountSaveBackup, mountFullscreen, mountItchNote } from './ui/screenTools.js';
@@ -1894,6 +1895,8 @@ const applyGlow = () => {
 stage.setEffects({ glow: glowOn(), ...visualLookEffects() }); // (the board, made later, takes its reflections from glowOn)
 mountSaveBackup(); // the settings' Saves: back up and load
 mountVisualLookControl(() => applyGlow());
+sfx.setSpatializer((pos) => stage.projectPan(pos));
+const audioStudio = mountAudioStudioControl({ onUnlock: unlockAudio });
 new SettingsPanel(settings, (key, value) => {
   settings[key] = value;
   saveSettings(settings);
@@ -1935,12 +1938,26 @@ helpBox.addEventListener('toggle', () => {
   }
 });
 
-/** What the music should be doing right now (polled; music.setMood ignores repeats). */
+/** What the music, theme & room acoustics should be doing right now (polled; ignores repeats). */
 function currentMood() {
   if (!game || camp.open || game.over === 'defeat') return 'calm';
   return selectCombatMood(game, Boolean(NODES[nodeId]?.boss || activeRaid));
 }
-setInterval(() => music.setMood(currentMood()), 400);
+function syncSoundscape() {
+  const ctx = {
+    campOpen: !game || camp.open,
+    nodeId: nodeId ?? '',
+    act: actFor(nodeId ?? ''),
+    isBoss: Boolean(NODES[nodeId]?.boss || activeRaid),
+  };
+  const prevAc = sfx.activeAcoustics();
+  const prevTh = music.activeTheme().id;
+  sfx.setAcoustics(acousticsForRoom(ctx));
+  music.setTheme(themeForRoom(ctx));
+  music.setMood(currentMood());
+  if (sfx.activeAcoustics() !== prevAc || music.activeTheme().id !== prevTh) audioStudio?.refresh();
+}
+setInterval(syncSoundscape, 400);
 
 let game;
 let board;
@@ -2313,6 +2330,8 @@ function startFight(resume, watch = null) {
           if (!res.ok) return;
           const meta = SYNCHRO_BURSTS[id];
           sfx.pactSeal();
+          music.stinger('duo');
+          voices.bark(game.current, 'cast');
           stage.punch(1.3, 460);
           stage.hitStop(75);
           import('./render/cinematicFx.js').then((fx) => {
@@ -2701,6 +2720,7 @@ function startFight(resume, watch = null) {
     hud.log(`<span class="monsters" data-unit="${r.unit.id}">${r.unit.name}</span> shifts into phase two: “${r.line}”`, 'sys');
     hud.toast(`${r.unit.name}: “${r.line}”`, 'news');
     sfx.elite();
+    music.stinger('phase2');
     stage.shake(0.28, 420);
     stage.punch(0.9, 480);
     stage.hitStop(70);
@@ -2967,7 +2987,8 @@ function startFight(resume, watch = null) {
     if (!unseen(r.unit)) view(r.unit)?.updateStatus();
   });
   game.on('stagger', (r) => {
-    sfx.formationBreak();
+    sfx.at(r.unit, () => sfx.formationBreak());
+    music.stinger('stagger');
     stage.punch(1.15, 420);
     stage.hitStop(70);
     hud.log(`⚡ <b>STAGGER BREAK!</b> <span class="monsters" data-unit="${r.unit.id}">${r.unit.name}</span> is exposed (+50% damage & skips next turn, +15% Momentum)!`, 'crit');
@@ -3518,7 +3539,9 @@ function triggerActiveDuo() {
   const { pair, tech, partner } = duos[0];
   const res = executeDuoUltimate(game, u, partner, pair);
   if (!res.ok) { hud.toast(res.reason); return; }
-  sfx.pactSeal();
+  sfx.at(u, () => sfx.pactSeal());
+  music.stinger('duo');
+  voices.bark(u, 'cast');
   stage.punch(1.35, 480);
   stage.hitStop(80);
   import('./render/cinematicFx.js').then((fx) => {
@@ -3697,7 +3720,7 @@ async function checkGameOver() {
   if (game !== g) return true;
   if (training) { // the yard settles nothing: the coach says the last word
     const won = game.over === 'victory';
-    if (won) sfx.victory(); else sfx.defeat();
+    if (won) { sfx.victory(); music.stinger('victory'); } else { sfx.defeat(); music.stinger('defeat'); }
     const drill = training.drill;
     track(...lessonEvent(drill ? `drill-${drill}` : 'win', won ? 'won' : 'lost'));
     if (won && drill) markDrill(drill);
@@ -3707,7 +3730,7 @@ async function checkGameOver() {
   }
   if (gauntlet) {
     const won = game.over === 'victory';
-    if (won) sfx.victory(); else sfx.defeat();
+    if (won) { sfx.victory(); music.stinger('victory'); } else { sfx.defeat(); music.stinger('defeat'); }
     hud.renderActionBar(game, { selected: null, busy: false });
     const [gt, ui] = await Promise.all([import('./game/gauntlet.js'), import('./ui/gauntlet.js')]);
     const heroes = game.units.filter((u) => u.team === 'heroes' && !u.servant);
@@ -3854,8 +3877,8 @@ async function checkGameOver() {
     recordDailyDungeonRun(runResult);
     activeDailyDungeon = null;
     import('./ui/synchro.js').then((m) => m.updateMomentumHud(null)).catch(() => {});
-    if (won) { sfx.victory(); grantRuneshards(30); grantSeasonXp(150); }
-    else sfx.defeat();
+    if (won) { sfx.victory(); music.stinger('victory'); grantRuneshards(30); grantSeasonXp(150); }
+    else { sfx.defeat(); music.stinger('defeat'); }
     openDailyDungeonModal(null, runResult);
     return true;
   }
@@ -3944,6 +3967,7 @@ async function checkGameOver() {
   hud.renderActionBar(game, { selected: null, busy: false });
   if (game.over === 'victory') {
     sfx.victory();
+    music.stinger('victory');
     stage.startVictoryOrbit?.();
     if (end.final) bannerSkull('laugh');
     if (!end.final) {
@@ -3952,6 +3976,7 @@ async function checkGameOver() {
     }
   } else {
     sfx.defeat();
+    music.stinger('defeat');
     bannerSkull('chatter');
   }
   hud.banner(game.over, end.banner);

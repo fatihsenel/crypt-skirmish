@@ -522,7 +522,7 @@ export class UnitView {
       }
       this.fadeMeshes(full * Math.min(1, 2 - 2 * t)); // gone over the second half
     }, linear);
-    if (!still) sfx.step(this.unit.code);
+    if (!still) sfx.at(this.group.position, () => sfx.step(this.unit.code));
     await wait(still ? 120 : 220 * pace);
     if (back) this.figure.rotation.y = Math.atan2(-back.dx, -back.dz); // coming off the steps
     this.group.position.set(to.x + (still || !back ? 0 : back.dx * span), still || !back ? 0 : height(back), to.z + (still || !back ? 0 : back.dz * span));
@@ -1031,7 +1031,7 @@ export class UnitView {
       const from = this.group.position.clone();
       const to = new THREE.Vector3(path[i].x, 0, path[i].z);
       this.faceTowards(to.x, to.z);
-      sfx.step(this.unit.code);
+      sfx.at(this.group.position, () => sfx.step(this.unit.code));
       onStep?.(path[i - 1], path[i]);
       const ms = from.distanceTo(to) > 1.1 ? 270 : 210; // diagonals take a bit longer
       const y0 = this.raise.position.y;
@@ -1142,7 +1142,7 @@ export class UnitView {
    */
   cry(kind) {
     if (!this.group.visible) return;
-    if (!voices.bark(this.unit, kind) && kind === 'attack') sfx.voice(this.unit.code);
+    if (!voices.bark(this.unit, kind) && kind === 'attack') sfx.at(this.group.position, () => sfx.voice(this.unit.code));
   }
 
   /** Melee: wind up overhead, step in and strike, recover. */
@@ -1152,7 +1152,7 @@ export class UnitView {
     await this.turnTowards(target.x, target.z);
     if (this.rig) {
       const { hit, done } = this.rig.play('melee', { at: 0.45, speed: 1.15 });
-      wait(180).then(() => sfx.whoosh(this.unit.code === 'F' || this.unit.code === 'P'));
+      wait(180).then(() => sfx.at(this.group.position, () => sfx.whoosh(this.unit.code === 'F' || this.unit.code === 'P')));
       // A weapon in hand leaves its own trail through the clip; bare claws the plain arc.
       const cut = this.rig.blade && this.group.visible ? weaponTrail(this.stage.scene, this.rig.blade, { crit, color }) : null;
       if (!cut) wait(150).then(() => this.trail(target, crit));
@@ -1172,7 +1172,7 @@ export class UnitView {
       armR.rotation.x = lerp(startR, -2.9, t);
       armL.rotation.x = lerp(rest.armL, rest.armL - 0.3, t);
     }, easeOut);
-    sfx.whoosh(this.unit.code === 'F' || this.unit.code === 'P');
+    sfx.at(this.group.position, () => sfx.whoosh(this.unit.code === 'F' || this.unit.code === 'P'));
     this.trail(target, crit);
     await tween(120, (t) => {
       armR.rotation.x = lerp(-2.9, -0.25, t);
@@ -1224,14 +1224,14 @@ export class UnitView {
     }
     if (this.rig) {
       const spell = SPELL_BOLTS.includes(kind);
-      if (kind === 'fire' || kind === 'eldritch') sfx.cast();
-      if (kind === 'necro') sfx.necro();
+      if (kind === 'fire' || kind === 'eldritch') sfx.at(this.group.position, () => sfx.cast());
+      if (kind === 'necro') sfx.at(this.group.position, () => sfx.necro());
       if (kind === 'arrow') this.rig.drawRanged(true);
       const { hit, done } = this.rig.play(spell ? 'spell' : kind === 'web' ? 'melee' : kind, { at: 0.45 });
       await hit;
       if (spell) this.model.flare?.();
-      if (kind === 'arrow') sfx.bow();
-      if (kind === 'javelin') sfx.whoosh(true);
+      if (kind === 'arrow') sfx.at(this.group.position, () => sfx.bow());
+      if (kind === 'javelin') sfx.at(this.group.position, () => sfx.whoosh(true));
       await release();
       onImpact?.();
       await done;
@@ -1245,16 +1245,16 @@ export class UnitView {
     const poseL = kind === 'arrow' ? -1.6 : spell ? -0.9 : rest.armL;
     const r0 = armR.rotation.x;
     const l0 = armL.rotation.x;
-    if (kind === 'fire' || kind === 'eldritch') sfx.cast();
-    if (kind === 'necro') sfx.necro();
+    if (kind === 'fire' || kind === 'eldritch') sfx.at(this.group.position, () => sfx.cast());
+    if (kind === 'necro') sfx.at(this.group.position, () => sfx.necro());
     await tween(220, (t) => {
       armR.rotation.x = lerp(r0, poseR, t);
       armL.rotation.x = lerp(l0, poseL, t);
     }, easeOut);
     if (spell) this.model.flare?.();
-    if (kind === 'arrow') sfx.bow();
+    if (kind === 'arrow') sfx.at(this.group.position, () => sfx.bow());
     if (kind === 'javelin') {
-      sfx.whoosh(true);
+      sfx.at(this.group.position, () => sfx.whoosh(true));
       await tween(90, (t) => { armR.rotation.x = lerp(-2.8, -1.0, t); }, easeIn);
     }
     await release();

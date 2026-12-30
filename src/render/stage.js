@@ -486,8 +486,15 @@ export function createStage(container, { width, height }) {
   };
   /** The diagonal the camera stands on: { x: ±1, z: ±1 } (view.js). */
   const view = () => viewOf(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+  /** Project a world `{ x, z }` point through the isometric camera to stereo pan `-0.85..+0.85`. */
+  const panVec = new THREE.Vector3();
+  const projectPan = (pos) => {
+    if (!pos || typeof pos.x !== 'number' || typeof pos.z !== 'number') return 0;
+    panVec.set(pos.x, 0.8, pos.z).project(camera);
+    return Number.isFinite(panVec.x) ? Math.max(-0.85, Math.min(0.85, panVec.x * 0.9)) : 0;
+  };
 
-  return { scene, camera, renderer, controls, tickers, shake, hitStop, fit, setInsets, perf, render, setEffects, setMood, setBackdrop, refresh, warp, punch, turn, finishTurn, turnHome, startVictoryOrbit, stopVictoryOrbit, view, dom: renderer.domElement };
+  return { scene, camera, renderer, controls, tickers, shake, hitStop, fit, setInsets, perf, render, setEffects, setMood, setBackdrop, refresh, warp, punch, turn, finishTurn, turnHome, startVictoryOrbit, stopVictoryOrbit, view, projectPan, dom: renderer.domElement };
 }
 
 /**
