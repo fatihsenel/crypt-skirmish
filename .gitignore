@@ -1,6 +1,10 @@
 node_modules
+desktop/node_modules
 dist
 dist-itch
+dist-steam
+dist-steam-demo
+release
 crypt-skirmish-itch.zip
 .DS_Store
 *.log

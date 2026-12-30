@@ -529,3 +529,61 @@ body:has(#banner:not([hidden])) :is(#map-toggle, #action-cam-toggle, #ping-toggl
   display: none;
 }
 #settings { z-index: 35; }
+
+/* Steam Deck Verified Controller Prompt Bar & Focus Rings (only visible when body.pad is active; 0 bytes on title) */
+#pad-prompts.pad-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  z-index: 45;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: rgba(12, 11, 20, 0.92);
+  border: 1px solid rgba(240, 207, 123, 0.36);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  font-size: 11.5px;
+  color: #efe3c8;
+}
+#pad-prompts[hidden] { display: none; }
+.pad-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.pad-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #0d0b10;
+}
+.pad-a { background: #4ade80; }
+.pad-b { background: #f87171; }
+.pad-x { background: #60a5fa; }
+.pad-y { background: #facc15; }
+.pad-bumper {
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #f6e7c4;
+}
+body.pad :focus-visible {
+  outline: 2.5px solid #60c8ff !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(96, 200, 255, 0.28) !important;
+}

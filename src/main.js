@@ -35,6 +35,10 @@ import { getActiveNemesis, applyNemesisToFight, promoteNemesisFromFight, claimNe
 import { scoreDailyDungeon, recordDailyDungeonRun } from './game/dailyDungeon.js';
 import { mountVisualLookControl, visualLookEffects } from './ui/visualLook.js';
 import { mountAudioStudioControl } from './ui/audioStudio.js';
+import { mountDesktopShell } from './ui/desktopShell.js';
+import { mountControllerPrompts } from './ui/controllerPrompts.js';
+import { steamBridge } from './steam/bridge.js';
+import { isSteamDemo, isDemoRoomLocked, DEMO_GAUNTLET_MAX_ROOMS } from './game/steamDemo.js';
 import { createTrajectoryArc, createAoEDome, spawnSoulWisp } from './render/cinematicFx.js';
 import { SYNCHRO_BURSTS } from './game/synchro.js';
 import { WEATHERS } from './game/weather.js';
@@ -1614,6 +1618,8 @@ function backToTitle() {
 
 function showCamp(report) {
   syncTacticalDock(true);
+  steamBridge.syncAchievements(loadAchievements());
+  if (steamBridge.available) steamBridge.syncCloudSave();
   const fromFight = !$banner.hidden;
   const lost = fromFight && game?.over === 'defeat';
   if (fromFight) pageTurn('camp'); // from a fight's end, a page turns in over it
@@ -1622,6 +1628,13 @@ function showCamp(report) {
   $banner.hidden = true;
   stage.dom.classList.remove('inked'); // the fight's map stays on its board, not behind the camp
   camp.arrive(campaign, report);
+  if (isSteamDemo()) {
+    import('./ui/demoWishlist.js').then(({ mountDemoCampPill, openDemoWishlistModal }) => {
+      mountDemoCampPill({
+        onClick: (btn) => openDemoWishlistModal({ opener: btn, reason: 'banner' }),
+      });
+    }).catch(() => {});
+  }
   showHearth();
   // After a defeat the party sits slumped over a low fire, until a fight is won or a run is opened.
   if (fromFight || !report) hearth?.then((h) => h?.mood(lost ? 'defeat' : null));
@@ -1641,6 +1654,15 @@ function showHearth() {
 
 function enterRoom(id) {
   sfx.ui();
+  if (isSteamDemo() && isDemoRoomLocked(id)) {
+    const base = id.includes(':') ? id.split(':')[0] : id;
+    const node = NODES[base];
+    const roomName = node?.name || LEVELS.find((l) => l.id === node?.level)?.name || (id === 'deep' ? 'The Endless Crypt' : base);
+    import('./ui/demoWishlist.js').then(({ openDemoWishlistModal }) => {
+      openDemoWishlistModal({ reason: 'locked-room', roomName });
+    }).catch(() => {});
+    return;
+  }
   // The Endless Crypt's next floor.
   if (id === 'deep') {
     if (!campaign?.endless) return;
@@ -1917,6 +1939,16 @@ mountSaveBackup(); // the settings' Saves: back up and load
 mountVisualLookControl(() => applyGlow());
 sfx.setSpatializer((pos) => stage.projectPan(pos));
 const audioStudio = mountAudioStudioControl({ onUnlock: unlockAudio });
+mountDesktopShell({ onToast: (msg) => hud.toast(msg, 'news') });
+mountControllerPrompts();
+steamBridge.hydrateFromCloud().catch(() => {});
+steamBridge.syncAchievements(loadAchievements()).catch(() => {});
+steamBridge.status().then((st) => {
+  if (st?.isSteamDeck) {
+    document.body.classList.add('pad');
+    window.dispatchEvent(new CustomEvent('crypt:padchange', { detail: { pad: true } }));
+  }
+}).catch(() => {});
 new SettingsPanel(settings, (key, value) => {
   settings[key] = value;
   saveSettings(settings);
@@ -1975,6 +2007,15 @@ function syncSoundscape() {
   sfx.setAcoustics(acousticsForRoom(ctx));
   music.setTheme(themeForRoom(ctx));
   music.setMood(currentMood());
+  steamBridge.setRichPresence({
+    campOpen: ctx.campOpen,
+    roomName: levelFor(nodeId)?.name ?? '',
+    round: game?.round ?? 1,
+    partyLevel: campaign?.party?.F?.level ?? 1,
+    isBoss: ctx.isBoss,
+    phase2: Boolean(game?.living?.('monsters')?.some((m) => m.phased)),
+    gauntlet: gauntlet ? { room: (gauntlet.cleared ?? 0) + 1, total: gauntlet.total ?? 5 } : null,
+  });
   if (sfx.activeAcoustics() !== prevAc || music.activeTheme().id !== prevTh) audioStudio?.refresh();
 }
 setInterval(syncSoundscape, 400);
@@ -3799,6 +3840,15 @@ async function checkGameOver() {
       grantRuneshards(15);
       grantSeasonXp(40);
     }
+    if (gauntlet.phase === 'draft' && isSteamDemo() && gauntlet.cleared >= DEMO_GAUNTLET_MAX_ROOMS) {
+      gt.clearGauntlet();
+      ui.updateGauntletHud(null);
+      gauntlet = null;
+      import('./ui/demoWishlist.js').then(({ openDemoWishlistModal }) => {
+        openDemoWishlistModal({ reason: 'gauntlet-cap' });
+      }).catch(() => {});
+      return true;
+    }
     if (gauntlet.phase === 'draft') {
       gt.saveGauntlet(gauntlet);
       ui.updateGauntletHud(gauntlet);
@@ -4051,6 +4101,19 @@ async function checkGameOver() {
     if (hl && statsEl) {
       statsEl.hidden = false;
       statsEl.insertAdjacentHTML('afterbegin', hl);
+    }
+    if (isSteamDemo() && nodeId === 'sanctum' && statsEl) {
+      statsEl.hidden = false;
+      const demoBanner = document.createElement('div');
+      demoBanner.style.cssText = 'margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(23,56,86,0.72);border:1px solid rgba(102,192,244,0.5);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:#e6f5ff';
+      demoBanner.innerHTML = '<span><strong>Act I Demo Cleared!</strong> Carry your warband into Acts II–VI in the full release.</span>'
+        + '<button type="button" id="demo-act1-wishlist" style="padding:6px 12px;border-radius:8px;border:1px solid rgba(102,192,244,0.75);background:linear-gradient(135deg,#1b5c8c,#2d87c8);color:#fff;font-weight:700;cursor:pointer">★ Wishlist on Steam</button>';
+      statsEl.appendChild(demoBanner);
+      demoBanner.querySelector('#demo-act1-wishlist')?.addEventListener('click', (ev) => {
+        import('./ui/demoWishlist.js').then(({ openDemoWishlistModal }) => {
+          openDemoWishlistModal({ opener: ev.currentTarget, reason: 'act1-complete' });
+        }).catch(() => {});
+      });
     }
   }
   {

@@ -1,0 +1,114 @@
+name: Build & Deploy to Steam (SteamPipe)
+
+# Multi-OS desktop build (Windows, macOS, Linux / Steam Deck) using Electron Builder,
+# followed by an automated SteamPipe depot upload when Steamworks secrets are configured.
+# Required secrets for live upload:
+#   STEAM_USERNAME, STEAM_CONFIG_VDF (base64), STEAM_APP_ID,
+#   STEAM_WIN_DEPOT_ID, STEAM_MAC_DEPOT_ID, STEAM_LINUX_DEPOT_ID
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'SteamPipe branch to set live (beta or default)'
+        required: true
+        default: 'beta'
+        type: choice
+        options:
+          - beta
+          - default
+      demo:
+        description: 'Build Steam Next Fest Demo (VITE_DEMO=1)'
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-desktop:
+    name: Build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+            artifact: depot-linux
+            out_dir: release/linux-unpacked
+          - os: windows-latest
+            platform: win
+            artifact: depot-win
+            out_dir: release/win-unpacked
+          - os: macos-latest
+            platform: mac
+            artifact: depot-mac
+            out_dir: release/mac-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install web dependencies
+        run: npm ci
+      - name: Build Steam web bundle
+        run: |
+          if [ "${{ inputs.demo }}" = "true" ]; then
+            npm run build:steam-demo
+            rm -rf dist-steam && mv dist-steam-demo dist-steam
+          else
+            npm run build:steam
+          fi
+        shell: bash
+      - name: Install Electron desktop dependencies
+        run: npm run desktop:setup
+      - name: Package unpacked SteamPipe depot
+        run: npm --prefix desktop run pack
+      - name: Upload depot artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.out_dir }}
+          retention-days: 7
+
+  deploy-steam:
+    name: Push Depots via SteamPipe
+    needs: build-desktop
+    runs-on: ubuntu-latest
+    env:
+      STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
+      STEAM_CONFIG_VDF: ${{ secrets.STEAM_CONFIG_VDF }}
+      STEAM_APP_ID: ${{ secrets.STEAM_APP_ID }}
+    steps:
+      - name: Check Steamworks secrets
+        id: ready
+        run: |
+          if [ -z "$STEAM_USERNAME" ] || [ -z "$STEAM_CONFIG_VDF" ] || [ -z "$STEAM_APP_ID" ]; then
+            echo "::notice::Steam secrets (STEAM_USERNAME, STEAM_CONFIG_VDF, STEAM_APP_ID) not configured: desktop builds succeeded as artifacts; skipping SteamPipe upload."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.ready.outputs.go == 'true'
+        with:
+          path: depots
+      - name: Deploy to SteamPipe
+        if: steps.ready.outputs.go == 'true'
+        uses: game-ci/steam-deploy@v3
+        with:
+          username: ${{ secrets.STEAM_USERNAME }}
+          configVdf: ${{ secrets.STEAM_CONFIG_VDF }}
+          appId: ${{ secrets.STEAM_APP_ID }}
+          buildDescription: 'Crypt Skirmish ${{ github.ref_name }} (${{ github.sha }})'
+          rootPath: depots
+          depot1Path: depot-win
+          depot2Path: depot-mac
+          depot3Path: depot-linux
+          releaseBranch: ${{ inputs.branch || 'beta' }}
