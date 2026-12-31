@@ -791,7 +791,8 @@ The music and effects are generated in the browser; only the voices are recordin
 - Voices: heroes grunt as they strike, cry out when hurt and when they fall, a man's or a
   woman's voice pitched to each class. Orcs and goblins growl and yap, the wolves bark and
   howl, the dragons roar and the undead rasp; ghosts, spiders and skeletons keep their
-  generated moans, chitters and rattles.
+  generated moans, chitters and rattles. The heroes also call out a line as their turn starts,
+  as they cast and on a critical hit; that speech is AI-generated.
 - Sound starts with your first tap or key press, with a low toll. On an iPhone it plays in
   silent mode too, like a video does (iOS 17 and later); the Sound button mutes it.
 - It goes quiet while the game is in the background (another tab or app, a locked screen) and
@@ -1377,7 +1378,8 @@ an open title offers it.
 - **Dungeon tiles and props:** KayKit Dungeon Remastered by Kay Lousberg, CC0.
 - **Voices:** "Hurt / Death sound effect for character" (Badre-Eddine), "Female Hurt Grunts & Groans"
   (Nocturnal_Vanguard), "80 CC0 creature SFX" (rubberduck) and "Monster Sound Pack, Volume 1"
-  (Ogrebane), all on OpenGameArt, CC0; cut and recompressed in `public/sounds/voices`.
+  (Ogrebane), all on OpenGameArt, CC0; cut and recompressed in `public/sounds/voices`. The
+  heroes' spoken lines are AI-generated with ElevenLabs through fal.ai (`npm run hero-voices`).
 - **Logo and icons:** the flat emblem and the favicon are drawn for the game as SVG. The
   lettering uses Cinzel from Google Fonts. The title's 3D skull is "Human Skull" by CDmir on
   OpenGameArt, CC0, converted to glTF; the doorway, sword and staff around it are built in code. The app icons,
