@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { MONSTERS, BESTIARY_KEY, parseBestiary, loadBestiary, meet, parseSlain, loadSlain, slay, slainTotal, unread, markRead, roomMonsters, onEveryPath, metBefore, HURT_KEY, parseHurt, loadHurt, addBlows, recordBlows, deadliest, parseElitesSlain, loadElitesSlain, slayElite } from '../src/game/bestiary.js';
+import { existsSync, readdirSync } from 'node:fs';
+import { plateId } from '../src/ui/plateId.js';
 import { LORE } from '../src/ui/bestiary.js';
 import { unitCard, OUT_OF_FIGHT } from '../src/ui/unitCard.js';
 import { createUnit } from '../src/game/units.js';
@@ -24,6 +26,14 @@ describe('the bestiary', () => {
       expect(card).toContain('AC');
       expect(card).not.toMatch(/NaN|undefined/);
     }
+  });
+
+  it('has a drawing and a head for the index for every kind, and none left over', () => {
+    const dir = new URL('../public/bestiary/', import.meta.url);
+    const files = MONSTERS.flatMap((code) => [`${plateId(code)}.webp`, `${plateId(code)}-s.webp`]);
+    expect(new Set(files).size).toBe(MONSTERS.length * 2);
+    for (const f of files) expect(existsSync(new URL(f, dir)), `${f}: npm run bestiary-plates`).toBe(true);
+    expect(readdirSync(dir).filter((f) => f.endsWith('.webp')).sort()).toEqual(files.sort());
   });
 
   it('gives a Bone Servant a monster’s card, not a hero’s level', () => {

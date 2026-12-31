@@ -35,10 +35,12 @@ function attackLine(game, u, a) {
   return `<li><b>${esc(a.name)}</b> ${signed(game.toHitBonus(u, a))} · ${esc(dmg)} · ${reach}${esc(rider)}${esc(charge)}${esc(throws)}${recharge}</li>`;
 }
 
+/** What a unit is, in a line: its class and level, or its kind, challenge rating and if it's undead. */
+export const kindOf = (u) => (u.team === 'heroes' && !u.servant ? `${u.cls} · Level ${u.level}`
+  : `${u.cls}${u.cr !== undefined ? ` · CR ${CR[u.cr] ?? u.cr}` : ''}${u.undead ? ' · Undead' : ''}`);
+
 /** The card's HTML. `game` gives the numbers: a live Game, or OUT_OF_FIGHT. */
 export function unitCard(game, u) {
-  const kind = u.team === 'heroes' && !u.servant ? `${u.cls} · Level ${u.level}`
-    : `${u.cls}${u.cr !== undefined ? ` · CR ${CR[u.cr] ?? u.cr}` : ''}${u.undead ? ' · Undead' : ''}`;
   const acParts = [
     u.shielded && '+5 Shield',
     u.faithFrom && '+2 Faith',
@@ -79,8 +81,8 @@ export function unitCard(game, u) {
     ...(u.items ?? []).map((i) => ITEMS[i].name),
   ];
   const tac = tacticsFor(u);
-  return `<div class="tip-head"><b class="${u.team}">${esc(u.name)}</b><small>${esc(kind)}</small></div>
-    ${chips.length ? `<div class="tip-chips">${chips.map((c) => `<span>${esc(c)}</span>`).join('')}${tac ? tac.badges.map((b) => `<span style="border-color:#e6c15c66;color:#f6dc8d">${esc(b)}</span>`).join('') : ''}</div>` : ''}
+  return `<div class="tip-head"><b class="${u.team}">${esc(u.name)}</b><small>${esc(kindOf(u))}</small></div>
+    ${chips.length ? `<div class="tip-chips">${chips.map((c) => `<span>${esc(c)}</span>`).join('')}${tac ? tac.badges.map((b) => `<span class="tac">${esc(b)}</span>`).join('') : ''}</div>` : ''}
     ${status.map((t) => `<p class="tip-note">${esc(t)}</p>`).join('')}
     ${conds.length || u.marked ? `<ul class="tip-list tip-conds">${u.marked ? `<li><b>${esc(SPELLS[markOf(u)].name)}</b> <span>${esc(SPELLS[markOf(u)].desc)}</span></li>` : ''}${conds.map((c) => {
       const [name, ...rest] = (CONDITION_INFO[c] ?? cap(c)).split(': ');
@@ -90,7 +92,7 @@ export function unitCard(game, u) {
     }).join('')}</ul>` : ''}
     ${attacks.length ? `<ul class="tip-list">${attacks.map((a) => attackLine(game, u, a)).join('')}</ul>` : ''}
     ${traits.map((t) => `<p>${esc(t)}</p>`).join('')}
-    ${tac ? `<p class="tip-note" style="color:#d8c493"><b>Counter:</b> ${esc(tac.tip)}</p>` : ''}
+    ${tac ? `<p class="tip-note counter"><b>Counter:</b> ${esc(tac.tip)}</p>` : ''}
     ${tags.length ? `<p class="tip-note">${esc(tags.join(' · '))}</p>` : ''}`;
 }
 

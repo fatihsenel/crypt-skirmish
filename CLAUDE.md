@@ -26,6 +26,8 @@ npm run narrator       # read the camp scenes' words aloud (as above, `-- --list
                        # after changing the words of a scene, stop, rest, choice or ending
 npm run scene-art      # make the camp scenes' pictures again (fal.ai, needs FAL_KEY and ffmpeg;
                        # -- <id> for one, -- --list shows the words), after adding a scene, stop or rest
+npm run bestiary-plates # draw the monsters for the bestiary from their 3D figures (needs Chrome; -- goblin for one),
+                       # after adding a monster or changing its model or colours
 npm run boss-models    # the bosses' and some monsters' own figures (fal.ai, needs FAL_KEY; -- tharok --paint
                        # paints his picture again, --mesh makes him from it, about $0.80; -- tharok alone fits
                        # the kept raw mesh in .boss-models/ to its rig again, after changing the fit)
@@ -562,7 +564,7 @@ server on 5173.
   through `stage.render()` and reads the canvas back. Monster turns wait for it (`whileAway`), and leaving restores the camera
   and frustum exactly.
 - `src/ui/` is plain HTML overlays. Styles are in `src/styles/` (one file per part of the screen, imported in cascade order by
-  `src/style.css`; the panels loaded later, `banner`, `shop`, `town`, `coop`, `speechBubble`, `campMap`, `flourish` and `losses`, are
+  `src/style.css`; the panels loaded later, `banner`, `bestiary`, `shop`, `town`, `coop`, `speechBubble`, `campMap`, `flourish` and `losses`, are
   there too but imported by their own scripts, off the title's budget), markup in `index.html`.
   The camp redraws itself on every change; `show` in `camp.js` puts focus back on the same
   control (`focusKey`), and `arrive` focuses the way on and announces the room's results.
@@ -573,6 +575,10 @@ server on 5173.
   (`data-text` on `<html>`), so cards placed by script divide by the element's zoom; the
   board's labels scale their type by `--t` instead, since zoom would move them. Copying text
   goes through `copyText` (`ui/copyBox.js`), which falls back to a panel with it selected.
+- The bestiary (`ui/bestiary.js`, `styles/bestiary.css`) is a book: an index of heads (a strip on a
+  phone) and one page at a time (`turnTo`), its leaf the creature's drawing, name and lore, then
+  `unitCard`. The drawings are `public/bestiary/<id>.webp` and `<id>-s.webp` (`plateId`), see-through
+  ink and wash made from the figures by `scripts/bestiary-plates.page.js`, so no 3D runs there.
 - Settings and progress live in localStorage under `crypt-skirmish:*` keys (and the campaign
   under `crypt-skirmish.save`; Settings › Saves writes all of them but `loss-key` to a backup
   file and loads one back, `backup.js` and `mountSaveBackup` in `ui/screenTools.js`; a new key
@@ -585,7 +591,7 @@ server on 5173.
 - **Monster:** stat block in `game/units.js` (a free letter: the map reads every letter as a
   unit, and `m` is the mimic), model in `render/modelSpecs.js` (and a fallback builder in
   `render/models.js`), an icon in `ui/icons.js`, lore in `ui/bestiary.js` (its count is in
-  the `scholar` achievement), a sound alias in `audio/sfx.js` (and `MONSTER_VOICE` in
+  the `scholar` achievement), its drawing (`npm run bestiary-plates -- <id>`, `tests/bestiary.test.js` checks), a sound alias in `audio/sfx.js` (and `MONSTER_VOICE` in
   `audio/voices.js` if it shouts or growls), and lines in `speech.js` if it
   talks. Monster abilities are template fields that `combat.js` reads (`rider`, `charge`, `lurks`,
   `recklessBrute`, `rises`), never changes to `ai.js`.
