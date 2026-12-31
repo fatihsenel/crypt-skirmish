@@ -23,6 +23,7 @@
     "test": "vitest run",
     "sim": "node scripts/sim.js",
     "touch-check": "node scripts/touch-check.mjs",
+    "logo": "node scripts/logo.mjs",
     "stills": "vite build && node scripts/stills.mjs",
     "hero-voices": "node scripts/hero-voices.mjs",
     "battle-lines": "node scripts/battle-lines.mjs",

@@ -348,8 +348,7 @@ function renderAchievementBadge(ach, index, locked) {
 
 /**
  * Compose a stylish 512×512 macOS/Steam RGBA app icon with transparent squircle corners,
- * deep twilight-ember radial lighting, beveled antique-gold rim, and the cleanly extracted
- * Crypt Skirmish skull-and-archway crest centered inside (no flat black square backdrop).
+ * the necromancer's face from public/icon-512.png and a beveled antique-gold rim.
  */
 function buildStylishAppIcon(srcIcon) {
   const size = 512;
@@ -385,44 +384,10 @@ function buildStylishAppIcon(srcIcon) {
       // Smooth anti-aliased squircle edge alpha
       const shapeAlpha = d < -0.008 ? 1 : Math.max(0, Math.min(1, (0.012 - d) / 0.02));
 
-      // Rich twilight-indigo to warm torchlight-ember interior gradient
-      const rad = Math.hypot(nx * 0.92, (ny - 0.04) * 0.96);
-      const ember = Math.max(0, 1 - rad * 1.12);
-      const topSheen = Math.max(0, (-ny * 0.7 - nx * 0.25 + 0.35) * 0.35);
-      let cr = 22 + 30 * (1 - Math.min(1, rad)) + 74 * ember * ember + 22 * topSheen;
-      let cg = 20 + 24 * (1 - Math.min(1, rad)) + 44 * ember * ember + 18 * topSheen;
-      let cb = 42 + 36 * (1 - Math.min(1, rad)) + 16 * ember + 28 * topSheen;
-
-      // Subtle arcane radial ring behind crest
-      const ring = Math.max(0, 1 - Math.abs(rad - 0.56) * 26);
-      cr += 235 * ring * 0.22;
-      cg += 192 * ring * 0.22;
-      cb += 105 * ring * 0.22;
-
-      // Extract foreground crest from source icon (keying out the flat black square background)
-      const scale = 1.12; // Slightly enlarge crest so it fills the squircle heroically
-      const sx = Math.round(((nx / scale) * 0.5 + 0.5) * (size - 1));
-      const sy = Math.round((((ny - 0.01) / scale) * 0.5 + 0.5) * (size - 1));
-      if (sx >= 0 && sx < size && sy >= 0 && sy < size) {
-        const si = (sy * size + sx) * 4;
-        const sr = s.data[si], sg = s.data[si + 1], sb = s.data[si + 2];
-        const maxCh = Math.max(sr, sg, sb);
-        const crestDist = Math.hypot(nx, ny);
-        const maskR = crestDist < 0.72 ? 1 : Math.max(0, 1 - (crestDist - 0.72) / 0.08);
-        let fgA = 0;
-        if (maxCh > 44) fgA = 1;
-        else if (maxCh > 16) fgA = (maxCh - 16) / 28;
-        fgA *= maskR;
-        if (fgA > 0) {
-          // Subtle warm golden polish on the crest
-          const fr = Math.min(255, sr * 1.08 + 6);
-          const fg = Math.min(255, sg * 1.05 + 4);
-          const fb = Math.min(255, sb * 1.02 + 2);
-          cr = fr * fgA + cr * (1 - fgA);
-          cg = fg * fgA + cg * (1 - fgA);
-          cb = fb * fgA + cb * (1 - fgA);
-        }
-      }
+      // The painting fills the squircle to its rim
+      const at = (v) => Math.max(0, Math.min(size - 1, Math.round(((v / 0.88) * 0.5 + 0.5) * (size - 1))));
+      const si = (at(ny) * size + at(nx)) * 4;
+      let cr = s.data[si], cg = s.data[si + 1], cb = s.data[si + 2];
 
       // Beveled metallic antique-gold squircle border + dark outer lip
       if (d > -0.055 && d <= -0.01) {
@@ -439,14 +404,6 @@ function buildStylishAppIcon(srcIcon) {
         cr *= 0.35;
         cg *= 0.32;
         cb *= 0.28;
-      }
-
-      // Crisp inner hairline accent
-      if (d > -0.095 && d < -0.082) {
-        const ha = 0.38;
-        cr = 242 * ha + cr * (1 - ha);
-        cg = 204 * ha + cg * (1 - ha);
-        cb = 118 * ha + cb * (1 - ha);
       }
 
       out.data[oi] = Math.max(0, Math.min(255, Math.round(cr)));

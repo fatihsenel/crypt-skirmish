@@ -9,7 +9,7 @@ Turn-based, isometric dungeon tactics in the browser, built with three.js and SR
 | | |
 | --- | --- |
 | ![Hovering Burning Hands shows what the spell does](docs/screenshots/tooltip.jpg) | ![Nekhet's character card in the Hollow Tomb: HP, AC, his Rotting Fist and what happens at half HP](docs/screenshots/card.jpg) |
-| ![The camp after the Sunken Halls: the party reaches level 8 and finds an Amulet of Health, and the map offers the Black Armory or the Ember Hearth before the Tomb](docs/screenshots/camp.jpg) | ![The title screen: the 3D skull in its crypt doorway, a saved run to continue, the daily and weekly elite crypts, and links to past runs, achievements and the bestiary](docs/screenshots/title.jpg) |
+| ![The camp after the Sunken Halls: the party reaches level 8 and finds an Amulet of Health, and the map offers the Black Armory or the Ember Hearth before the Tomb](docs/screenshots/camp.jpg) | ![The title screen: the logo, a skeleton necromancer over the game's name, the ways to play, and the daily and weekly elite crypts](docs/screenshots/title.jpg) |
 | ![The bestiary: monster cards with a line of lore and how many were slain, and the Elites section with each trait and how many you've slain](docs/screenshots/bestiary.jpg) | ![A won New Game+ 2 campaign: the skull laughing over the run's facts, 13 elites slain by trait, and each hero's damage, kills, crits, healing and falls](docs/screenshots/victory.jpg) |
 | ![Nekhet bloodied in the Hollow Tomb: his dead rise, and Ice Storm's frost covers the floor](docs/screenshots/tomb.jpg) | ![Wren's sneak attack on a Fallen Knight in the Black Armory, a wraith close behind](docs/screenshots/armory.jpg) |
 | ![Gargoyles crowd Ilsa at the chasm's edge on the Broken Bridge, a Fallen Knight waiting across the span](docs/screenshots/bridge.jpg) | ![Brannoc toe to toe with Tharok the minotaur, Reckless, in the Labyrinth](docs/screenshots/labyrinth.jpg) |
@@ -527,12 +527,10 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
 - **Past runs:** your last 20 runs, from the title screen, each a card: victory or abandoned,
   the party with their class icons, its stats and the hero who dealt the most damage. Each keeps
   its last fight to watch again or copy as a link. Your deepest win (such as Hard NG+2) is shown above them.
-- **The title's skull** gapes, chatters and twitches on its own, and the embers in its eyes
-  follow the pointer (on a phone, your taps) and flare at the title's buttons. Click or tap it
-  (or press K) to play its moves in turn, each with its own sound: gape, chatter, cocked head,
-  laugh, lunge and the torch guttering. A faint glow behind it pulses until the first click.
-  It laughs on the won-campaign screen and chatters at you after a defeat. With Data Saver on
-  or on a 2G connection the title keeps a still of it.
+- **The end banner's skull** laughs on the won-campaign screen and chatters at you after a
+  defeat, and the embers in its eyes follow the pointer (on a phone, your taps). Click or tap
+  it (or press K) to play its moves in turn, each with its own sound: gape, chatter, cocked
+  head, laugh, lunge and the torch guttering. With Data Saver on or on a 2G connection it's a still.
 - **Tips for new players:** short hints the first time something matters, such as a brazier
   to tip, foes hunting out of sight (Ready), a hurt ally next to you, a dying hero, a chasm's
   edge to Push a foe over, or stairs to another floor. They can be turned off.
@@ -555,7 +553,7 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   you touch the screen; the rest of the time a few frames a second keep the torches
   flickering, and shadows are redrawn less often. Phones start at 1.5 pixels per point with a
   smaller shadow map; the sharpness then follows how smoothly the board draws (sharper on a
-  fast phone, softer on a struggling device), and the title's skull slows down when left alone for 15 seconds.
+  fast phone, softer on a struggling device), and the end banner's skull slows down when left alone for 15 seconds.
 
 ## Interface
 
@@ -773,7 +771,7 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
 - **Gamepads** play the whole game (see Controls).
 - **Reduced motion** (the Motion setting, or the system's when it's on System): the screen
   doesn't shake, the camera jumps instead of panning, floating numbers fade in place, the dice
-  don't wobble, the title's skull holds still, torches burn steady without embers or dust,
+  don't wobble, the end banner's skull holds still, torches burn steady without embers or dust,
   the haze at the edge of the dark holds still, a room appears at once instead of rising,
   a struck figure doesn't freeze for its hit-stop, a wounded one doesn't sway, and banners,
   cobwebs, drips and rats keep still, figures don't look about, the camera neither sweeps to a
@@ -831,7 +829,7 @@ The music and effects are generated in the browser; only the voices are recordin
 | H or ? | Show or hide the controls panel (or click its header) |
 | L | Fold or open the combat log (or click its header); remembered, and a folded log counts new lines |
 | Tab to the combat log, then arrows / Enter / F | Step through the names in it / look at that figure / only its lines |
-| K | On the title, or a defeat or the won campaign: the skull plays its next move |
+| K | On a defeat or the won campaign: the skull plays its next move |
 | Tab / Esc in a panel | Tab stays inside the panel; Esc closes it |
 
 | Touch | Action |
@@ -1047,7 +1045,8 @@ npm test             # rules unit tests (Vitest)
 npm run lint         # ESLint: undefined names and unused code
 npm run sim          # balance check: plays whole campaigns headlessly
 npm run touch-check  # headless Chrome on a phone: first tap previews, second acts; the layout fits
-npm run stills       # re-renders the icons, link preview, boot still and README shots of the 3D emblem
+npm run logo         # makes the title's logo and the app icons from docs/logo/ (needs ffmpeg)
+npm run stills       # re-renders the 3D emblem's still and the README's title and victory shots
 npm run build        # production bundle in dist/
 npm run build:itch   # the itch.io build in dist-itch/, zipped as crypt-skirmish-itch.zip
 npm run size-check   # the first screen's download stays within its budget (after a build)
@@ -1272,7 +1271,7 @@ src/
                      particles by what the target is made of
     rollBadge.js     the d20 badge over attacks and saves
     tween.js         promise-based tweening and playback speed
-    titleLogo.js     the 3D emblem (title and won campaign): the skull, its jaw, the mist and wisps
+    titleLogo.js     the end banner's 3D emblem (a defeat and the won campaign): the skull, its jaw, the mist and wisps
   audio/             sfx.js, music.js (procedural), voices.js (recorded and generated clips), linePack.js (the bubbles' spoken lines)
   ui/
     hud.js           initiative, action bar, combat log
@@ -1343,11 +1342,12 @@ tests/               Vitest rules, replay and input tests, and a check that ever
 scripts/
   sim.js             headless balance simulator
   touch-check.mjs    real touch taps and a phone layout check in headless Chrome (URL= for another server, SIDEWAYS=1 on its side)
-  stills.mjs         stills of the 3D emblem and the README shots that show it (npm run stills)
+  logo.mjs           the title's logo and the app icons from docs/logo/ (npm run logo)
+  stills.mjs         the 3D emblem's still, and the README's title and victory shots (npm run stills)
   trim-models.js     strips unused animation clips from the models
   compress-models.js meshopt-compresses every .glb (npm run models)
-  skull-glb.mjs      converts the title skull's OBJ scan to public/models/skull/skull.glb
-  size-check.mjs     gzipped size of the title's code and of the skull against a budget
+  skull-glb.mjs      converts the banner skull's OBJ scan to public/models/skull/skull.glb
+  size-check.mjs     gzipped size of the title's code and of the banner's skull against a budget
   boss-models.mjs    makes Tharok's, Nekhet's and the gargoyles' figures (npm run boss-models)
   scene-art.mjs      makes the pictures of the camp's scenes, stops and rests (npm run scene-art)
   itch-zip.mjs       checks the itch.io build and zips it for upload
@@ -1373,8 +1373,8 @@ clips the game uses and meshopt-compressed (about 1.1 MB of characters). To add 
 back the original file from git history, then trim and compress again.
 
 The title is plain HTML, and `boot.js` puts it up before three.js and the rest of the game
-arrive: about 65 kB gzipped. A press on it waits for `main.js`. The skull loads next (about
-220 kB), then three.js and the game, the dungeon tiles and the figures. Once a production
+arrive: about 65 kB gzipped. A press on it waits for `main.js`. Next come three.js
+and the game, the dungeon tiles and the figures. Once a production
 build has loaded, a service worker keeps a copy of everything it fetched, the Google fonts
 too, so the game opens without a signal; a new deploy shows up on the next visit online, and
 an open title offers it.
@@ -1396,10 +1396,9 @@ an open title offers it.
   fal.ai (`npm run boss-models`), on KayKit's skeletons and animations.
 - **Camp scene pictures:** AI-generated with Google's Nano Banana 2 through fal.ai
   (`npm run scene-art`).
-- **Logo and icons:** the flat emblem and the favicon are drawn for the game as SVG. The
-  lettering uses Cinzel from Google Fonts. The title's 3D skull is "Human Skull" by CDmir on
-  OpenGameArt, CC0, converted to glTF; the doorway, sword and staff around it are built in code. The app icons,
-  the link preview and the loading screen's emblem are stills of it.
+- **Logo and icons:** painted with GPT Image 2 on fal.ai, so AI-generated (`docs/logo/`). The game's
+  headings use Cinzel from Google Fonts. The end banner's 3D skull is "Human Skull" by CDmir on
+  OpenGameArt, CC0, converted to glTF; the doorway, sword and staff around it are built in code.
 - License files are in `public/models`. If a model fails to load, the game falls back to a
   simple procedural figure.
 

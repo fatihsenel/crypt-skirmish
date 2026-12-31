@@ -1,7 +1,7 @@
 # Key art
 
 The paintings under Steam's and itch.io's pictures. `npm run steam:capsules` crops them and lays
-the title (Cinzel Black, OFL) over them.
+the logo's lettering (`docs/logo/`) over them.
 
 | File | For |
 | --- | --- |
