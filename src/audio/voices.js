@@ -301,7 +301,7 @@ const MONSTER_VOICE = {
 };
 
 const CLIP_LEVEL = { attack: 0.78, hurt: 0.75, die: 0.85, turn: 1.05, cast: 1.15, crit: 1.2 };
-const LINE_LEVEL = { heroes: 1.15, monsters: 1.35 }; // the heroes' bus lifts theirs too
+const LINE_LEVEL = { heroes: 1.15, monsters: 1.9 }; // the heroes' bus lifts theirs too
 const CALLOUTS = new Set(['turn', 'cast', 'crit']);
 const ACTIONS = new Set(['attack', 'cast', 'hurt', 'die', 'turn', 'crit']);
 
