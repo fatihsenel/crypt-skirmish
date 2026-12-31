@@ -19,7 +19,7 @@ import { critPanel } from './ui/critPanel.js';
 import { sfx } from './audio/sfx.js';
 import { music } from './audio/music.js';
 import { voices } from './audio/voices.js';
-import { attackMoment, spellMoment, lineFor, downSpeaker, replySpeaker, lastWordsSpeaker, canSay, SPEECH } from './speech.js';
+import { attackMoment, spellMoment, pickLine, downSpeaker, replySpeaker, lastWordsSpeaker, canSay, SPEECH } from './speech.js';
 import { hear } from './game/bestiary.js';
 import { speak, speaking } from './render/speechBubble.js';
 
@@ -99,13 +99,15 @@ export function createAnimations(app) {
   /**
    * `unit` says a line for `moment` in a speech bubble (speech.js), if it's in sight. A named
    * foe's minion in sight answers it now and then, once the boss has finished. A monster's
-   * line goes in the bestiary (`hear`). Returns whether it spoke.
+   * line goes in the bestiary (`hear`), and its spoken clip plays. Returns whether it spoke.
    */
   function quip(unit, moment, name) {
     if (!settings.bubbles || !unit || !seen(unit)) return false;
-    const line = lineFor(unit, moment, { name, recent: recentLines });
+    const words = pickLine(unit, moment, { recent: recentLines });
+    const line = words?.replaceAll('{name}', name ?? '');
     const shown = line ? speak(view(unit), line) : 0;
     if (!shown) return false;
+    voices.say(unit, words);
     if (unit.team === 'monsters') hear(unit.code, line);
     if (SPEECH.NAMED.has(unit.code) && ['intro', 'attack', 'cast'].includes(moment) && Math.random() < 0.5) {
       const fight = app.game();

@@ -330,9 +330,10 @@ export function spellMoment({ caster, id, healed = [] }, rand = Math.random) {
  * A line for `unit` at `moment` ('first', 'crit', 'kill', 'down', 'blast', 'heal', 'thanks',
  * 'hurt', 'win' for heroes; 'attack', 'kill', 'cast', 'intro', 'hurt', 'reply', 'flee',
  * 'gloat' for monsters), never the same line twice running for one kind of speaker.
- * `name` fills a '{name}' (the fallen friend). `recent` remembers the last line per kind.
+ * `recent` remembers the last line per kind. The line comes as it's written, any '{name}' still
+ * in it: its spoken clip goes by those words (audio/linePack.js).
  */
-export function lineFor(unit, moment, { name = '', rand = Math.random, recent = new Map() } = {}) {
+export function pickLine(unit, moment, { rand = Math.random, recent = new Map() } = {}) {
   const lines = linesOf(unit)?.[moment];
   if (!lines?.length) return null;
   const key = `${unit.team === 'heroes' ? 'h' : 'm'}:${unit.code}:${moment}`;
@@ -340,7 +341,12 @@ export function lineFor(unit, moment, { name = '', rand = Math.random, recent = 
   const pool = lines.length > 1 ? lines.filter((l) => l !== last) : lines;
   const line = pool[Math.floor(rand() * pool.length)];
   recent.set(key, line);
-  return line.replaceAll('{name}', name);
+  return line;
+}
+
+/** pickLine's line as the bubble shows it: `name` (the fallen friend) fills a '{name}'. */
+export function lineFor(unit, moment, { name = '', ...how } = {}) {
+  return pickLine(unit, moment, how)?.replaceAll('{name}', name) ?? null;
 }
 
 /**

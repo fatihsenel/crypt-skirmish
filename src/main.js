@@ -2696,6 +2696,7 @@ function startFight(resume, watch = null) {
   }
   board = new Board(game.grid, stage, { act: actFor(nodeId ?? level.id) }); // the act picks the wall lights (sconces.js)
   stage.setBackdrop(false);
+  voices.learn(game.units); // their speech bubbles' spoken lines
   board.dressWalls([...(game.secrets?.keys() ?? [])]); // never on a secret door (wallDecor.js)
   stage.turnHome(); // every fight starts from the usual corner
   board.setReflections(glowOn()); // the water's reflections go with the Glow setting
@@ -3293,6 +3294,7 @@ function startFight(resume, watch = null) {
   });
   game.on('arrive', (r) => {
     hud.logArrive(r);
+    voices.learn(r.units);
     if (r.why === 'hold') sfx.raise();
     r.units.forEach((u, i) => enterView(stage.scene, addView(u), i * 140, awayFromHeroes(u)));
     hud.renderInitiative(game);

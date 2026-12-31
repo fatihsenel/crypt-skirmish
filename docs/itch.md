@@ -96,6 +96,6 @@ Without them it skips with a notice.
 ## Credits for the page
 
 - Characters and dungeon: KayKit by Kay Lousberg, CC0. Monsters: Quaternius, CC0. Voices: CC0
-  packs from OpenGameArt. Skull: "Human Skull" by CDmir, CC0. Fonts: Cinzel and Inter (OFL). The heroes'
+  packs from OpenGameArt. Skull: "Human Skull" by CDmir, CC0. Fonts: Cinzel and Inter (OFL). The
   spoken lines are AI-generated (ElevenLabs): tick the page's AI Disclosure.
 - The SRD 5.1 attribution, word for word, as in the README's Credits.

@@ -1,0 +1,24 @@
+{
+  "h-barbarian": [
+    "{name}! I’ll crush them!"
+  ],
+  "h-paladin": [
+    "Face me, foul thing!"
+  ],
+  "m-goblin": [
+    "Stab the tall one!"
+  ],
+  "m-orc": [
+    "CRUSH THEM!"
+  ],
+  "m-knight": [
+    "Rest, fool.",
+    "Not yet, fool."
+  ],
+  "m-nekhet": [
+    "Tremble, thief!"
+  ],
+  "m-wolf": [
+    "Your blood will freeze."
+  ]
+}

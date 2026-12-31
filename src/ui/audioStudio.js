@@ -44,7 +44,7 @@ export function mountAudioStudioControl({ onUnlock = null } = {}) {
       </label>
 
       <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#ece0c4;cursor:pointer">
-        <span>Spoken Human Hero Callouts</span>
+        <span>Spoken Lines</span>
         <input type="checkbox" id="as-spoken-chk" ${voices.spokenCallouts ? 'checked' : ''} />
       </label>
 
