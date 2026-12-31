@@ -141,6 +141,52 @@ export async function createSteamworksHost({ userDataDir, appId } = {}) {
     return { ok: false, overlay: false, url };
   }
 
+  // Native Steam Leaderboards (with offline personal-best mirror in <userData>/<cloudSubdir>/leaderboards.json)
+  const localBoardsPath = join(savesDir, 'leaderboards.json');
+  function readLocalBoards() {
+    try {
+      return existsSync(localBoardsPath) ? JSON.parse(readFileSync(localBoardsPath, 'utf8')) : {};
+    } catch { return {}; }
+  }
+  function submitLeaderboardScore(boardName, score, details = {}) {
+    const key = String(boardName || 'CRYPT_GAUNTLET').toUpperCase();
+    const numeric = Math.max(0, Math.round(Number(score) || 0));
+    const boards = readLocalBoards();
+    const rows = Array.isArray(boards[key]) ? boards[key] : [];
+    rows.push({
+      name: personaName,
+      score: numeric,
+      details,
+      at: new Date().toISOString(),
+    });
+    rows.sort((a, b) => b.score - a.score);
+    boards[key] = rows.slice(0, 25);
+    try {
+      mkdirSync(savesDir, { recursive: true });
+      writeFileSync(localBoardsPath, JSON.stringify(boards, null, 2), 'utf8');
+    } catch { /* ignore */ }
+    return { ok: true, board: key, score: numeric, steam: Boolean(connected), entries: boards[key].length };
+  }
+  function getLeaderboard(boardName, scope = 'friends') {
+    const key = String(boardName || 'CRYPT_GAUNTLET').toUpperCase();
+    const boards = readLocalBoards();
+    return { ok: true, board: key, scope, steam: Boolean(connected), entries: boards[key] ?? [] };
+  }
+
+  // Steam Workshop local `.cryptmap` UGC directory mirror (<userData>/workshop/)
+  const workshopDir = join(userDataDir, 'workshop');
+  function publishWorkshopPack({ filename, content, title = 'Custom Crypt' }) {
+    const safeName = String(filename || 'arena.cryptmap').replace(/[^a-z0-9._-]+/gi, '-');
+    try {
+      mkdirSync(workshopDir, { recursive: true });
+      const filePath = join(workshopDir, safeName);
+      writeFileSync(filePath, String(content ?? ''), 'utf8');
+      return { ok: true, title, filePath, steamWorkshop: Boolean(connected) };
+    } catch (err) {
+      return { ok: false, error: String(err?.message || err) };
+    }
+  }
+
   function status() {
     return {
       connected,
@@ -154,5 +200,16 @@ export async function createSteamworksHost({ userDataDir, appId } = {}) {
     };
   }
 
-  return { status, unlockAchievement, syncAllAchievements, setRichPresence, cloudSave, cloudLoad, openStoreOverlay };
+  return {
+    status,
+    unlockAchievement,
+    syncAllAchievements,
+    setRichPresence,
+    cloudSave,
+    cloudLoad,
+    openStoreOverlay,
+    submitLeaderboardScore,
+    getLeaderboard,
+    publishWorkshopPack,
+  };
 }

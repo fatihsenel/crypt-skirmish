@@ -17,6 +17,7 @@ export const CLOUD_KEYS = [
   'crypt-skirmish:legends',
   'crypt-skirmish:season-pass',
   'crypt-skirmish:grimoire',
+  'crypt-skirmish:locale',
 ];
 
 /** Convert a local achievement id to its Steamworks API name (`ACH_*`). */
@@ -188,6 +189,35 @@ class SteamBridge {
       return { ok: true, overlay: false, url: fallbackUrl };
     }
     return { ok: false, overlay: false, url: fallbackUrl };
+  }
+
+  async submitLeaderboardScore(mode, score, details = {}) {
+    const board = `CRYPT_${String(mode || 'gauntlet').replace(/[^a-z0-9]+/gi, '_').toUpperCase()}`;
+    if (!this.ipc?.submitLeaderboard) return { ok: false, board, score };
+    try {
+      return await this.ipc.submitLeaderboard(board, score, details);
+    } catch {
+      return { ok: false, board, score };
+    }
+  }
+
+  async getSteamLeaderboard(mode, scope = 'friends') {
+    const board = `CRYPT_${String(mode || 'gauntlet').replace(/[^a-z0-9]+/gi, '_').toUpperCase()}`;
+    if (!this.ipc?.getLeaderboard) return { ok: false, board, entries: [] };
+    try {
+      return await this.ipc.getLeaderboard(board, scope);
+    } catch {
+      return { ok: false, board, entries: [] };
+    }
+  }
+
+  async publishWorkshopPack(payload) {
+    if (!this.ipc?.publishWorkshop) return { ok: false, steamWorkshop: false };
+    try {
+      return await this.ipc.publishWorkshop(payload);
+    } catch {
+      return { ok: false, steamWorkshop: false };
+    }
   }
 }
 

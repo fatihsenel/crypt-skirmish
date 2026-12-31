@@ -257,6 +257,12 @@ app.whenReady().then(async () => {
     if (!res.overlay && /^https?:\/\//i.test(res.url)) shell.openExternal(res.url);
     return res;
   });
+  ipcMain.handle('steam:leaderboard-submit', (_ev, { board, score, details }) =>
+    steam.submitLeaderboardScore(board, score, details));
+  ipcMain.handle('steam:leaderboard-get', (_ev, { board, scope }) =>
+    steam.getLeaderboard(board, scope));
+  ipcMain.handle('steam:workshop-publish', (_ev, payload) =>
+    steam.publishWorkshopPack(payload));
 
   createMainWindow();
 

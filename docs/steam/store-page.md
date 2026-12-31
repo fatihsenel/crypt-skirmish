@@ -19,14 +19,27 @@ Ready-to-paste copy, metadata, and asset checklist for the **Steamworks Store Pa
 [b]Crypt Skirmish[/b] is a tactile, turn-based 3D dungeon tactics RPG inspired by tabletop miniatures, classic d20 combat, [i]Into the Breach[/i], and [i]Fire Emblem[/i]. Command a four-hero warband through six escalating acts — from damp goblin tunnels and flooded cisterns to boss vaults and the Frozen Deep.
 
 [h2]Key Features[/h2]
+
+[img]{STEAM_APP_IMAGE}/extras/01-tactical-combat.gif[/img]
+
 [list]
 [*][b]Elemental Terrain & Destructible Arenas[/b] — Electrify puddles with lightning, ignite spilled grease into blazing coals, shatter cover pillars into difficult-terrain rubble, carve scorched blast craters, and collapse rigged bridges to send foes plunging into the abyss.
 [*][b]Poise / Stagger Breaks & Into-the-Breach Previews[/b] — Break enemy poise to trigger a +50% burst window and skip their turn. Hover previews call out guaranteed lethals, stagger breaks, chasm drops, and 3D knockback arcs before you commit — plus a 1-per-fight [b]Chrono Hourglass[/b] turn rewind.
-[*][b]Hero Bonds, Campfire Skits & Duo Ultimates[/b] — Build pair bonds (C → S) across all 6 hero pairings, unlock campfire dialogue skits, and unleash once-per-fight [b]Duo Ultimates[/b] when bonded allies stand shoulder to shoulder.
+[/list]
+
+[img]{STEAM_APP_IMAGE}/extras/02-relic-alchemy.gif[/img]
+
+[list]
 [*][b]Relic Fusion & Cursed Tarot Alchemy[/b] — Combine relic essences and cursed tarot cards at camp into 12 Mythic Hybrid Artifacts with game-changing passives and high-stakes cursed tradeoffs.
 [*][b]FFXII-Style Tactical Gambits[/b] — Program per-hero IF → THEN priority rules and trigger Smart Auto-Turn whenever you want your warband to execute your strategy automatically.
-[*][b]Massive Replayability[/b] — 6 Campaign Acts, [b]Draft Gauntlet & Boss Rush[/b], [b]Mythic Raids[/b], [b]Endless Abyssal Spire[/b], [b]8 Tactical Chess Puzzles[/b], [b]Dungeon Forge & Community Gallery[/b], [b]Auto-Director Highlight Reel + 30fps WebM Exporter[/b], and [b]2-Player Co-op / Versus[/b].
-[*][b]Spatial 3D Audio & Steam Deck Verified Controls[/b] — Camera-panned stereo combat audio, per-biome room acoustics, 6 adaptive musical themes, spoken hero battle callouts, native controller glyphs, Steam Cloud Saves, and 47 Steam Achievements.
+[/list]
+
+[img]{STEAM_APP_IMAGE}/extras/03-bonds-gauntlet.gif[/img]
+
+[list]
+[*][b]Hero Bonds, Campfire Skits & Duo Ultimates[/b] — Build pair bonds (C → S) across all 6 hero pairings, unlock campfire dialogue skits, and unleash once-per-fight [b]Duo Ultimates[/b] when bonded allies stand shoulder to shoulder.
+[*][b]Massive Replayability[/b] — 6 Campaign Acts, [b]Draft Gauntlet & Boss Rush[/b], [b]Mythic Raids[/b], [b]Endless Abyssal Spire[/b], [b]8 Tactical Chess Puzzles[/b], [b]Dungeon Forge (.cryptmap Workshop Packs) & Community Gallery[/b], [b]Auto-Director Highlight Reel + 30fps WebM Exporter[/b], and [b]2-Player Co-op / Versus[/b].
+[*][b]Spatial 3D Audio & Steam Deck Verified Controls[/b] — Camera-panned stereo combat audio, per-biome room acoustics, 6 adaptive musical themes, spoken hero battle callouts, native controller glyphs, Steam Cloud Saves, Native Steam Leaderboards, and 47 Steam Achievements.
 [/list]
 
 [h2]Play the Free Steam Next Fest Demo![/h2]

@@ -30,6 +30,11 @@ import {
   DEMO_FULL_FEATURES,
 } from '../src/game/steamDemo.js';
 import { STEAM_CAPSULE_SPECS } from '../scripts/steam-capsules.mjs';
+import { STEAM_GIF_SPECS } from '../scripts/steam-gifs.mjs';
+import { STEAM_TRADING_CARDS, STEAM_BADGES, STEAM_BACKGROUNDS } from '../scripts/steam-community.mjs';
+import { serializeCryptMapPack, parseCryptMapPack, cryptMapFilename } from '../src/game/workshopPack.js';
+import { starterBlueprint } from '../src/game/dungeonForge.js';
+import { STEAM_LOCALES, normalizeLocale, tSteam } from '../src/game/steamLocale.js';
 
 describe('Steam Desktop Wrapper (Electron helpers & security)', () => {
   it('defines display modes and Steam Deck native 1280x800 default window state', () => {
@@ -210,6 +215,69 @@ describe('Steam Desktop Wrapper (Electron helpers & security)', () => {
       const buf = readFileSync(p);
       expect(buf.readUInt32BE(16)).toBe(1920);
       expect(buf.readUInt32BE(20)).toBe(1080);
+    }
+  });
+
+  it('supports Steam Workshop .cryptmap packs, 6-language localization, Native Steam Leaderboards, storefront GIFs & Community items', async () => {
+    // 1. Workshop .cryptmap pack round-trip
+    const bp = starterBlueprint('skirmish');
+    const pack = serializeCryptMapPack(bp, { author: 'Brannoc' });
+    const parsed = parseCryptMapPack(pack);
+    expect(parsed.ok).toBe(true);
+    expect(parsed.meta.author).toBe('Brannoc');
+    expect(cryptMapFilename('Sunken Sanctum!')).toBe('sunken-sanctum.cryptmap');
+    expect(parseCryptMapPack('{"bad":true}').ok).toBe(false);
+
+    // 2. 6-language Steam Localization Kit
+    expect(STEAM_LOCALES.map((l) => l.code)).toEqual(['en', 'tr', 'de', 'es', 'zh', 'ja']);
+    expect(normalizeLocale('tr-TR')).toBe('tr');
+    expect(normalizeLocale('zh-CN')).toBe('zh');
+    expect(tSteam('fullscreen', 'tr')).toBe('Tam Ekran');
+    expect(tSteam('fullscreen', 'ja')).toBe('フルスクリーン');
+    expect(existsSync(path.resolve('docs/steam/store-localized.md'))).toBe(true);
+
+    // 3. Native Steam Leaderboards & Workshop host mirror
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'crypt-lb-'));
+    try {
+      const host = await createSteamworksHost({ userDataDir: tmp, appId: 480 });
+      const sub = host.submitLeaderboardScore('CRYPT_GAUNTLET', 4250, { rounds: 9 });
+      expect(sub.ok).toBe(true);
+      expect(sub.score).toBe(4250);
+      const board = host.getLeaderboard('CRYPT_GAUNTLET', 'friends');
+      expect(board.entries[0].score).toBe(4250);
+      const pub = host.publishWorkshopPack({ filename: 'test.cryptmap', content: pack, title: bp.name });
+      expect(pub.ok).toBe(true);
+      expect(existsSync(pub.filePath)).toBe(true);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+
+    // 4. 3 Looping 600x338 GIF89a Storefront Showcases
+    for (const spec of STEAM_GIF_SPECS) {
+      const p = path.resolve('docs/steam/gifs', spec.file);
+      expect(existsSync(p), `Missing ${spec.file}`).toBe(true);
+      const buf = readFileSync(p);
+      expect(buf.toString('ascii', 0, 6)).toBe('GIF89a');
+      expect(buf.readUInt16LE(6)).toBe(spec.width);
+      expect(buf.readUInt16LE(8)).toBe(spec.height);
+    }
+
+    // 5. Steam Trading Cards, Badges & Profile Backgrounds
+    for (const card of STEAM_TRADING_CARDS) {
+      const lg = readFileSync(path.resolve('docs/steam/community', `${card.id}-1920x1080.png`));
+      const sm = readFileSync(path.resolve('docs/steam/community', `${card.id}-206x184.png`));
+      expect(lg.readUInt32BE(16)).toBe(1920);
+      expect(sm.readUInt32BE(16)).toBe(206);
+    }
+    for (const badge of STEAM_BADGES) {
+      const b = readFileSync(path.resolve('docs/steam/community', `${badge.id}-80x80.png`));
+      expect(b.readUInt32BE(16)).toBe(80);
+      expect(b[25]).toBe(6); // RGBA
+    }
+    for (const bg of STEAM_BACKGROUNDS) {
+      const b = readFileSync(path.resolve('docs/steam/community', `${bg.id}-1920x1080.png`));
+      expect(b.readUInt32BE(16)).toBe(1920);
+      expect(b.readUInt32BE(20)).toBe(1080);
     }
   });
 });

@@ -2,6 +2,7 @@
 // Activates automatically inside Electron (`window.cryptDesktop?.isDesktop`) or with `?desktop=1`.
 
 import { steamBridge } from '../steam/bridge.js';
+import { STEAM_LOCALES, loadSteamLocale, saveSteamLocale, tSteam } from '../game/steamLocale.js';
 
 const RESOLUTIONS = [
   { id: '1280x720',  width: 1280, height: 720,  label: '1280 × 720 (HD)' },
@@ -60,6 +61,7 @@ export function mountDesktopShell({ onToast = null } = {}) {
 
     const render = () => {
       const curRes = `${state.width}x${state.height}`;
+      const loc = loadSteamLocale();
       const platLabel = api.preview ? 'Desktop Preview' : (state.platform === 'darwin' ? 'macOS' : state.platform === 'win32' ? 'Windows' : 'Linux / Deck');
       const steamBadge = steamInfo.connected
         ? `Steam Connected · ${steamInfo.personaName}`
@@ -67,7 +69,7 @@ export function mountDesktopShell({ onToast = null } = {}) {
       const cloudNote = steamInfo.cloudSavedAt ? `Synced ${new Date(steamInfo.cloudSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Ready to sync';
       box.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <strong style="font-size:12px;color:#60c8ff;letter-spacing:0.03em">🖥 Steam Desktop &amp; Cloud</strong>
+          <strong style="font-size:12px;color:#60c8ff;letter-spacing:0.03em">🖥 ${tSteam('desktopHeading', loc)}</strong>
           <span style="font-size:10.5px;color:rgba(215,242,255,0.75)">${platLabel} · F11</span>
         </div>
 
@@ -79,22 +81,30 @@ export function mountDesktopShell({ onToast = null } = {}) {
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px">
           ${MODES.map((m) => {
             const on = state.mode === m.id;
-            return `<button type="button" data-dmode="${m.id}" style="padding:5px 6px;border-radius:7px;font-size:11.5px;font-weight:${on ? 700 : 500};cursor:pointer;border:1px solid ${on ? 'rgba(96,200,255,0.85)' : 'rgba(255,255,255,0.14)'};background:${on ? 'rgba(56,189,248,0.22)' : 'rgba(255,255,255,0.04)'};color:${on ? '#e6f7ff' : '#d8ccb2'}">${m.label}</button>`;
+            return `<button type="button" data-dmode="${m.id}" style="padding:5px 6px;border-radius:7px;font-size:11.5px;font-weight:${on ? 700 : 500};cursor:pointer;border:1px solid ${on ? 'rgba(96,200,255,0.85)' : 'rgba(255,255,255,0.14)'};background:${on ? 'rgba(56,189,248,0.22)' : 'rgba(255,255,255,0.04)'};color:${on ? '#e6f7ff' : '#d8ccb2'}">${tSteam(m.id, loc)}</button>`;
           }).join('')}
         </div>
 
-        <div style="display:grid;gap:4px">
-          <span style="font-size:11px;color:#d8ccb2">Window Resolution</span>
-          <select id="desktop-res-sel" aria-label="Window Resolution" style="width:100%;padding:6px 8px;border-radius:7px;background:#10141f;color:#f4e7c8;border:1px solid rgba(255,255,255,0.16);font-size:12px">
-            ${RESOLUTIONS.map((r) => `<option value="${r.id}" ${curRes === r.id ? 'selected' : ''}>${r.label}</option>`).join('')}
-          </select>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <label style="display:grid;gap:4px">
+            <span style="font-size:11px;color:#d8ccb2">Resolution</span>
+            <select id="desktop-res-sel" aria-label="Window Resolution" style="width:100%;padding:6px 8px;border-radius:7px;background:#10141f;color:#f4e7c8;border:1px solid rgba(255,255,255,0.16);font-size:11.5px">
+              ${RESOLUTIONS.map((r) => `<option value="${r.id}" ${curRes === r.id ? 'selected' : ''}>${r.label}</option>`).join('')}
+            </select>
+          </label>
+          <label style="display:grid;gap:4px">
+            <span style="font-size:11px;color:#d8ccb2">🌐 ${tSteam('languageLabel', loc)}</span>
+            <select id="desktop-locale-sel" aria-label="Steam Language" style="width:100%;padding:6px 8px;border-radius:7px;background:#10141f;color:#f4e7c8;border:1px solid rgba(255,255,255,0.16);font-size:11.5px">
+              ${STEAM_LOCALES.map((l) => `<option value="${l.code}" ${loc === l.code ? 'selected' : ''}>${l.native}</option>`).join('')}
+            </select>
+          </label>
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-top:2px">
-          <button type="button" id="desktop-cloud-btn" style="padding:6px 8px;border-radius:7px;font-size:11.5px;cursor:pointer;border:1px solid rgba(96,200,255,0.42);background:rgba(56,189,248,0.12);color:#d7f2ff">☁ Sync Cloud</button>
-          <button type="button" id="desktop-saves-btn" style="padding:6px 8px;border-radius:7px;font-size:11.5px;cursor:pointer;border:1px solid rgba(240,207,123,0.34);background:rgba(240,207,123,0.1);color:#f6e7c4">📁 Saves Folder</button>
+          <button type="button" id="desktop-cloud-btn" style="padding:6px 8px;border-radius:7px;font-size:11.5px;cursor:pointer;border:1px solid rgba(96,200,255,0.42);background:rgba(56,189,248,0.12);color:#d7f2ff">☁ ${tSteam('syncCloud', loc)}</button>
+          <button type="button" id="desktop-saves-btn" style="padding:6px 8px;border-radius:7px;font-size:11.5px;cursor:pointer;border:1px solid rgba(240,207,123,0.34);background:rgba(240,207,123,0.1);color:#f6e7c4">📁 ${tSteam('savesFolder', loc)}</button>
         </div>
-        <button type="button" id="desktop-quit-btn" style="width:100%;padding:6px 8px;border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer;border:1px solid rgba(248,113,113,0.52);background:rgba(185,28,28,0.22);color:#ffd5d5">⏻ Quit to Desktop</button>
+        <button type="button" id="desktop-quit-btn" style="width:100%;padding:6px 8px;border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer;border:1px solid rgba(248,113,113,0.52);background:rgba(185,28,28,0.22);color:#ffd5d5">⏻ ${tSteam('quitDesktop', loc)}</button>
       `;
 
       box.querySelectorAll('[data-dmode]').forEach((btn) => {
@@ -113,6 +123,13 @@ export function mountDesktopShell({ onToast = null } = {}) {
         if (next) state = { ...state, ...next };
         render();
         onToast?.(`🖥 Resolution set to ${picked.width}×${picked.height}`);
+      });
+
+      box.querySelector('#desktop-locale-sel')?.addEventListener('change', (ev) => {
+        const code = saveSteamLocale(ev.target.value);
+        const info = STEAM_LOCALES.find((l) => l.code === code);
+        render();
+        onToast?.(`🌐 Language: ${info?.native || code}`);
       });
 
       box.querySelector('#desktop-cloud-btn')?.addEventListener('click', async () => {

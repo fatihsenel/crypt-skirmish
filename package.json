@@ -12,6 +12,8 @@
     "steam:vdf": "node scripts/steam-achievements-vdf.mjs",
     "steam:capsules": "node scripts/steam-capsules.mjs",
     "steam:assets": "node scripts/steam-assets.mjs",
+    "steam:gifs": "node scripts/steam-gifs.mjs",
+    "steam:community": "node scripts/steam-community.mjs",
     "steam:sync-config": "node scripts/steam-sync-config.mjs",
     "desktop:setup": "npm --prefix desktop install",
     "desktop:dev": "npm run build:steam && npm --prefix desktop run start",
