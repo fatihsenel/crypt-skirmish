@@ -1,6 +1,6 @@
 // The 3D emblem: a skull over a crossed sword and staff in a crypt doorway, with mist on the
-// steps. It replaces a still of itself once the skull has loaded, and only draws while it is on
-// screen. The title has one, and the won-campaign screen another. Reduced motion holds it still.
+// steps. The end banner shows it for a defeat and the won campaign: it replaces a still of itself
+// once the skull has loaded, and only draws while it is on screen. Reduced motion holds it still.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -10,17 +10,13 @@ import { sfx } from '../audio/sfx.js';
 const BASE = `${import.meta.env.BASE_URL}models/skull/`;
 const STILL = { yaw: -0.25, pitch: 0.05, jaw: 0.04 };
 const easeIn = (x) => x * x * x;
-// Set once the skull has been clicked: until then a faint glow pulses behind it as a hint.
-const POKED_KEY = 'crypt-skirmish:skull-poked';
-const poked = () => { try { return localStorage.getItem(POKED_KEY) === '1'; } catch { return true; } };
 
 /**
  * Swap `img` (a still of the emblem, the same size) for the 3D logo once it has loaded. Keeps the image on any
- * failure and resolves to null then; otherwise to `{ poke(move?), glance() }`: poke plays the
- * next move (or the named one) with its sound, glance makes its eyes flare for a moment.
- * `hint`: pulse a glow until the skull is clicked.
+ * failure and resolves to null then; otherwise to `{ poke(move?) }`, which plays the next
+ * move (or the named one) with its sound.
  */
-export async function mountTitleLogo(img, { className = 'title-logo', hint = true } = {}) {
+export async function mountTitleLogo(img, { className }) {
   const canvas = document.createElement('canvas');
   canvas.className = className;
   canvas.setAttribute('aria-hidden', 'true');
@@ -88,18 +84,12 @@ export async function mountTitleLogo(img, { className = 'title-logo', hint = tru
     return ray.intersectObject(parts.skull, true).length > 0;
   };
   canvas.addEventListener('pointermove', (e) => { canvas.style.cursor = !calm() && onSkull(e) ? 'pointer' : ''; });
-  anim.hint = hint && !poked();
   const poke = (move) => {
     stir();
     if (calm()) return;
     sfx.skull(anim.poke(move));
-    if (anim.hint) {
-      anim.hint = false;
-      try { localStorage.setItem(POKED_KEY, '1'); } catch { /* the hint just comes back next visit */ }
-    }
   };
   canvas.addEventListener('click', (e) => { if (onSkull(e)) poke(); });
-  const glance = () => { stir(); if (!calm()) anim.glance(); };
   // The embers in its sockets follow the mouse around the page (and drift back when it leaves).
   // On a touch screen they look at each tap or drag, and drift back two seconds after.
   let lookBack = 0;
@@ -118,12 +108,12 @@ export async function mountTitleLogo(img, { className = 'title-logo', hint = tru
   document.documentElement.addEventListener('pointerleave', (e) => {
     if (e.pointerType === 'mouse') anim.look.x = anim.look.y = 0; // a finger leaving is just a lift
   });
-  // Draw only while the title is showing.
+  // Draw only while the banner is showing.
   new IntersectionObserver(([e]) => {
     last = performance.now();
     R.setAnimationLoop(e.isIntersecting ? frame : null);
   }).observe(canvas);
-  return { poke, glance };
+  return { poke };
 }
 
 function buildScene(scene, env) {
@@ -268,13 +258,7 @@ function buildScene(scene, env) {
     return w;
   });
 
-  // The hint: a faint glow behind the skull until it's first clicked.
-  const halo = sprite(0x7fffe0, { blending: THREE.AdditiveBlending });
-  halo.position.set(0, -0.05, -0.4);
-  halo.scale.setScalar(2.4);
-  skull.add(halo);
-
-  return { G, skull, eyes, orb, torch, cold, mist, wisps, halo, jaw: null };
+  return { G, skull, eyes, orb, torch, cold, mist, wisps, jaw: null };
 }
 
 async function loadSkull(parts) {
@@ -314,11 +298,11 @@ async function loadSkull(parts) {
 }
 
 /** Returns `(dt, still)` that poses everything for the next frame. */
-function animator({ G, skull, eyes, orb, torch, cold, mist, wisps, halo, jaw }) {
+function animator({ G, skull, eyes, orb, torch, cold, mist, wisps, jaw }) {
   let t = 0;
   // Now and then: a chatter, a slow gape, a cocked head, or the torch guttering. A click adds
   // a laugh and a lunge, and plays the moves in turn.
-  const ev = { chatter: 0, gape: 0, twitch: 0, tilt: 0, flare: 0, gutter: 0, laugh: 0, lunge: 0, glance: 0, next: 2.5 };
+  const ev = { chatter: 0, gape: 0, twitch: 0, tilt: 0, flare: 0, gutter: 0, laugh: 0, lunge: 0, next: 2.5 };
   const since = (at) => (at ? t - at : 99);
   const schedule = () => {
     const r = Math.random();
@@ -365,8 +349,8 @@ function animator({ G, skull, eyes, orb, torch, cold, mist, wisps, halo, jaw }) 
     torch.intensity = still ? 40 : (38 + Math.sin(t * 13) * 3 + Math.sin(t * 7.3) * 4 + Math.random() * 3) * gutter;
 
     // The eyes and the crystal pulse, and flare with the chatter and in the dark.
-    const f = since(ev.flare), gl = since(ev.glance);
-    const flare = still ? 0 : (f < 1.4 ? Math.exp(-f * 2.5) * 3 : lurch * 2.5) + (gl < 1.2 ? Math.exp(-gl * 3) * 2.2 : 0);
+    const f = since(ev.flare);
+    const flare = still ? 0 : (f < 1.4 ? Math.exp(-f * 2.5) * 3 : lurch * 2.5);
     const p = still ? 1 : 0.65 + 0.35 * Math.sin(t * 2);
     cold.intensity = 8 * p + flare * 10;
     const ease = still ? 1 : Math.min(1, dt * 5);
@@ -380,7 +364,6 @@ function animator({ G, skull, eyes, orb, torch, cold, mist, wisps, halo, jaw }) 
       e.position.y = 0.05 + gaze.y * 0.045;
     }
     orb.material.emissiveIntensity = 0.5 + 0.6 * p + flare;
-    halo.material.opacity = pose.hint && !still ? 0.6 * Math.max(0, Math.sin(t * 1.6)) ** 2 : 0;
 
     for (const m of mist) {
       const d = m.userData, x = ((d.x + t * d.speed + 3.2) % 6.4) - 3.2;
@@ -399,10 +382,7 @@ function animator({ G, skull, eyes, orb, torch, cold, mist, wisps, halo, jaw }) 
     }
   };
 
-  pose.hint = false;
   pose.look = { x: 0, y: 0 }; // the pointer, -1 to 1 each way from the skull
-  /** A short, soft flare of the eyes (the pointer or focus reaching a title button). */
-  pose.glance = () => { if (since(ev.glance) > 0.5) ev.glance = t; };
   /** Play the next move (or `name`) now, hold off the random ones for a moment, and return its name. */
   pose.poke = (name) => {
     if (!MOVES.includes(name)) name = MOVES[move++ % MOVES.length];

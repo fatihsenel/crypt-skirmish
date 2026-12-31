@@ -4,7 +4,6 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Crypt Skirmish</title>
-    <link rel="icon" type="image/svg+xml" href="/emblem.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -23,7 +22,7 @@
     <meta property="og:image" content="https://fatihsenel.github.io/crypt-skirmish/og-image.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="The Crypt Skirmish emblem in 3D, a skull before a crossed sword and staff in a gold-edged crypt doorway, beside the game's name" />
+    <meta property="og:image:alt" content="Crypt Skirmish: four heroes under a grinning skeleton necromancer in a wide red hat, green fire in his hands" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://fatihsenel.github.io/crypt-skirmish/og-image.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -39,13 +38,8 @@
       }
       #boot.done { opacity: 0; pointer-events: none; }
       #boot .boot-card { width: min(320px, calc(100vw - 32px)); text-align: center; }
-      #boot .boot-emblem { display: block; width: 170px; height: auto; margin: 0 auto 6px;
-        -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent);
-        mask-image: radial-gradient(closest-side, #000 72%, transparent); }
-      #boot h1 {
-        margin: 0 0 22px; font: 700 clamp(30px, 8vw, 48px) Cinzel, Georgia, serif;
-        color: #d9b45a; letter-spacing: 0.04em;
-      }
+      #boot h1 { margin: 0 0 22px; font: 700 40px Cinzel, Georgia, serif; color: #d9b45a; }
+      #boot h1 img { display: block; width: 260px; max-width: 100%; height: auto; margin: 0 auto; }
       #boot .boot-bar { height: 6px; border-radius: 3px; background: #ffffff14; overflow: hidden; }
       #boot .boot-fill {
         width: 4%; height: 100%; border-radius: 3px; background: #d9b45a;
@@ -58,8 +52,7 @@
   <body>
     <div id="boot" role="status" aria-live="polite">
       <div class="boot-card">
-        <img class="boot-emblem" src="/boot-logo.jpg" alt="" width="340" height="296" />
-        <h1>Crypt Skirmish</h1>
+        <h1><img src="/logo.webp" alt="Crypt Skirmish" width="640" height="527" /></h1>
         <div class="boot-bar"><div class="boot-fill"></div></div>
         <p class="boot-status">Opening the crypt…</p>
       </div>
@@ -338,7 +331,7 @@
 
       <div id="banner" hidden role="dialog" aria-labelledby="banner-title" aria-describedby="banner-text">
         <div class="card" tabindex="-1">
-          <div id="banner-emblem" hidden><img class="banner-emblem" src="/boot-logo.jpg" alt="" width="340" height="296" /></div>
+          <div id="banner-emblem" hidden><img class="banner-emblem" src="/banner-skull.jpg" alt="" width="340" height="296" /></div>
           <p id="banner-kicker" class="banner-kicker" hidden></p>
           <h1 id="banner-title"></h1>
           <div class="banner-rule" aria-hidden="true"><i></i></div>
@@ -372,8 +365,7 @@
 
       <div id="title" hidden>
         <div class="card">
-          <img class="title-emblem" src="/boot-logo.jpg" alt="" width="340" height="296" />
-          <h1>Crypt Skirmish</h1>
+          <h1><img src="/logo.webp" alt="Crypt Skirmish" width="640" height="527" /></h1>
           <p class="tagline">Four heroes, one crypt, and something older than the necromancer at the bottom of it.</p>
           <div id="title-main">
             <div class="title-buttons">

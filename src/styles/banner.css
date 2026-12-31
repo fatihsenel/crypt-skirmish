@@ -56,7 +56,7 @@ body:has(#banner:not([hidden])) :is(#threats-toggle, #log-toggle, #photo-toggle,
 #banner[data-result='defeat'] .card { --tone: 214, 84, 72; }
 @keyframes banner-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
 [data-motion=reduce] #banner .card { animation: none; }
-/* The won campaign's skull: a still at first, then the 3D emblem (victorySkull in main.js). */
+/* The won campaign's skull: a still at first, then the 3D emblem (bannerSkull in main.js). */
 #banner-emblem { margin: -12px auto -2px; }
 #banner-emblem[hidden] { display: none; }
 /* The still and the 3D canvas that replaces it share one size, so the swap doesn't show. */

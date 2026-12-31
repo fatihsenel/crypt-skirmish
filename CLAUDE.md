@@ -16,7 +16,8 @@ npm run touch-check    # phone taps and layout in headless Chrome (dev server on
                        # the deploy runs it against the build on seeds 3, 1 and 5,
                        # SEED=3 LATE=700 (a late lift must still be a tap) and
                        # SEED=3 SIDEWAYS=1 (the phone on its side, 812×375)
-npm run stills         # re-render the 3D emblem's stills and README shots, after changing it
+npm run logo           # the title's logo and the app icons from docs/logo/, after changing it (needs ffmpeg)
+npm run stills         # re-render the 3D emblem's still and README shots, after changing it or the title
 npm run hero-voices    # make the heroes' spoken lines again (fal.ai, needs FAL_KEY and ffmpeg;
                        # -- --list shows the words), after changing them
 npm run battle-lines   # speak the speech bubbles' lines that have no clip yet (as above, `-- --list` too;
@@ -32,7 +33,7 @@ npm run coop-relay     # the co-op relay on ws://localhost:8788: the dev server'
 npm run build          # production bundle (base path /crypt-skirmish/ in vite.config.js)
 npm run build:itch     # the itch.io build: relative paths, no offline copy, zipped by
                        # scripts/itch-zip.mjs as crypt-skirmish-itch.zip (docs/itch.md)
-npm run size-check     # after a build: the title's code and the skull, gzipped, within budget;
+npm run size-check     # after a build: the title's code and the end banner's skull, gzipped, within budget;
                        # the deploy runs it
 npm run digest         # the last 7 days of play stats and stored losses, as Markdown, from the
                        # Worker's tallies (and Umami's visitors with UMAMI_API_KEY); LOSS_READ_KEY
@@ -184,7 +185,7 @@ server on 5173.
 - `src/render/` is three.js only. Animations use `tween`/`wait` from `render/tween.js`, so
   they follow the monster-turn speed setting (`playback.rate`). `calm()` there is reduced
   motion (the Motion setting, or the system's on System; `data-motion` on `<html>` for CSS):
-  no shake, no camera pans, no drifting text, a still title logo, steady torches without
+  no shake, no camera pans, no drifting text, a still banner skull, steady torches without
   embers or dust (`Motes` in `render/motes.js`) and no hit-stop.
   The 3D view draws every frame only while something moves (`animating()` in `tween.js`:
   tweens, waits, input), else about 15 a second (`stage.js`). Anything else that moves the
@@ -386,16 +387,16 @@ server on 5173.
   behind the target (`board.scars.splat`, its colour from `splashOf` in `effects.js`).
   Clamp any `pow` in vertex or colour maths (`Math.max(0, …)`): one NaN pixel spreads over the
   whole screen through the glow's bloom.
-- The title's 3D emblem (`render/titleLogo.js`, its own renderer and chunk) replaces its still
-  (the same size) once the skull in `public/models/skull/` loads, and draws only while the title
-  is on screen. Without WebGL, with Data Saver or on 2G its still (`boot-logo.jpg`) stays.
-  Clicking the skull (or K) plays its moves in turn with `sfx.skull(move)`; a glow hints at it
-  until the first click; its eyes follow the pointer (`pose.look`) and flare at the title's
-  buttons (`glance`). The end banner mounts a second one that laughs at the won campaign and
-  chatters after a defeat (`bannerSkull` in `main.js`). `public/boot-logo.jpg` (the boot screen,
-  the run card), the app icons, `og-image.jpg` and the title and victory screenshots are stills
-  of it: `npm run stills` re-renders them. The skull is `skull.glb` (from its OBJ scan by
-  `scripts/skull-glb.mjs`), and the figures wait for it, up to 6 s, on the title.
+- The logo is `docs/logo/` (its README says how it was made): `npm run logo` makes `public/logo.webp`
+  (the title's and boot screen's heading) and the app icons, `npm run steam:capsules` lays its
+  lettering over the store art and the link preview, `npm run steam:assets` frames the desktop icons.
+- The end banner's 3D emblem (`render/titleLogo.js`, its own renderer and chunk) laughs at the won
+  campaign and chatters after a defeat (`bannerSkull` in `main.js`, loaded the first time). It replaces
+  its still (`public/banner-skull.jpg`, the same size) once the skull in `public/models/skull/` loads;
+  without WebGL, with Data Saver or on 2G the still stays. Clicking it (or K) plays its moves in turn
+  with `sfx.skull(move)`; its eyes follow the pointer (`pose.look`). `npm run stills` re-renders the
+  still and the README's title and victory screenshots. The skull is `skull.glb` (from its OBJ scan by
+  `scripts/skull-glb.mjs`).
 - The itch.io build is `--mode itch` (`import.meta.env.MODE === 'itch'`): base `./`, no service
   worker, replay and challenge links point at the GitHub Pages site (`SITE` in `links.js`), co-op
   invites copy a room code (`ITCH` in `ui/coop.js`), Umami takes its frame's hosts (`ITCH_HOSTS` in `stats.js`) into a website of its own (`ITCH_WEBSITE`),
@@ -564,7 +565,7 @@ server on 5173.
   file and loads one back, `backup.js` and `mountSaveBackup` in `ui/screenTools.js`; a new key
   is backed up as long as it keeps that prefix). The corner's Full screen button is
   `mountFullscreen` there, made before the Hud so `buttonTips` gives it a card. The keys are `settings`,
-  `threats`, `tips`, `history`, `achievements`, `daily`, `weekly`, `best-fights`, `bestiary`, `bestiary-read`, `slain`, `elites-slain`, `hurt`, `heard`, `last-fight`, `won-run`, `deepest`, `skull-poked`, `map-act`, `install-tip`, `loss-key`, `endless`, `endless-best`, `drills`, ….
+  `threats`, `tips`, `history`, `achievements`, `daily`, `weekly`, `best-fights`, `bestiary`, `bestiary-read`, `slain`, `elites-slain`, `hurt`, `heard`, `last-fight`, `won-run`, `deepest`, `map-act`, `install-tip`, `loss-key`, `endless`, `endless-best`, `drills`, ….
 
 ## Adding content
 

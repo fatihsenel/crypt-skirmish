@@ -521,42 +521,28 @@ Object.assign(later, {
 // goes straight onto the camp (no wait for main.js, which is here by then).
 camp.h.onShown = later.onShown;
 
-// The 3D emblem loads on its own and replaces its still (the same size, so nothing jumps) when
-// it's ready. With Data Saver on, or on a 2G connection, the still stays and the skull isn't
-// downloaded.
+// With Data Saver on, or on a 2G connection, the end banner's skull stays a still and the 3D one
+// isn't downloaded.
 const slowLink = ((c) => !!c && (c.saveData || /2g/.test(c.effectiveType ?? '')))(navigator.connection);
-const logoModule = () => import('./render/titleLogo.js');
-let titleLogo = null, bannerLogo = null;
-// Settles once the skull is up (or has failed): the title's figure downloads wait for it.
-const titleLogoUp = slowLink ? Promise.resolve() : logoModule().then((m) => m.mountTitleLogo(document.querySelector('#title .title-emblem'))).then((l) => { titleLogo = l; }).catch(() => {});
+let bannerLogo = null;
 
 /**
- * The end banner's skull (the won campaign and every defeat): a second 3D emblem, mounted the
+ * The end banner's skull (the won campaign and every defeat): the 3D emblem, mounted the
  * first time, that plays `move`: a laugh for the won campaign, a mocking chatter for a defeat.
  */
 function bannerSkull(move) {
   if (slowLink) return;
-  bannerSkull.mounting ??= logoModule()
-    .then((m) => m.mountTitleLogo(document.querySelector('#banner-emblem img'), { className: 'banner-logo', hint: false }))
+  bannerSkull.mounting ??= import('./render/titleLogo.js')
+    .then((m) => m.mountTitleLogo(document.querySelector('#banner-emblem img'), { className: 'banner-logo' }))
     .catch(() => null);
   bannerSkull.mounting.then((l) => { bannerLogo = l; setTimeout(() => l?.poke(move), 900); });
 }
 
-// The title's skull glances at a button as the pointer or the keyboard focus reaches it.
-const titleEl = document.getElementById('title');
-const onButton = (ev) => {
-  const b = ev.target.closest?.('button');
-  if (b && ev.relatedTarget?.closest?.('button') !== b) titleLogo?.glance();
-};
-titleEl.addEventListener('pointerover', onButton);
-titleEl.addEventListener('focusin', onButton);
-
-// K: the skull on the title (or the end banner) plays its next move.
+// K: the skull on the end banner plays its next move.
 window.addEventListener('keydown', (ev) => {
   if (ev.code !== 'KeyK' || ev.repeat || ev.altKey || ev.metaKey || ev.ctrlKey || replay) return;
   if (ev.target instanceof HTMLInputElement) return; // typing a hero's name
-  if (!document.getElementById('title').hidden) titleLogo?.poke();
-  else if (!document.getElementById('banner-emblem').hidden) bannerLogo?.poke();
+  if (!document.getElementById('banner-emblem').hidden) bannerLogo?.poke();
 });
 
 function startCampaign(difficulty, names, classes, opts) {
@@ -5530,16 +5516,14 @@ if (levelParam >= 1 && levelParam <= LEVELS.length) {
       history.replaceState(null, '', location.pathname + location.search);
       lobby.show(null, m[1].toUpperCase(), { watch: !!m[2] });
     }
-    // While the title is up, once its skull is in (at most 6 s: on mobile data the two would
-    // share the line and the skull would come last): the figures for the room the player is
+    // While the title is up: the figures for the room the player is
     // most likely to enter next (the saved fight, the rooms open from the saved camp, or the
     // first room), then every other model. A fight started sooner asks for its own at once.
     let next = [START_NODE];
     if (save?.fight) next = [save.fight.node];
     else if (save) next = choices(save).filter((id) => NODES[id].kind === 'fight');
     const first = [...new Set(next.flatMap((id) => roomFiles(id, save?.party ?? null)))];
-    Promise.race([titleLogoUp, new Promise((r) => setTimeout(r, 6000))])
-      .then(() => loadModels(first)).then(() => loadModels(allFiles())).then(() => saveLoaded(true)); // all in: keep them offline
+    loadModels(first).then(() => loadModels(allFiles())).then(() => saveLoaded(true)); // all in: keep them offline
   }
   hideBoot();
 }
