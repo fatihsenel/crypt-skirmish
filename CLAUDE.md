@@ -21,6 +21,8 @@ npm run hero-voices    # make the heroes' spoken lines again (fal.ai, needs FAL_
                        # -- --list shows the words), after changing them
 npm run battle-lines   # speak the speech bubbles' lines that have no clip yet (as above, `-- --list` too;
                        # -- m-goblin --redo again), after changing speech.js
+npm run scene-art      # make the camp scenes' pictures again (fal.ai, needs FAL_KEY and ffmpeg;
+                       # -- <id> for one, -- --list shows the words), after adding a scene, stop or rest
 npm run coop-relay     # the co-op relay on ws://localhost:8788: the dev server's Play together
                        # connects to it (the built game to the Worker's Durable Object)
 npm run build          # production bundle (base path /crypt-skirmish/ in vite.config.js)
@@ -656,10 +658,11 @@ server on 5173.
 - **Stop with no fight:** a node of `kind: 'event'` in `NODES`, its words and options in
   `EVENTS`, and its rule in `takeEvent` and `eventProblem` (`game/campaign.js`); the camp
   draws its options as buttons (`data-enter="altar:offer"`) and `EVENT_NEWS` in `camp.js` says
-  what happened. Lasting effects ride with the party (potions, the pack, a `boon` item), so
-  fight records need nothing new.
+  what happened. It needs a picture, `public/scenes/<id>.webp`: its words in `scripts/scene-art.mjs`,
+  shown by `showArt` in `ui/campExtras.js` (`tests/sceneArt.test.js` checks; a `kind: 'rest'` node needs one
+  too). Lasting effects ride with the party (potions, the pack, a `boon` item), so fight records need nothing new.
 - **Story scene:** `SCENES` in `game/story.js` (`after` a room, `when` earlier answers, words
-  and options with `desc` and `news`); what it pays goes in `GOLD` or `POTIONS` there, never into
+  and options with `desc` and `news`), with a picture as a stop has; what it pays goes in `GOLD` or `POTIONS` there, never into
   a fight. Answers live in the campaign's `story` (checked by `cleanStory` in `parseSave`), a
   waiting scene blocks the way on (`pendingScene`, `data-enter="scene:id:opt"`), a node's or
   edge's `story` hides it until those answers are given (`nodeShown`, `choices`), and the last

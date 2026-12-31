@@ -1,9 +1,10 @@
 /**
  * The camp's later additions, written into its panels after each redraw (`onShown`), since the
  * camp's own script is on the title's budget: a room's bounty, scouting ahead, exhaustion from
- * pressing on, and each hero's attunement. The rules are game/roomGoals.js; loaded with the game.
+ * pressing on, each hero's attunement, and the picture over a scene, a stop or a rest. The rules are game/roomGoals.js; loaded with the game.
  */
 import { NODES, heroUnit } from '../game/campaign.js';
+import { pendingScene } from '../game/story.js';
 import { roomGoal, partyExhaustion, PRESS_AFTER, PRESS_GOLD } from '../game/roomGoals.js';
 import { scoutOf, scoutProblem, roomMonsters, SCOUT_DC } from '../game/scouting.js';
 import { ITEMS, attuned, ATTUNE_MAX } from '../game/items.js';
@@ -72,10 +73,31 @@ function missionLine(r) {
     : `<strong>${esc(r.name)} came back hurt</strong> from ${job}, with half the pay: ${got}.`;
 }
 
+/** The scene, the stop with a choice or the rest the room card shows, whose picture is public/scenes/<id>.webp, or null. */
+export const sceneArtId = (state, selected) => pendingScene(state) ?? (['event', 'rest'].includes(NODES[selected]?.kind) ? selected : null);
+
+let art = null; // the picture up now, kept so a redraw of the camp doesn't make it blink
+
+/** Put the scene's picture over its words. Its words say what it shows, so it's silent to a screen reader. */
+function showArt(state, selected) {
+  const id = sceneArtId(state, selected);
+  if (!id) return;
+  if (art?.dataset.scene !== id) {
+    art = new Image(960, 400);
+    art.className = 'scene-art';
+    art.alt = '';
+    art.dataset.scene = id;
+    art.onerror = (ev) => { ev.target.remove(); art = null; }; // no signal: the words alone, as before
+    art.src = `${import.meta.env.BASE_URL}scenes/${id}.webp`;
+  }
+  (document.querySelector('#camp-room .room-gate') ?? document.querySelector('#camp-room'))?.prepend(art);
+}
+
 /** Fill in the camp's extras after a redraw. */
 export function decorateCamp(camp, { together = false } = {}) {
   const state = camp.state;
   if (!state) return;
+  showArt(state, camp.selected);
   // The guild hall's button, beside the village's (game/guild.js); not in a run together.
   let guild = document.querySelector('#camp-guild');
   if (!guild) {
