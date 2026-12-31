@@ -25,6 +25,7 @@
     "touch-check": "node scripts/touch-check.mjs",
     "stills": "vite build && node scripts/stills.mjs",
     "hero-voices": "node scripts/hero-voices.mjs",
+    "scene-art": "node scripts/scene-art.mjs",
     "models": "node scripts/compress-models.js",
     "lint": "eslint .",
     "size-check": "node scripts/size-check.mjs",
