@@ -138,8 +138,9 @@
 #title .title-buttons :is(.primary, #title-continue[hidden] ~ #title-new):hover { background: linear-gradient(180deg, #f8e1a0, #d6a94f 55%, #b5873a); }
 [data-motion=reduce] #title .title-buttons button { transition: none; transform: none; }
 @media (max-width: 600px) {
-  #title .title-buttons button { flex: 1; min-width: 0; padding-inline: 8px; font-size: 12.5px; letter-spacing: 0.05em; white-space: nowrap; }
+  #title .title-buttons button { flex: 1 0 40%; min-width: max-content; padding-inline: 8px; font-size: 12.5px; letter-spacing: 0.05em; white-space: nowrap; }
   #title .title-buttons :is(.primary, #title-continue[hidden] ~ #title-new) { flex-basis: 100%; }
+  #title-continue[hidden] ~ #title-new { order: -1; }
 }
 #title-continue[hidden] { display: none; }
 #title-save { min-height: 1.4em; margin-top: 14px; font-size: 12.5px; }
