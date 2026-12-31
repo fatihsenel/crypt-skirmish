@@ -17,6 +17,8 @@ npm run touch-check    # phone taps and layout in headless Chrome (dev server on
                        # SEED=3 LATE=700 (a late lift must still be a tap) and
                        # SEED=3 SIDEWAYS=1 (the phone on its side, 812×375)
 npm run stills         # re-render the 3D emblem's stills and README shots, after changing it
+npm run hero-voices    # make the heroes' spoken lines again (fal.ai, needs FAL_KEY and ffmpeg;
+                       # -- --list shows the words), after changing them
 npm run coop-relay     # the co-op relay on ws://localhost:8788: the dev server's Play together
                        # connects to it (the built game to the Worker's Durable Object)
 npm run build          # production bundle (base path /crypt-skirmish/ in vite.config.js)
