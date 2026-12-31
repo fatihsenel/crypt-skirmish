@@ -1,0 +1,69 @@
+"In Game Actions"
+{
+  "actions"
+  {
+    "Combat"
+    {
+      "title" "#Set_Combat"
+      "StickPadGyro"
+      {
+        "CameraPan"
+        {
+          "title" "#Action_CameraPan"
+          "input_mode" "joystick_move"
+        }
+        "CursorMove"
+        {
+          "title" "#Action_CursorMove"
+          "input_mode" "joystick_move"
+        }
+      }
+      "Button"
+      {
+        "Confirm"       "#Action_Confirm"
+        "Cancel"        "#Action_Cancel"
+        "EndTurn"       "#Action_EndTurn"
+        "UndoMove"      "#Action_UndoMove"
+        "PrevAction"    "#Action_PrevAction"
+        "NextAction"    "#Action_NextAction"
+        "ToggleHelp"    "#Action_ToggleHelp"
+        "ToggleLog"     "#Action_ToggleLog"
+        "CycleCamera"   "#Action_CycleCamera"
+        "TacticalPing"  "#Action_TacticalPing"
+      }
+    }
+    "Menus"
+    {
+      "title" "#Set_Menus"
+      "Button"
+      {
+        "MenuSelect"    "#Action_Confirm"
+        "MenuBack"      "#Action_Cancel"
+        "PrevTab"       "#Action_PrevTab"
+        "NextTab"       "#Action_NextTab"
+      }
+    }
+  }
+  "localization"
+  {
+    "english"
+    {
+      "Set_Combat"        "Tactical Combat"
+      "Set_Menus"         "Camp & Menus"
+      "Action_CameraPan"  "Pan Camera"
+      "Action_CursorMove" "Move Tile Cursor"
+      "Action_Confirm"    "Select / Confirm (A)"
+      "Action_Cancel"     "Cancel / Close (B)"
+      "Action_EndTurn"    "End Turn (X)"
+      "Action_UndoMove"   "Undo Move (Y)"
+      "Action_PrevAction" "Previous Ability (LB)"
+      "Action_NextAction" "Next Ability (RB)"
+      "Action_PrevTab"    "Previous Tab (LB)"
+      "Action_NextTab"    "Next Tab (RB)"
+      "Action_ToggleHelp" "Controls & Help (View)"
+      "Action_ToggleLog"  "Combat Log (Menu)"
+      "Action_CycleCamera" "Action Camera Toggle"
+      "Action_TacticalPing" "Tactical Ping Wheel"
+    }
+  }
+}

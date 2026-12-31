@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('cryptDesktop', Object.freeze({
     cloudSave: (payload) => ipcRenderer.invoke('steam:cloud-save', payload),
     cloudLoad: () => ipcRenderer.invoke('steam:cloud-load'),
     openStoreOverlay: (appId) => ipcRenderer.invoke('steam:open-store', appId),
+    openCommunityHub: (appId) => ipcRenderer.invoke('steam:open-community', appId),
     submitLeaderboard: (board, score, details) => ipcRenderer.invoke('steam:leaderboard-submit', { board, score, details }),
     getLeaderboard: (board, scope) => ipcRenderer.invoke('steam:leaderboard-get', { board, scope }),
     publishWorkshop: (payload) => ipcRenderer.invoke('steam:workshop-publish', payload),

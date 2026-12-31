@@ -1,14 +1,17 @@
 // Steam Desktop Wrapper UI Controls (mounted dynamically from main.js — 0 bytes on title).
 // Activates automatically inside Electron (`window.cryptDesktop?.isDesktop`) or with `?desktop=1`.
 
+import '../styles/desktopShell.css';
 import { steamBridge } from '../steam/bridge.js';
-import { STEAM_LOCALES, loadSteamLocale, saveSteamLocale, tSteam } from '../game/steamLocale.js';
+import { STEAM_LOCALES, loadSteamLocale, saveSteamLocale, tSteam, applySteamLocaleToDom } from '../game/steamLocale.js';
+import { GRAPHICS_PRESETS, FPS_CAPS, loadPerfProfile, savePerfProfile } from '../game/perfProfile.js';
+import { loadHapticsEnabled, saveHapticsEnabled, triggerRumble } from '../game/haptics.js';
 
 const RESOLUTIONS = [
-  { id: '1280x720',  width: 1280, height: 720,  label: '1280 × 720 (HD)' },
-  { id: '1280x800',  width: 1280, height: 800,  label: '1280 × 800 (Steam Deck)' },
-  { id: '1600x900',  width: 1600, height: 900,  label: '1600 × 900 (HD+)' },
-  { id: '1920x1080', width: 1920, height: 1080, label: '1920 × 1080 (Full HD)' },
+  { id: '1280x720',  width: 1280, height: 720,  label: '1280 × 720' },
+  { id: '1280x800',  width: 1280, height: 800,  label: '1280 × 800' },
+  { id: '1600x900',  width: 1600, height: 900,  label: '1600 × 900' },
+  { id: '1920x1080', width: 1920, height: 1080, label: '1920 × 1080' },
 ];
 
 const MODES = [
@@ -43,12 +46,14 @@ function getBridge() {
   };
 }
 
-/** Mount Steam Desktop Display settings & Quit to Desktop controls cleanly. */
-export function mountDesktopShell({ onToast = null } = {}) {
+/** Mount Steam Desktop Display settings, Steam Deck Perf/Haptics & Quit to Desktop controls cleanly. */
+export function mountDesktopShell({ onToast = null, onPerfChange = null } = {}) {
   if (typeof document === 'undefined' || !isDesktopRuntime()) return null;
   const api = getBridge();
   let state = { mode: 'windowed', width: 1280, height: 800, platform: api.platform ?? 'desktop', version: '0.1.0' };
   let steamInfo = { connected: false, appId: 480, personaName: 'Offline', isSteamDeck: false, syncedAchievements: 0, cloudSavedAt: null };
+  let perf = loadPerfProfile();
+  let rumbleOn = loadHapticsEnabled();
 
   // 1. Settings panel: Desktop Display & Quit to Desktop section
   const settings = document.getElementById('settings');
@@ -56,55 +61,78 @@ export function mountDesktopShell({ onToast = null } = {}) {
   if (settings && !box) {
     box = document.createElement('div');
     box.id = 'desktop-display-row';
-    box.className = 'setting-row';
-    box.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(16,22,34,0.78);border:1px solid rgba(96,200,255,0.28)';
+    box.className = 'setting-row steam-desk';
 
     const render = () => {
       const curRes = `${state.width}x${state.height}`;
       const loc = loadSteamLocale();
-      const platLabel = api.preview ? 'Desktop Preview' : (state.platform === 'darwin' ? 'macOS' : state.platform === 'win32' ? 'Windows' : 'Linux / Deck');
+      const platLabel = api.preview ? 'Preview' : (state.platform === 'darwin' ? 'macOS' : state.platform === 'win32' ? 'Windows' : 'Linux / Deck');
       const steamBadge = steamInfo.connected
-        ? `Steam Connected · ${steamInfo.personaName}`
-        : `AppID ${steamInfo.appId} · Local Auto-Cloud`;
-      const cloudNote = steamInfo.cloudSavedAt ? `Synced ${new Date(steamInfo.cloudSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Ready to sync';
+        ? `${steamInfo.personaName}`
+        : `AppID ${steamInfo.appId} · Local Cloud`;
+      const cloudNote = steamInfo.cloudSavedAt
+        ? `Synced ${new Date(steamInfo.cloudSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+        : 'Ready';
+      const fpsLabel = (c) => (c.value === 40 ? '40 FPS · Deck' : c.value === 30 ? '30 FPS · Battery' : c.value === 60 ? '60 FPS' : 'Unlimited');
       box.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <strong style="font-size:12px;color:#60c8ff;letter-spacing:0.03em">🖥 ${tSteam('desktopHeading', loc)}</strong>
-          <span style="font-size:10.5px;color:rgba(215,242,255,0.75)">${platLabel} · F11</span>
+        <div class="sd-head">
+          <strong class="sd-title">${tSteam('desktopHeading', loc)}</strong>
+          <span class="sd-meta"><span>${platLabel}</span><kbd class="sd-kbd">F11</kbd></span>
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 8px;border-radius:7px;background:rgba(10,14,24,0.8);border:1px solid rgba(96,200,255,0.2);font-size:11px">
-          <span style="color:${steamInfo.connected ? '#7ee787' : '#bae6fd'}">🎮 ${steamBadge}</span>
-          <span id="steam-cloud-note" style="color:rgba(235,224,200,0.68)">${cloudNote}</span>
+        <div class="sd-status">
+          <span class="sd-status-left">
+            <span class="sd-dot ${steamInfo.connected ? 'online' : ''}" aria-hidden="true"></span>
+            <span>${steamBadge}</span>
+          </span>
+          <span id="steam-cloud-note" class="sd-cloud-note">${cloudNote}</span>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px">
+        <div class="sd-seg" role="group" aria-label="Display Mode">
           ${MODES.map((m) => {
             const on = state.mode === m.id;
-            return `<button type="button" data-dmode="${m.id}" style="padding:5px 6px;border-radius:7px;font-size:11.5px;font-weight:${on ? 700 : 500};cursor:pointer;border:1px solid ${on ? 'rgba(96,200,255,0.85)' : 'rgba(255,255,255,0.14)'};background:${on ? 'rgba(56,189,248,0.22)' : 'rgba(255,255,255,0.04)'};color:${on ? '#e6f7ff' : '#d8ccb2'}">${tSteam(m.id, loc)}</button>`;
+            return `<button type="button" data-dmode="${m.id}" class="${on ? 'active' : ''}" aria-pressed="${on}">${tSteam(m.id, loc)}</button>`;
           }).join('')}
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-          <label style="display:grid;gap:4px">
-            <span style="font-size:11px;color:#d8ccb2">Resolution</span>
-            <select id="desktop-res-sel" aria-label="Window Resolution" style="width:100%;padding:6px 8px;border-radius:7px;background:#10141f;color:#f4e7c8;border:1px solid rgba(255,255,255,0.16);font-size:11.5px">
+        <div class="sd-grid">
+          <label class="sd-field">
+            <span class="sd-label">${tSteam('resolutionLabel', loc)}</span>
+            <select id="desktop-res-sel" class="sd-select" aria-label="Window Resolution">
               ${RESOLUTIONS.map((r) => `<option value="${r.id}" ${curRes === r.id ? 'selected' : ''}>${r.label}</option>`).join('')}
             </select>
           </label>
-          <label style="display:grid;gap:4px">
-            <span style="font-size:11px;color:#d8ccb2">🌐 ${tSteam('languageLabel', loc)}</span>
-            <select id="desktop-locale-sel" aria-label="Steam Language" style="width:100%;padding:6px 8px;border-radius:7px;background:#10141f;color:#f4e7c8;border:1px solid rgba(255,255,255,0.16);font-size:11.5px">
+          <label class="sd-field">
+            <span class="sd-label">${tSteam('languageLabel', loc)}</span>
+            <select id="desktop-locale-sel" class="sd-select" aria-label="Steam Language">
               ${STEAM_LOCALES.map((l) => `<option value="${l.code}" ${loc === l.code ? 'selected' : ''}>${l.native}</option>`).join('')}
+            </select>
+          </label>
+          <label class="sd-field">
+            <span class="sd-label">${tSteam('qualityLabel', loc)}</span>
+            <select id="desktop-quality-sel" class="sd-select" aria-label="Graphics Quality">
+              ${Object.values(GRAPHICS_PRESETS).map((g) => `<option value="${g.id}" ${perf.quality === g.id ? 'selected' : ''}>${g.label}</option>`).join('')}
+            </select>
+          </label>
+          <label class="sd-field">
+            <span class="sd-label">${tSteam('fpsCapLabel', loc)}</span>
+            <select id="desktop-fps-sel" class="sd-select" aria-label="FPS Cap">
+              ${FPS_CAPS.map((c) => `<option value="${c.value}" ${perf.fpsCap === c.value ? 'selected' : ''}>${fpsLabel(c)}</option>`).join('')}
             </select>
           </label>
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-top:2px">
-          <button type="button" id="desktop-cloud-btn" style="padding:6px 8px;border-radius:7px;font-size:11.5px;cursor:pointer;border:1px solid rgba(96,200,255,0.42);background:rgba(56,189,248,0.12);color:#d7f2ff">☁ ${tSteam('syncCloud', loc)}</button>
-          <button type="button" id="desktop-saves-btn" style="padding:6px 8px;border-radius:7px;font-size:11.5px;cursor:pointer;border:1px solid rgba(240,207,123,0.34);background:rgba(240,207,123,0.1);color:#f6e7c4">📁 ${tSteam('savesFolder', loc)}</button>
+        <div class="sd-toggle-row">
+          <span class="sd-toggle-label">${tSteam('rumbleLabel', loc)}</span>
+          <button type="button" id="desktop-rumble-btn" class="sd-switch" aria-label="${tSteam('rumbleLabel', loc)}" aria-pressed="${rumbleOn}"></button>
         </div>
-        <button type="button" id="desktop-quit-btn" style="width:100%;padding:6px 8px;border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer;border:1px solid rgba(248,113,113,0.52);background:rgba(185,28,28,0.22);color:#ffd5d5">⏻ ${tSteam('quitDesktop', loc)}</button>
+
+        <div class="sd-actions">
+          <button type="button" id="desktop-cloud-btn" class="sd-btn">☁ ${tSteam('syncCloud', loc)}</button>
+          <button type="button" id="desktop-saves-btn" class="sd-btn">📁 ${tSteam('savesFolder', loc)}</button>
+        </div>
+        <button type="button" id="desktop-community-btn" class="sd-btn">💬 ${tSteam('communityHub', loc)}</button>
+        <button type="button" id="desktop-quit-btn" class="sd-quit">⏻ ${tSteam('quitDesktop', loc)}</button>
       `;
 
       box.querySelectorAll('[data-dmode]').forEach((btn) => {
@@ -127,9 +155,32 @@ export function mountDesktopShell({ onToast = null } = {}) {
 
       box.querySelector('#desktop-locale-sel')?.addEventListener('change', (ev) => {
         const code = saveSteamLocale(ev.target.value);
+        applySteamLocaleToDom(code);
         const info = STEAM_LOCALES.find((l) => l.code === code);
         render();
-        onToast?.(`🌐 Language: ${info?.native || code}`);
+        onToast?.(`🌐 ${tSteam('languageLabel', code)}: ${info?.native || code}`);
+      });
+
+      box.querySelector('#desktop-quality-sel')?.addEventListener('change', (ev) => {
+        perf = savePerfProfile({ ...perf, quality: ev.target.value });
+        onPerfChange?.(perf);
+        render();
+        onToast?.(`⚡ Graphics: ${GRAPHICS_PRESETS[perf.quality]?.label || perf.quality}`);
+      });
+
+      box.querySelector('#desktop-fps-sel')?.addEventListener('change', (ev) => {
+        perf = savePerfProfile({ ...perf, fpsCap: Number(ev.target.value) });
+        onPerfChange?.(perf);
+        render();
+        const cap = FPS_CAPS.find((c) => c.value === perf.fpsCap);
+        onToast?.(`🔋 ${cap?.label || `${perf.fpsCap} FPS`}`);
+      });
+
+      box.querySelector('#desktop-rumble-btn')?.addEventListener('click', () => {
+        rumbleOn = saveHapticsEnabled(!rumbleOn);
+        if (rumbleOn) triggerRumble('hit', { enabled: true });
+        render();
+        onToast?.(`🎮 ${tSteam('rumbleLabel')}: ${rumbleOn ? tSteam('on') : tSteam('off')}`);
       });
 
       box.querySelector('#desktop-cloud-btn')?.addEventListener('click', async () => {
@@ -144,6 +195,11 @@ export function mountDesktopShell({ onToast = null } = {}) {
         onToast?.(api.preview ? '📁 Saves folder opens in Electron desktop build' : '📁 Opened desktop saves folder');
       });
 
+      box.querySelector('#desktop-community-btn')?.addEventListener('click', () => {
+        steamBridge.openCommunityHub();
+        onToast?.(`💬 ${tSteam('communityHub')}`);
+      });
+
       box.querySelector('#desktop-quit-btn')?.addEventListener('click', () => {
         if (api.preview) onToast?.('⏻ Quit to Desktop closes the Steam desktop app');
         else api.quit();
@@ -151,6 +207,8 @@ export function mountDesktopShell({ onToast = null } = {}) {
     };
 
     render();
+    applySteamLocaleToDom(loadSteamLocale());
+    onPerfChange?.(perf);
     api.getInfo?.().then((info) => {
       if (info) { state = { ...state, ...info }; render(); }
     }).catch(() => {});

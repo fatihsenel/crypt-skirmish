@@ -2,6 +2,7 @@
 import '../styles/demoWishlist.css';
 import { DEMO_FULL_FEATURES, STEAM_STORE_URL } from '../game/steamDemo.js';
 import { steamBridge } from '../steam/bridge.js';
+import { tSteam } from '../game/steamLocale.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -14,10 +15,10 @@ export function mountDemoCampPill({ onClick }) {
     btn = document.createElement('button');
     btn.id = 'camp-demo-wishlist';
     btn.type = 'button';
-    btn.innerHTML = '<span class="demo-tag">Next Fest Demo</span><span>★ Wishlist on Steam</span>';
     btn.addEventListener('click', () => onClick?.(btn));
     head.appendChild(btn);
   }
+  btn.innerHTML = `<span class="demo-tag">${esc(tSteam('nextFestTag'))}</span><span>★ ${esc(tSteam('wishlistCta'))}</span>`;
   btn.hidden = false;
   return btn;
 }
@@ -73,8 +74,8 @@ export function openDemoWishlistModal({ opener = null, reason = 'banner', roomNa
       <div class="dw-grid">${featuresHtml}</div>
       <p class="dw-note">✓ Save Transfer Ready: Your Act I campaign progress, party builds, and achievements carry directly into the full Steam release.</p>
       <div class="dw-actions">
-        <button type="button" class="dw-secondary" data-dw-close>Continue Exploring Act I</button>
-        <a class="dw-primary" href="${esc(STEAM_STORE_URL)}" target="_blank" rel="noopener noreferrer">★ Wishlist on Steam</a>
+        <button type="button" class="dw-secondary" data-dw-close>${esc(tSteam('continueDemo'))}</button>
+        <a class="dw-primary" href="${esc(STEAM_STORE_URL)}" target="_blank" rel="noopener noreferrer">★ ${esc(tSteam('wishlistCta'))}</a>
       </div>
     </div>
   `;

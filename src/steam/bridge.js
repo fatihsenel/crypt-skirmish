@@ -18,6 +18,8 @@ export const CLOUD_KEYS = [
   'crypt-skirmish:season-pass',
   'crypt-skirmish:grimoire',
   'crypt-skirmish:locale',
+  'crypt-skirmish:haptics',
+  'crypt-skirmish:perf',
 ];
 
 /** Convert a local achievement id to its Steamworks API name (`ACH_*`). */
@@ -182,6 +184,19 @@ class SteamBridge {
     if (this.ipc?.openStoreOverlay) {
       try {
         return await this.ipc.openStoreOverlay();
+      } catch { /* fall back to window.open */ }
+    }
+    if (typeof window !== 'undefined' && /^https?:\/\//i.test(fallbackUrl)) {
+      window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+      return { ok: true, overlay: false, url: fallbackUrl };
+    }
+    return { ok: false, overlay: false, url: fallbackUrl };
+  }
+
+  async openCommunityHub(fallbackUrl = 'https://steamcommunity.com/') {
+    if (this.ipc?.openCommunityHub) {
+      try {
+        return await this.ipc.openCommunityHub();
       } catch { /* fall back to window.open */ }
     }
     if (typeof window !== 'undefined' && /^https?:\/\//i.test(fallbackUrl)) {

@@ -10,7 +10,7 @@ import {
   normalizeWindowState,
   resolveAppAsset,
 } from '../desktop/windowState.mjs';
-import { createSteamworksHost, resolveStoreUrl } from '../desktop/steamworks.mjs';
+import { createSteamworksHost, resolveStoreUrl, resolveDiscussionsUrl } from '../desktop/steamworks.mjs';
 import { loadSteamConfig } from '../scripts/steam-sync-config.mjs';
 import { ACHIEVEMENTS } from '../src/game/achievements.js';
 import '../src/game/extraAchievements.js';
@@ -34,7 +34,9 @@ import { STEAM_GIF_SPECS } from '../scripts/steam-gifs.mjs';
 import { STEAM_TRADING_CARDS, STEAM_BADGES, STEAM_BACKGROUNDS } from '../scripts/steam-community.mjs';
 import { serializeCryptMapPack, parseCryptMapPack, cryptMapFilename } from '../src/game/workshopPack.js';
 import { starterBlueprint } from '../src/game/dungeonForge.js';
-import { STEAM_LOCALES, normalizeLocale, tSteam } from '../src/game/steamLocale.js';
+import { STEAM_LOCALES, normalizeLocale, tSteam, LOCALE_STRINGS } from '../src/game/steamLocale.js';
+import { HAPTIC_PRESETS, loadHapticsEnabled, saveHapticsEnabled, triggerRumble } from '../src/game/haptics.js';
+import { GRAPHICS_PRESETS, FPS_CAPS, normalizePerfProfile, loadPerfProfile, savePerfProfile } from '../src/game/perfProfile.js';
 
 describe('Steam Desktop Wrapper (Electron helpers & security)', () => {
   it('defines display modes and Steam Deck native 1280x800 default window state', () => {
@@ -160,6 +162,9 @@ describe('Steam Desktop Wrapper (Electron helpers & security)', () => {
     }
     expect(existsSync(path.resolve('docs/steam/store-page.md'))).toBe(true);
     expect(existsSync(path.resolve('docs/steam/review-checklist.md'))).toBe(true);
+    expect(existsSync(path.resolve('docs/steam/press-kit.md'))).toBe(true);
+    expect(resolveDiscussionsUrl(1234560)).toBe('https://steamcommunity.com/app/1234560/discussions/');
+    expect(resolveDiscussionsUrl(480)).toBe('https://steamcommunity.com/');
     expect(existsSync(path.resolve('.github/workflows/steam.yml'))).toBe(true);
     for (const vdf of ['app_build.vdf', 'depot_win.vdf', 'depot_mac.vdf', 'depot_linux.vdf']) {
       expect(existsSync(path.resolve('desktop/steam', vdf))).toBe(true);
@@ -278,6 +283,41 @@ describe('Steam Desktop Wrapper (Electron helpers & security)', () => {
       const b = readFileSync(path.resolve('docs/steam/community', `${bg.id}-1920x1080.png`));
       expect(b.readUInt32BE(16)).toBe(1920);
       expect(b.readUInt32BE(20)).toBe(1080);
+    }
+  });
+
+  it('supports Controller Haptics, Steam Input VDF, Steam Deck Perf Presets & full 6-language UI strings', () => {
+    // 1. Controller Haptics & Steam Input VDF
+    expect(Object.keys(HAPTIC_PRESETS)).toEqual(expect.arrayContaining(['hit', 'crit', 'poiseBreak', 'blast', 'bridgeCollapse', 'duoUltimate']));
+    expect(existsSync(path.resolve('desktop/steam/game_actions.vdf'))).toBe(true);
+    const calls = [];
+    const fakeNav = {
+      getGamepads: () => [{ vibrationActuator: { type: 'dual-rumble', playEffect: (t, p) => calls.push({ t, p }) } }],
+    };
+    expect(triggerRumble('duoUltimate', { nav: fakeNav, enabled: true })).toBe(true);
+    expect(calls[0].t).toBe('dual-rumble');
+    expect(calls[0].p.duration).toBe(HAPTIC_PRESETS.duoUltimate.duration);
+    expect(triggerRumble('crit', { nav: fakeNav, enabled: false })).toBe(false);
+    const map = new Map();
+    const store = { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)) };
+    expect(loadHapticsEnabled(store)).toBe(true);
+    saveHapticsEnabled(false, store);
+    expect(loadHapticsEnabled(store)).toBe(false);
+
+    // 2. Steam Deck Graphics Quality & 30/40/60 FPS Cap
+    expect(Object.keys(GRAPHICS_PRESETS)).toEqual(['low', 'balanced', 'ultra']);
+    expect(FPS_CAPS.map((c) => c.value)).toEqual([30, 40, 60, 0]);
+    expect(normalizePerfProfile({ quality: 'low', fpsCap: 40 })).toEqual({ quality: 'low', fpsCap: 40 });
+    expect(normalizePerfProfile({ quality: 'bogus', fpsCap: 999 })).toEqual({ quality: 'balanced', fpsCap: 60 });
+    savePerfProfile({ quality: 'low', fpsCap: 40 }, store);
+    expect(loadPerfProfile(store)).toEqual({ quality: 'low', fpsCap: 40 });
+
+    // 3. Full 6-language UI coverage (every language defines all English keys)
+    const enKeys = Object.keys(LOCALE_STRINGS.en);
+    for (const loc of STEAM_LOCALES) {
+      for (const k of enKeys) {
+        expect(LOCALE_STRINGS[loc.code][k], `Missing ${loc.code}.${k}`).toBeTruthy();
+      }
     }
   });
 });

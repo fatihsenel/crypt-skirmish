@@ -39,6 +39,8 @@ import { mountDesktopShell } from './ui/desktopShell.js';
 import { mountControllerPrompts } from './ui/controllerPrompts.js';
 import { steamBridge } from './steam/bridge.js';
 import { isSteamDemo, isDemoRoomLocked, DEMO_GAUNTLET_MAX_ROOMS } from './game/steamDemo.js';
+import { triggerRumble } from './game/haptics.js';
+import { loadPerfProfile } from './game/perfProfile.js';
 import { createTrajectoryArc, createAoEDome, spawnSoulWisp } from './render/cinematicFx.js';
 import { SYNCHRO_BURSTS } from './game/synchro.js';
 import { WEATHERS } from './game/weather.js';
@@ -1939,7 +1941,11 @@ mountSaveBackup(); // the settings' Saves: back up and load
 mountVisualLookControl(() => applyGlow());
 sfx.setSpatializer((pos) => stage.projectPan(pos));
 const audioStudio = mountAudioStudioControl({ onUnlock: unlockAudio });
-mountDesktopShell({ onToast: (msg) => hud.toast(msg, 'news') });
+stage.applyPerfProfile?.(loadPerfProfile());
+mountDesktopShell({
+  onToast: (msg) => hud.toast(msg, 'news'),
+  onPerfChange: (p) => stage.applyPerfProfile?.(p),
+});
 mountControllerPrompts();
 steamBridge.hydrateFromCloud().catch(() => {});
 steamBridge.syncAchievements(loadAchievements()).catch(() => {});
@@ -3636,6 +3642,7 @@ function triggerActiveDuo() {
   if (!duos.length) return;
   const { pair, tech, partner } = duos[0];
   const res = executeDuoUltimate(game, u, partner, pair);
+  triggerRumble('duoUltimate');
   if (!res.ok) { hud.toast(res.reason); return; }
   sfx.at(u, () => sfx.pactSeal());
   music.stinger('duo');

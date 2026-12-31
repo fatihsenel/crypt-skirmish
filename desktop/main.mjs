@@ -257,6 +257,11 @@ app.whenReady().then(async () => {
     if (!res.overlay && /^https?:\/\//i.test(res.url)) shell.openExternal(res.url);
     return res;
   });
+  ipcMain.handle('steam:open-community', (_ev, targetAppId) => {
+    const res = steam.openCommunityHub(targetAppId);
+    if (!res.overlay && /^https?:\/\//i.test(res.url)) shell.openExternal(res.url);
+    return res;
+  });
   ipcMain.handle('steam:leaderboard-submit', (_ev, { board, score, details }) =>
     steam.submitLeaderboardScore(board, score, details));
   ipcMain.handle('steam:leaderboard-get', (_ev, { board, scope }) =>

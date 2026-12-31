@@ -25,6 +25,12 @@ export function resolveStoreUrl(appId, fallback = 'https://store.steampowered.co
     : fallback;
 }
 
+export function resolveDiscussionsUrl(appId) {
+  return Number(appId) && Number(appId) !== 480
+    ? `https://steamcommunity.com/app/${Number(appId)}/discussions/`
+    : 'https://steamcommunity.com/';
+}
+
 /** Convert local kebab/camel achievement id (e.g. 'first-room') into Steamworks API name ('ACH_FIRST_ROOM'). */
 export function toSteamAchievementId(id) {
   return `ACH_${String(id ?? '').replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '').toUpperCase()}`;
@@ -187,6 +193,17 @@ export async function createSteamworksHost({ userDataDir, appId } = {}) {
     }
   }
 
+  function openCommunityHub(targetAppId = resolvedAppId) {
+    const url = resolveDiscussionsUrl(targetAppId);
+    if (connected && client?.overlay?.activateToWebPage) {
+      try {
+        client.overlay.activateToWebPage(url);
+        return { ok: true, overlay: true, url };
+      } catch { /* fall back to OS browser */ }
+    }
+    return { ok: false, overlay: false, url };
+  }
+
   function status() {
     return {
       connected,
@@ -208,6 +225,7 @@ export async function createSteamworksHost({ userDataDir, appId } = {}) {
     cloudSave,
     cloudLoad,
     openStoreOverlay,
+    openCommunityHub,
     submitLeaderboardScore,
     getLeaderboard,
     publishWorkshopPack,
