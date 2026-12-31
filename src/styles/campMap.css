@@ -549,6 +549,8 @@ body:has(#sound[aria-pressed="false"]) .narrate { display: none; }
 body:has(#banner:not([hidden])) :is(#map-toggle, #action-cam-toggle, #ping-toggle) {
   display: none;
 }
+/* The fight's own buttons wait for the fight: not over the title, the camp or the loading card. */
+#app:has(:is(#title, #camp, #loading):not([hidden])) :is(#tactical-dock, #synchro-hud) { visibility: hidden; }
 #settings { z-index: 35; }
 
 /* Steam Deck Verified Controller Prompt Bar & Focus Rings (only visible when body.pad is active; 0 bytes on title) */

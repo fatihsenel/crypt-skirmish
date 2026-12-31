@@ -222,7 +222,11 @@ try {
     const card = document.querySelector('#banner:not([hidden]) .card');
     if (card && card.getBoundingClientRect().top < document.getElementById('audio').getBoundingClientRect().bottom) out.push('${where}: the card starts under the sound and settings buttons');
     return out; })()`);
-  const problems = [...titleProblems, ...(moved ? await layout('the fight') : [])];
+  // While the party is still loading, none of the fight's buttons (the tactical ones showed once).
+  const loading = await ev(`(() => { const l = document.getElementById('loading'); l.hidden = false;
+    const out = ['actionbar', 'tactical-dock', 'synchro-hud'].filter((id) => { const e = document.getElementById(id); return e?.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'; });
+    l.hidden = true; return out.map((id) => 'the loading card: #' + id + ' shows beside it'); })()`);
+  const problems = [...titleProblems, ...loading, ...(moved ? await layout('the fight') : [])];
   if (moved) {
     // Once the walk is over, one tap on another free tile: a preview on the hint line.
     for (let t0 = Date.now(); await ev(`document.getElementById('end-turn').disabled`) && Date.now() - t0 < 15000;) await sleep(250);
