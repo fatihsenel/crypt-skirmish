@@ -26,6 +26,9 @@ npm run narrator       # read the camp scenes' words aloud (as above, `-- --list
                        # after changing a scene's, stop's or rest's words or adding one
 npm run scene-art      # make the camp scenes' pictures again (fal.ai, needs FAL_KEY and ffmpeg;
                        # -- <id> for one, -- --list shows the words), after adding a scene, stop or rest
+npm run boss-models    # Tharok's, Nekhet's and the gargoyles' own figures (fal.ai, needs FAL_KEY; -- tharok --mesh
+                       # makes him again from docs/boss-models/, about $0.80; -- tharok alone fits the kept
+                       # raw mesh in .boss-models/ to the KayKit rig again, after changing the fit)
 npm run steam:capsules # lay the title over the store art again (docs/steam/key-art/) at every Steam and itch.io
                        # size (needs Chrome and ffmpeg; -- small for one), after changing the art or a layout
 npm run coop-relay     # the co-op relay on ws://localhost:8788: the dev server's Play together
@@ -210,6 +213,11 @@ server on 5173.
   clone, since `clone()` drops `onBeforeCompile`. Puffs and blasts that meet the floor fade
   there (`softGround` in `render/soft.js`). A torch's flame is a camera-facing card drawn by `render/flame.js`
   (`flameMaterial`, patched in `addToCell` by `userData.flame`; `flameTime` from `board.tick`).
+  Tharok (`v`), Nekhet (`l`) and the gargoyle (`a`) are generated meshes in `public/models/bosses/`,
+  skinned by `scripts/boss-models.mjs` to a KayKit figure's rig (its `base`), so they play the
+  pack's clips and hold its weapons; the script widens joints in the clips' tracks and gives the
+  gargoyle `wing.l`/`wing.r` bones with a beat of their own. A clip added to `SPECS` for one of
+  them needs the script run again (`tests/bossModels.test.js` checks).
   A model spec's `ghost` makes its materials `userData.ghostly` (`edge` the glow's colour),
   patched by `ghostly` in `UnitView` (`render/ghostly.js`); a walking ghost leaves `ghostWisp`s. A felled figure falls with the killing blow
   (`impact` keeps `lastBlow`, `fallWith` in `die`; `getUp` brings it back to its base). A struck figure flashes and its rig freezes (`impact` in `unitView.js`,
