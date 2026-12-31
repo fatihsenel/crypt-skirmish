@@ -8,6 +8,8 @@ import { calm, animating, tweening, onAnimate, keepAwake } from './tween.js';
 import { keepSpellLights } from './lights.js';
 import { bounceView } from './bounce.js';
 import { viewOf } from './view.js';
+import { GRAPHICS_PRESETS, normalizePerfProfile } from '../game/perfProfile.js';
+import { triggerRumble } from '../game/haptics.js';
 
 export function createStage(container, { width, height }) {
   const center = new THREE.Vector3((width - 1) / 2, 0, (height - 1) / 2);
@@ -109,6 +111,7 @@ export function createStage(container, { width, height }) {
   let zoomLen = 0.42;
   const punch = (strength = 1, ms = 420) => {
     if (calm()) return;
+    triggerRumble(strength >= 1.1 ? 'blast' : 'crit');
     if (post && effects.glow) post.punch(strength, ms);
     zoomAmp = Math.max(zoomAmp, 0.045 * Math.min(1.3, strength));
     zoomStart = clock.elapsedTime;
@@ -122,11 +125,13 @@ export function createStage(container, { width, height }) {
     freezeUntil = Math.max(freezeUntil, clock.elapsedTime + ms / 1000);
     keepAwake(ms + 80);
   };
+  let forceNoPost = false;
+  let fpsCap = 0;
   /** Draws the scene once (also photo mode's Save image), with the effects that are on. */
   const render = () => {
     camera.updateMatrixWorld();
     bounceView(camera); // bounce.js works in the world, from the view
-    if (post && posted()) post.render(controls.target, { backdrop: !!backdrop });
+    if (post && posted() && !forceNoPost) post.render(controls.target, { backdrop: !!backdrop });
     else renderer.render(scene, camera);
   };
 
@@ -303,6 +308,7 @@ export function createStage(container, { width, height }) {
     looping = true;
     lastFrame = 0;
     renderer.setAnimationLoop((now) => {
+      if (fpsCap > 0 && lastFrame && now - lastFrame < (1000 / fpsCap) - 1.5) return;
       if (lastFrame && now - lastFrame < 500) {
         perf.frames++;
         perf.seconds += (now - lastFrame) / 1000;
@@ -494,7 +500,23 @@ export function createStage(container, { width, height }) {
     return Number.isFinite(panVec.x) ? Math.max(-0.85, Math.min(0.85, panVec.x * 0.9)) : 0;
   };
 
-  return { scene, camera, renderer, controls, tickers, shake, hitStop, fit, setInsets, perf, render, setEffects, setMood, setBackdrop, refresh, warp, punch, turn, finishTurn, turnHome, startVictoryOrbit, stopVictoryOrbit, view, projectPan, dom: renderer.domElement };
+  /** Apply Steam Deck / Desktop graphics quality preset & frame rate cap live. */
+  const applyPerfProfile = (raw) => {
+    const clean = normalizePerfProfile(raw);
+    const preset = GRAPHICS_PRESETS[clean.quality] ?? GRAPHICS_PRESETS.balanced;
+    fpsCap = clean.fpsCap;
+    forceNoPost = !preset.postFx;
+    renderer.shadowMap.enabled = preset.shadows;
+    const capRatio = Math.min(Math.max(1, window.devicePixelRatio || 1), preset.pixelRatioCap);
+    renderer.setPixelRatio(capRatio);
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    post?.setSize(container.clientWidth, container.clientHeight);
+    shadowDirty = true;
+    invalidate();
+    return clean;
+  };
+
+  return { scene, camera, renderer, controls, tickers, shake, hitStop, fit, setInsets, perf, render, setEffects, setMood, setBackdrop, refresh, warp, punch, turn, finishTurn, turnHome, startVictoryOrbit, stopVictoryOrbit, view, projectPan, applyPerfProfile, dom: renderer.domElement };
 }
 
 /**

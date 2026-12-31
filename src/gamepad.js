@@ -1,11 +1,8 @@
-// Gamepads (the standard mapping: Xbox, PlayStation, Switch Pro, Steam Deck). On the board they
-// press the keyboard's keys, so the cursor, its two-step Enter and every shortcut work the same
-// (controls.js): the stick or D-pad moves the cursor, A picks and acts, B cancels, X ends the
-// turn (or throws the dice), Y takes back a move, LB and RB step through the action bar, LT and
-// RT turn the view (Q and E), a press of the right stick looks at the other floor (V), Start opens the settings and Back
-// the controls panel. Anywhere else (the title, camp, the end banner, a panel) the stick moves focus to the nearest control that way, A presses it and B is
-// Escape. The pad is read 60 times a second (on a timer, not frames: a busy or slow board draws
-// few, and a quick tap would fall between them), only while one is connected.
+// Gamepads (Xbox, PlayStation, Switch Pro, Steam Deck Verified). On the board they press the
+// keyboard's keys so the cursor, two-step Enter, and shortcuts work seamlessly:
+//   Stick/D-Pad: move cursor/focus · A: pick/act · B: cancel/close · X: end turn/throw
+//   Y: undo move · LB/RB: cycle ability (or switch modal tabs) · LT/RT: rotate camera (Q/E)
+//   RS: other floor (V) · Start: Settings · Back/View: Controls panel.
 
 import { focusables } from './ui/overlay.js';
 import { announce } from './ui/announce.js';
@@ -14,14 +11,18 @@ const $ = (sel) => document.querySelector(sel);
 /** Standard-mapping button indexes. */
 const PAD = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, rs: 11, up: 12, down: 13, left: 14, right: 15 };
 const ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
-const DEAD = 0.5; // how far the stick must lean to count
-const FIRST_REPEAT = 320; // ms a held direction waits before it repeats
+const DEAD = 0.5;
+const FIRST_REPEAT = 320;
 const REPEAT = 130;
 
-/** The panel that has the pad's attention, or null for the board. */
-function layer() {
-  const open = [...document.querySelectorAll('.overlay')].find((o) => !o.hidden && o.getClientRects().length);
-  if (open) return open;
+/** The topmost open popover, modal overlay, or screen layer that has the pad's focus (or null for board). */
+export function activeLayer() {
+  for (const id of ['#camp-warband-menu', '#gauntlet-modes-menu', '#gauntlet-warband-menu']) {
+    const pop = $(id);
+    if (pop && !pop.hidden && pop.getClientRects().length) return pop;
+  }
+  const overlays = [...document.querySelectorAll('.overlay')].filter((o) => !o.hidden && o.getClientRects().length);
+  if (overlays.length) return overlays.at(-1);
   for (const id of ['#settings', '#banner', '#title', '#camp']) {
     const el = $(id);
     if (el && !el.hidden && el.getClientRects().length) return el;
@@ -51,6 +52,17 @@ export function nearest(list, from, dir) {
   return best;
 }
 
+/** Cycle `[role="tab"]` buttons inside an open modal via LB / RB on Steam Deck / Gamepad. */
+function cycleModalTab(root, step) {
+  const tabs = [...root.querySelectorAll('[role="tab"]')].filter((t) => !t.disabled && t.getClientRects().length);
+  if (tabs.length < 2) return false;
+  const cur = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true' || t.classList.contains('active'));
+  const next = tabs[(cur + step + tabs.length) % tabs.length] ?? tabs[0];
+  next.click();
+  next.focus();
+  return true;
+}
+
 /** `deps`: the HUD, the cursor's tile (`hovered()`), and whether it's a fight with a board. */
 export function createGamepad({ hud, hovered, onBoard }) {
   const key = (code, k = code, target = document.body) =>
@@ -59,12 +71,17 @@ export function createGamepad({ hud, hovered, onBoard }) {
     if (hud.pad === on) return;
     hud.pad = on;
     document.body.classList.toggle('pad', on);
+    window.dispatchEvent(new CustomEvent('crypt:padchange', { detail: { pad: on } }));
   };
-  // A key or the mouse takes over again from the pad.
-  window.addEventListener('keydown', (ev) => ev.isTrusted && usePad(false), true);
-  window.addEventListener('pointerdown', () => usePad(false), true);
+  // A key or the mouse takes over again from the pad (unless `?pad=1` preview is forced).
+  const forcedPad = (() => {
+    try { return new URLSearchParams(window.location?.search ?? '').get('pad') === '1'; } catch { return false; }
+  })();
+  window.addEventListener('keydown', (ev) => ev.isTrusted && !forcedPad && usePad(false), true);
+  window.addEventListener('pointerdown', () => !forcedPad && usePad(false), true);
+  if (forcedPad) usePad(true);
 
-  /** Move focus in a panel; a slider under focus is nudged left and right instead. */
+  /** Move focus in a panel; scroll newly focused items into view for Steam Deck 1280x800 ergonomics. */
   function menuMove(root, dir) {
     const at = document.activeElement;
     if (at instanceof HTMLInputElement && at.type === 'range' && root.contains(at) && (dir === 'left' || dir === 'right')) {
@@ -78,16 +95,20 @@ export function createGamepad({ hud, hovered, onBoard }) {
     if (!list.length) return;
     const from = root.contains(at) && at !== root ? at.getBoundingClientRect() : null;
     const next = from ? nearest(list.filter(([el]) => el !== at), from, dir) : list[0][0];
-    next?.focus();
+    if (next) {
+      next.focus();
+      next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
   }
+
   function menuPress(root) {
     const at = document.activeElement;
     if (!root.contains(at) || at === root) return menuMove(root, 'down');
     if (typeof at.click === 'function') at.click();
-    else at.dispatchEvent(new MouseEvent('click', { bubbles: true })); // the camp map's rooms (SVG)
+    else at.dispatchEvent(new MouseEvent('click', { bubbles: true })); // camp map SVG rooms
   }
 
-  /** LB / RB: the previous or next usable button on the action bar. */
+  /** LB / RB: the previous or next usable button on the combat action bar. */
   function cycle(step) {
     const all = [...document.querySelectorAll('#attacks button.ability')];
     const ok = all.filter((b) => !b.disabled);
@@ -95,31 +116,42 @@ export function createGamepad({ hud, hovered, onBoard }) {
     const at = ok.findIndex((b) => b.classList.contains('selected'));
     const next = ok[(at + step + ok.length * 2) % ok.length] ?? ok[0];
     const n = all.indexOf(next) + 1;
-    if (n <= 10) key(`Digit${n % 10}`, String(n % 10)); // the number keys say what was picked
+    if (n <= 10) key(`Digit${n % 10}`, String(n % 10));
     else next.click();
   }
 
   function press(name) {
     usePad(true);
-    const root = layer();
+    const root = activeLayer();
     if (ARROW[name]) {
       if (root) menuMove(root, name);
       else if (onBoard()) key(ARROW[name]);
       return;
     }
     if (name === 'b') {
-      // B steps back from the new campaign's setup too, where Escape does nothing.
-      if (root?.id === 'title' && !$('#title-setup').hidden) return $('#setup-back').click();
+      if (root?.id === 'camp-warband-menu') {
+        root.hidden = true;
+        const trig = $('#camp-warband');
+        trig?.setAttribute('aria-expanded', 'false');
+        trig?.focus();
+        return;
+      }
+      if (root?.id === 'gauntlet-modes-menu' || root?.id === 'gauntlet-warband-menu') {
+        root.hidden = true;
+        return;
+      }
+      if (root?.id === 'title' && !$('#title-setup')?.hidden) return $('#setup-back')?.click();
       return key('Escape', 'Escape', document.activeElement ?? document.body);
     }
     if (name === 'start') return $('#settings-toggle')?.click();
     if (root) {
       if (name === 'a') menuPress(root);
+      else if (name === 'lb') cycleModalTab(root, -1);
+      else if (name === 'rb') cycleModalTab(root, 1);
       return;
     }
     if (!onBoard()) return;
     if (name === 'a') {
-      // With no cursor yet, A puts it on the hero (Enter alone would end the turn).
       if (hud.keys && hovered()) key('Enter');
       else key('ArrowUp');
     } else if (name === 'x') key('Space', ' ');
@@ -132,7 +164,6 @@ export function createGamepad({ hud, hovered, onBoard }) {
     else if (name === 'rt') key('KeyE', 'e');
   }
 
-  // Polling: what was down last frame, and when each held direction repeats next.
   const down = new Set();
   const due = new Map();
   let timer = 0;
@@ -167,8 +198,12 @@ export function createGamepad({ hud, hovered, onBoard }) {
   };
   window.addEventListener('gamepadconnected', (ev) => {
     announce(`Gamepad connected: ${ev.gamepad.id.replace(/\s*\(.*$/, '')}.`);
+    usePad(true);
     start();
   });
-  if ([...(navigator.getGamepads?.() ?? [])].some((p) => p?.connected)) start();
-  return { press }; // for tests
+  if ([...(navigator.getGamepads?.() ?? [])].some((p) => p?.connected)) {
+    usePad(true);
+    start();
+  }
+  return { press, setPad: usePad };
 }

@@ -1,0 +1,12 @@
+{
+  "name": "Crypt Skirmish",
+  "appId": 480,
+  "demoAppId": 480,
+  "storeUrl": "https://store.steampowered.com/",
+  "depots": {
+    "win": 481,
+    "mac": 482,
+    "linux": 483
+  },
+  "cloudSubdir": "steam-cloud"
+}

@@ -2,6 +2,7 @@
 // as lost fights (worker/). Uploads follow the same privacy rules as play stats (canUpload).
 
 import { LOSS_API, canUpload } from './stats.js';
+import { steamBridge } from './steam/bridge.js';
 
 export const CALLSIGN_KEY = 'crypt-skirmish:callsign';
 export const DEFAULT_CALLSIGN = 'Wanderer';
@@ -46,8 +47,16 @@ export async function fetchLeaderboard(mode, period, { fetchFn = fetch } = {}) {
   }
 }
 
-/** Submit a won daily or weekly run to the leaderboard. */
+/** Submit a won daily or weekly run to the leaderboard (and mirror to Steam Leaderboards on desktop). */
 export function sendScore(payload, { fetchFn = fetch, allowed = canUpload() } = {}) {
+  if (steamBridge.available && payload) {
+    const computedScore = Number(payload.score ?? Math.max(100, 2000 - (Number(payload.rounds) || 0) * 50 - (Number(payload.downed) || 0) * 200 - (Number(payload.dmgTaken) || 0) * 5));
+    steamBridge.submitLeaderboardScore(payload.mode || 'daily', computedScore, {
+      period: payload.period,
+      rounds: payload.rounds,
+      downed: payload.downed,
+    }).catch(() => {});
+  }
   if (!allowed || !LOSS_API) return false;
   try {
     fetchFn(`${LOSS_API}/score`, {

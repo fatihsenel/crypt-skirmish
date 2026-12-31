@@ -5,7 +5,7 @@ import { portraits } from './render/portraits.js';
 import { camp, later, loadSave, loadWonRun, hideBoot, SAVE_KEY, WON_KEY } from './boot.js';
 import { Game, ELITE_TRAITS, RULES, TORCH } from './game/combat.js';
 import { LEVELS } from './game/maps.js';
-import { Grid } from './game/grid.js';
+import { Grid, gridDistance } from './game/grid.js';
 import {
   NODES, DIFFICULTIES, newCampaign, restedHero, takeRest, equip, unequip, choosePick, chooseStyle, choosePath, settlePicks, serialize,
   choices, START_NODE, runDifficulty, newGamePlus, fightRelics, takeEvent, eventProblem, easeRun, easeOffer, heroName,
@@ -28,6 +28,9 @@ import { pickBanter } from './game/banter.js';
 import { grantSeasonXp } from './game/seasonPass.js';
 import { loadCallings } from './game/callings.js';
 import { availableDuoUltimates, executeDuoUltimate, gainDuoBond } from './game/duoBonds.js';
+import { limitBreakFor, canUseLimitBreak, executeLimitBreak } from './game/limitBreaks.js';
+import { loadActiveMercenary, saveActiveMercenary, mercenaryById } from './game/mercenaries.js';
+import { summarizeEnemyFormations } from './game/formations.js';
 import { chooseGambitStep, loadGambits } from './game/gambits.js';
 import { applyFusionPassives } from './game/relicFusion.js';
 import { consumePendingEventBoon } from './game/cryptEvents.js';
@@ -35,6 +38,12 @@ import { getActiveNemesis, applyNemesisToFight, promoteNemesisFromFight, claimNe
 import { scoreDailyDungeon, recordDailyDungeonRun } from './game/dailyDungeon.js';
 import { mountVisualLookControl, visualLookEffects } from './ui/visualLook.js';
 import { mountAudioStudioControl } from './ui/audioStudio.js';
+import { mountDesktopShell } from './ui/desktopShell.js';
+import { mountControllerPrompts } from './ui/controllerPrompts.js';
+import { steamBridge } from './steam/bridge.js';
+import { isSteamDemo, isDemoRoomLocked, DEMO_GAUNTLET_MAX_ROOMS } from './game/steamDemo.js';
+import { triggerRumble } from './game/haptics.js';
+import { loadPerfProfile } from './game/perfProfile.js';
 import { createTrajectoryArc, createAoEDome, spawnSoulWisp } from './render/cinematicFx.js';
 import { SYNCHRO_BURSTS } from './game/synchro.js';
 import { WEATHERS } from './game/weather.js';
@@ -963,6 +972,21 @@ function openRelicFusionModal(opener = null) {
   }));
 }
 
+function openTavernBoardModal(opener = null) {
+  sfx.ui();
+  import('./ui/mercenaries.js').then((m) => m.openTavernModal({
+    opener,
+    getGold: () => campaign?.gold ?? 0,
+    setGold: (next) => {
+      if (!campaign) return;
+      campaign = { ...campaign, gold: next };
+      writeSave(campaign);
+      camp.arrive(campaign, null);
+    },
+    onToast: (msg) => hud.toast(msg, 'news'),
+  }));
+}
+
 /** Launch a Custom Dungeon Forge blueprint (local playtest or Community Gallery map). */
 async function launchForgeBlueprint(bp, communityMap = null) {
   const { blueprintToLevel } = await import('./game/dungeonForge.js');
@@ -1239,6 +1263,13 @@ function openSpireModal(opener = null) {
         desc: 'Relic & Tarot fusion',
         svg: '<path d="M9 3h6v2h-1v4.2l4.8 7.8A2 2 0 0 1 17.1 20H6.9a2 2 0 0 1-1.7-3l4.8-7.8V5H9V3zm2 7.2L7.5 16h9L13 10.2V5h-2v5.2z"/>',
         open: (el) => openRelicFusionModal(el),
+      },
+      {
+        id: 'camp-tavern',
+        title: 'Tavern',
+        desc: 'Hire mercenaries',
+        svg: '<path d="M5 4h11v3h2a3 3 0 0 1 0 6h-2v3a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V4zm11 5v2h2a1 1 0 0 0 0-2h-2zM7 6v10a2 2 0 0 0 2 2h3a2 2 0 0 0 2-2V6H7z"/>',
+        open: (el) => openTavernBoardModal(el),
       },
     ];
 
@@ -1614,6 +1645,8 @@ function backToTitle() {
 
 function showCamp(report) {
   syncTacticalDock(true);
+  steamBridge.syncAchievements(loadAchievements());
+  if (steamBridge.available) steamBridge.syncCloudSave();
   const fromFight = !$banner.hidden;
   const lost = fromFight && game?.over === 'defeat';
   if (fromFight) pageTurn('camp'); // from a fight's end, a page turns in over it
@@ -1622,6 +1655,13 @@ function showCamp(report) {
   $banner.hidden = true;
   stage.dom.classList.remove('inked'); // the fight's map stays on its board, not behind the camp
   camp.arrive(campaign, report);
+  if (isSteamDemo()) {
+    import('./ui/demoWishlist.js').then(({ mountDemoCampPill, openDemoWishlistModal }) => {
+      mountDemoCampPill({
+        onClick: (btn) => openDemoWishlistModal({ opener: btn, reason: 'banner' }),
+      });
+    }).catch(() => {});
+  }
   showHearth();
   // After a defeat the party sits slumped over a low fire, until a fight is won or a run is opened.
   if (fromFight || !report) hearth?.then((h) => h?.mood(lost ? 'defeat' : null));
@@ -1641,6 +1681,15 @@ function showHearth() {
 
 function enterRoom(id) {
   sfx.ui();
+  if (isSteamDemo() && isDemoRoomLocked(id)) {
+    const base = id.includes(':') ? id.split(':')[0] : id;
+    const node = NODES[base];
+    const roomName = node?.name || LEVELS.find((l) => l.id === node?.level)?.name || (id === 'deep' ? 'The Endless Crypt' : base);
+    import('./ui/demoWishlist.js').then(({ openDemoWishlistModal }) => {
+      openDemoWishlistModal({ reason: 'locked-room', roomName });
+    }).catch(() => {});
+    return;
+  }
   // The Endless Crypt's next floor.
   if (id === 'deep') {
     if (!campaign?.endless) return;
@@ -1917,6 +1966,20 @@ mountSaveBackup(); // the settings' Saves: back up and load
 mountVisualLookControl(() => applyGlow());
 sfx.setSpatializer((pos) => stage.projectPan(pos));
 const audioStudio = mountAudioStudioControl({ onUnlock: unlockAudio });
+stage.applyPerfProfile?.(loadPerfProfile());
+mountDesktopShell({
+  onToast: (msg) => hud.toast(msg, 'news'),
+  onPerfChange: (p) => stage.applyPerfProfile?.(p),
+});
+mountControllerPrompts();
+steamBridge.hydrateFromCloud().catch(() => {});
+steamBridge.syncAchievements(loadAchievements()).catch(() => {});
+steamBridge.status().then((st) => {
+  if (st?.isSteamDeck) {
+    document.body.classList.add('pad');
+    window.dispatchEvent(new CustomEvent('crypt:padchange', { detail: { pad: true } }));
+  }
+}).catch(() => {});
 new SettingsPanel(settings, (key, value) => {
   settings[key] = value;
   saveSettings(settings);
@@ -1975,6 +2038,15 @@ function syncSoundscape() {
   sfx.setAcoustics(acousticsForRoom(ctx));
   music.setTheme(themeForRoom(ctx));
   music.setMood(currentMood());
+  steamBridge.setRichPresence({
+    campOpen: ctx.campOpen,
+    roomName: levelFor(nodeId)?.name ?? '',
+    round: game?.round ?? 1,
+    partyLevel: campaign?.party?.F?.level ?? 1,
+    isBoss: ctx.isBoss,
+    phase2: Boolean(game?.living?.('monsters')?.some((m) => m.phased)),
+    gauntlet: gauntlet ? { room: (gauntlet.cleared ?? 0) + 1, total: gauntlet.total ?? 5 } : null,
+  });
   if (sfx.activeAcoustics() !== prevAc || music.activeTheme().id !== prevTh) audioStudio?.refresh();
 }
 setInterval(syncSoundscape, 400);
@@ -2266,13 +2338,15 @@ function startFight(resume, watch = null) {
   const awakened = !from && rules >= 22 ? loadAwakenedRelics() : [];
   const callings = !from && rules >= 25 ? loadCallings() : null;
   const eventBoon = !from && rules >= 25 ? consumePendingEventBoon() : null;
-  tacticalStats = { assists: 0, wallBreaks: 0, overkills: 0 };
   const isHourglass = !!resume?._hourglass;
+  const activeMercId = !from && rules >= 29 && !activePuzzle ? loadActiveMercenary() : null;
+  if (activeMercId && !isHourglass) saveActiveMercenary(null); // 1-room contract consumed on entry
+  tacticalStats = { assists: 0, wallBreaks: 0, overkills: 0 };
   hourglassUsed = isHourglass;
   autoTurning = false;
   const bootOpts = isHourglass && fightBoot
     ? { ...fightBoot.opts, party: structuredClone(fightBoot.opts.party) }
-    : { party: structuredClone(party), difficulty: runDifficulty(difficulty, tier), relics: [...relics], bonds: bonds ? { ...bonds } : null, rules, scout, pacts: gauntlet?.pacts ?? sandboxPacts, talents, runes, weather, chaos, companion, prestige, awakened, callings, eventBoon };
+    : { party: structuredClone(party), difficulty: runDifficulty(difficulty, tier), relics: [...relics], bonds: bonds ? { ...bonds } : null, rules, scout, pacts: gauntlet?.pacts ?? sandboxPacts, talents, runes, weather, chaos, companion, prestige, awakened, callings, eventBoon, mercenary: activeMercId };
   if (!isHourglass) fightBoot = { level, seed, opts: { ...bootOpts, party: structuredClone(bootOpts.party) } };
   game = new Game(level, { ...bootOpts, rng: seeded(seed) });
   if (activeGhost && nodeId === 'trials') applyGhostOpponent(game, activeGhost);
@@ -2320,6 +2394,19 @@ function startFight(resume, watch = null) {
     } else if (ev.target && ev.damage) {
       hud.log(`${meta?.icon ?? '🔥'} ${meta?.name} strikes ${ev.target.name} for ${ev.damage} damage!`, 'hit');
       floatText(stage.scene, ev.target.x, 1.5, ev.target.z, `${meta?.icon ?? '🔥'} -${ev.damage}`, meta?.hex ?? '#ff8a3d');
+    }
+  });
+  game.on('mercenary', (ev) => {
+    const m = ev.merc;
+    if (ev.wardTarget && ev.wardAmount) {
+      view(ev.wardTarget)?.sync(ev.wardTarget);
+      floatText(stage.scene, ev.wardTarget.x, 1.6, ev.wardTarget.z, `${m.icon} +${ev.wardAmount} Ward`, m.accent);
+    }
+    if (ev.target && ev.damage) {
+      view(ev.target)?.sync(ev.target);
+      sfx.at(ev.target, () => sfx.hit());
+      floatText(stage.scene, ev.target.x, 1.7, ev.target.z, `${m.icon} -${ev.damage}`, m.accent);
+      hud.log(`${m.icon} <b>${m.name}</b> strikes ${ev.target.name} for ${ev.damage} dmg!${ev.momentumGain ? ` (+${ev.momentumGain}% Momentum)` : ''}`, 'hit');
     }
   });
   if (weatherVfx) { weatherVfx.dispose(); weatherVfx = null; }
@@ -2426,6 +2513,36 @@ function startFight(resume, watch = null) {
     } else {
       hud.log('🌉 <b>BRIDGE COLLAPSE!</b> The fragile span crumbles into a chasm!', 'sys');
     }
+  });
+  game.on('spikeTrap', ({ x, z, victim, roll }) => {
+    board?.disarmSpikePlate(x, z);
+    stage.shake(0.22, 320);
+    stage.punch(0.95, 280);
+    sfx.at({ x, z }, () => sfx.trap?.() ?? sfx.hit());
+    view(victim)?.sync(victim);
+    floatText(stage.scene, x, 1.6, z, `⚙ SPIKES -${roll.total}`, '#f59e0b');
+    hud.log(`⚙ <b>SPIKE PLATE!</b> ${victim.name} triggers floor spikes for ${roll.total} dmg &amp; -2 Poise!`, 'hit');
+  });
+  game.on('leverPull', ({ unit, lever, hits }) => {
+    board?.pullLeverVisual();
+    stage.shake(0.26, 380);
+    stage.punch(1.1, 340);
+    sfx.at(lever, () => sfx.unlock?.() ?? sfx.hit());
+    floatText(stage.scene, lever.x, 1.7, lever.z, '⚙ DART VOLLEY!', '#f0cf7b');
+    for (const h of hits) {
+      view(h.unit)?.sync(h.unit);
+      floatText(stage.scene, h.unit.x, 1.6, h.unit.z, `🎯 -${h.damage}`, '#fbbf24');
+    }
+    hud.log(`⚙ <b>DUNGEON LEVER!</b> ${unit.name} unleashes a hidden Dart Volley (${hits.length} foe${hits.length === 1 ? '' : 's'} struck)!`, 'crit');
+  });
+  game.on('secretWall', ({ x, z, gold, momentum }) => {
+    board?.breachSecretWallVisual();
+    stage.shake(0.28, 420);
+    stage.punch(1.2, 420);
+    sfx.at({ x, z }, () => sfx.chest?.() ?? sfx.discover?.());
+    if (campaign) campaign.gold = (campaign.gold ?? 0) + gold;
+    floatText(stage.scene, x, 1.8, z, `💎 SECRET VAULT +${gold}g!`, '#fde047');
+    hud.log(`💎 <b>SECRET VAULT BREACHED!</b> Hidden reliquary yields +${gold} gold &amp; +${momentum}% Party Momentum!`, 'crit');
   });
   game.on('chaos', ({ event }) => {
     sfx.pactSeal();
@@ -2602,6 +2719,18 @@ function startFight(resume, watch = null) {
     const [cx, cz] = k.split(',').map(Number);
     board.addCrater(cx, cz);
   }
+  for (const p of game.spikePlates?.values() ?? []) {
+    board.addSpikePlate(p.x, p.z);
+    if (!p.armed) board.disarmSpikePlate(p.x, p.z);
+  }
+  if (game.lever) {
+    board.addDungeonLever(game.lever.x, game.lever.z);
+    if (game.lever.pulled) board.pullLeverVisual();
+  }
+  if (game.secretWall) {
+    board.addSecretWall(game.secretWall.x, game.secretWall.z);
+    if (game.secretWall.breached) board.breachSecretWallVisual();
+  }
   if (daily && !watch) {
     const targetBoard = board;
     const echoTicket = fightTicket;
@@ -2665,6 +2794,14 @@ function startFight(resume, watch = null) {
   hud.levelIntro(level, party.F.level);
   if (fusedActive.length) {
     hud.log(`⚗ <b>ALCHEMY ACTIVE:</b> ${fusedActive.map((r) => `${r.icon} ${r.name}`).join(' · ')}`, 'sys');
+  }
+  if (game.mercenary) {
+    const m = mercenaryById(game.mercenary);
+    if (m) hud.log(`🍺 <b>MERCENARY CONTRACT:</b> ${m.icon} ${m.name} (${m.effect})`, 'sys');
+  }
+  const activeFormations = summarizeEnemyFormations(game);
+  if (activeFormations.length && !activePuzzle) {
+    hud.log(`🛡 <b>ENEMY TACTICS:</b> ${activeFormations.join(' · ')}`, 'info');
   }
   if (activePuzzle) {
     hud.log(`♟ <b>Trial #${activePuzzle.number}: ${activePuzzle.title}</b> — ${activePuzzle.mechanic} (Par ${activePuzzle.par})`, 'sys');
@@ -3538,7 +3675,9 @@ function ensureTacticalDock() {
   tacticalDock.hidden = true;
   tacticalDock.setAttribute('aria-label', 'Tactical tools');
   tacticalDock.innerHTML = `
+    <button id="limit-break-btn" type="button" class="tac-pill tac-duo" hidden></button>
     <button id="duo-btn" type="button" class="tac-pill tac-duo" hidden></button>
+    <button id="lever-btn" type="button" class="tac-pill tac-hourglass" hidden>⚙ Pull Lever</button>
     <button id="hourglass-btn" type="button" class="tac-pill tac-hourglass" title="Rewind the last turn once per fight">⏳ Hourglass</button>
     <button id="auto-turn-btn" type="button" class="tac-pill tac-auto" title="Execute active hero's turn using FFXII Tactical Gambits">🤖 Auto-Turn</button>
   `;
@@ -3549,7 +3688,9 @@ function ensureTacticalDock() {
     dockObserver = new ResizeObserver(positionTacticalDock);
     dockObserver.observe(bar);
   }
+  tacticalDock.querySelector('#limit-break-btn').addEventListener('click', triggerActiveLimitBreak);
   tacticalDock.querySelector('#duo-btn').addEventListener('click', triggerActiveDuo);
+  tacticalDock.querySelector('#lever-btn').addEventListener('click', triggerDungeonLever);
   tacticalDock.querySelector('#hourglass-btn').addEventListener('click', rewindWithHourglass);
   tacticalDock.querySelector('#auto-turn-btn').addEventListener('click', runGambitAutoTurn);
   return tacticalDock;
@@ -3566,6 +3707,22 @@ function syncTacticalDock(forceHide = false) {
   dock.hidden = false;
   const u = game.current;
   const heroTurn = isHeroTurn() && !busy && !autoTurning;
+  const lbBtn = dock.querySelector('#limit-break-btn');
+  const lb = heroTurn ? limitBreakFor(u) : null;
+  if (lb && canUseLimitBreak(game, u)) {
+    lbBtn.hidden = false;
+    lbBtn.textContent = `${lb.icon} ${lb.name}`;
+    lbBtn.title = `Class Limit Break (40% Momentum, once per fight): ${lb.desc}`;
+  } else {
+    lbBtn.hidden = true;
+  }
+  const levBtn = dock.querySelector('#lever-btn');
+  if (heroTurn && game.lever && !game.lever.pulled && gridDistance(u, game.lever) <= 1) {
+    levBtn.hidden = false;
+    levBtn.title = 'Free tactical action: pull the dungeon lever to fire a hidden Dart Volley at nearby enemies';
+  } else {
+    levBtn.hidden = true;
+  }
   const duoBtn = dock.querySelector('#duo-btn');
   const duos = heroTurn ? availableDuoUltimates(game, u) : [];
   if (duos.length) {
@@ -3588,6 +3745,49 @@ function syncTacticalDock(forceHide = false) {
   requestAnimationFrame(positionTacticalDock);
 }
 
+function triggerActiveLimitBreak() {
+  if (!game || game.over || !isHeroTurn() || busy || autoTurning) return;
+  const u = game.current;
+  const res = executeLimitBreak(game, u);
+  if (!res.ok) { hud.toast(res.reason); return; }
+  const { lb, hits, healed, focal } = res;
+  triggerRumble('duoUltimate');
+  sfx.at(u, () => sfx.pactSeal());
+  music.stinger('duo');
+  voices.bark(u, 'cast');
+  stage.punch(1.3, 460);
+  stage.hitStop(75);
+  import('./render/cinematicFx.js').then((fx) => {
+    fx.spawnCastingSigil(stage, { x: u.x, z: u.z, color: 0xf6d068, radius: 1.0, duration: 780 });
+    fx.spawnShockwave(stage, { x: focal.x, z: focal.z, color: 0xf59e0b, maxRadius: 3.8, duration: 600 });
+  }).catch(() => {});
+  hud.log(`${lb.icon} <b>LIMIT BREAK — ${lb.name}!</b> ${u.name} unleashes their signature technique!`, 'crit');
+  floatText(stage.scene, u.x, 2.0, u.z, `${lb.icon} ${lb.name}!`, lb.accent);
+  for (const h of hits) {
+    floatText(stage.scene, h.unit.x, 1.6, h.unit.z, `-${h.damage}`, lb.accent);
+    view(h.unit)?.sync(h.unit);
+  }
+  for (const hl of healed) {
+    if (hl.amount > 0) floatText(stage.scene, hl.unit.x, 1.6, hl.unit.z, `+${hl.amount}`, 'heal');
+    view(hl.unit)?.sync(hl.unit);
+  }
+  triggerActionCam({ x: focal.x, z: focal.z, label: `${lb.icon} ${lb.name}`, accent: lb.accent, slowMo: 0.34, holdMs: 580 });
+  syncStatus();
+  hud.renderInitiative(game);
+  refresh();
+  checkGameOver();
+}
+
+function triggerDungeonLever() {
+  if (!game || game.over || !isHeroTurn() || busy || autoTurning) return;
+  const res = game.pullDungeonLever(game.current);
+  if (!res.ok) { hud.toast(res.reason); return; }
+  syncStatus();
+  hud.renderInitiative(game);
+  refresh();
+  checkGameOver();
+}
+
 function triggerActiveDuo() {
   if (!game || game.over || !isHeroTurn() || busy || autoTurning) return;
   const u = game.current;
@@ -3595,6 +3795,7 @@ function triggerActiveDuo() {
   if (!duos.length) return;
   const { pair, tech, partner } = duos[0];
   const res = executeDuoUltimate(game, u, partner, pair);
+  triggerRumble('duoUltimate');
   if (!res.ok) { hud.toast(res.reason); return; }
   sfx.at(u, () => sfx.pactSeal());
   music.stinger('duo');
@@ -3798,6 +3999,15 @@ async function checkGameOver() {
       unlock('room', { game, node: nodeId, feats });
       grantRuneshards(15);
       grantSeasonXp(40);
+    }
+    if (gauntlet.phase === 'draft' && isSteamDemo() && gauntlet.cleared >= DEMO_GAUNTLET_MAX_ROOMS) {
+      gt.clearGauntlet();
+      ui.updateGauntletHud(null);
+      gauntlet = null;
+      import('./ui/demoWishlist.js').then(({ openDemoWishlistModal }) => {
+        openDemoWishlistModal({ reason: 'gauntlet-cap' });
+      }).catch(() => {});
+      return true;
     }
     if (gauntlet.phase === 'draft') {
       gt.saveGauntlet(gauntlet);
@@ -4051,6 +4261,19 @@ async function checkGameOver() {
     if (hl && statsEl) {
       statsEl.hidden = false;
       statsEl.insertAdjacentHTML('afterbegin', hl);
+    }
+    if (isSteamDemo() && nodeId === 'sanctum' && statsEl) {
+      statsEl.hidden = false;
+      const demoBanner = document.createElement('div');
+      demoBanner.style.cssText = 'margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(23,56,86,0.72);border:1px solid rgba(102,192,244,0.5);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:#e6f5ff';
+      demoBanner.innerHTML = '<span><strong>Act I Demo Cleared!</strong> Carry your warband into Acts II–VI in the full release.</span>'
+        + '<button type="button" id="demo-act1-wishlist" style="padding:6px 12px;border-radius:8px;border:1px solid rgba(102,192,244,0.75);background:linear-gradient(135deg,#1b5c8c,#2d87c8);color:#fff;font-weight:700;cursor:pointer">★ Wishlist on Steam</button>';
+      statsEl.appendChild(demoBanner);
+      demoBanner.querySelector('#demo-act1-wishlist')?.addEventListener('click', (ev) => {
+        import('./ui/demoWishlist.js').then(({ openDemoWishlistModal }) => {
+          openDemoWishlistModal({ opener: ev.currentTarget, reason: 'act1-complete' });
+        }).catch(() => {});
+      });
     }
   }
   {

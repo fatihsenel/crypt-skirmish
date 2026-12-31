@@ -22,6 +22,8 @@ import {
   hasVoted,
 } from '../game/communityGallery.js';
 import { loadCallsign } from '../leaderboard.js';
+import { serializeCryptMapPack, parseCryptMapPack, cryptMapFilename } from '../game/workshopPack.js';
+import { steamBridge } from '../steam/bridge.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -185,6 +187,9 @@ function render() {
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button type="button" class="quiet" id="df-save">💾 Save Map</button>
         <button type="button" class="quiet" id="df-copy">📋 Copy CRYPT- Code</button>
+        <button type="button" class="quiet" id="df-export-pack" ${v.ok ? '' : 'disabled'}>📦 Export .cryptmap</button>
+        <button type="button" class="quiet" id="df-import-pack">📂 Import .cryptmap</button>
+        <input id="df-pack-file" type="file" accept=".cryptmap,.json" hidden />
         <button type="button" class="quiet" id="df-publish" ${v.ok ? '' : 'disabled'}>🌐 Publish</button>
       </div>
       <div style="display:flex;gap:8px">
@@ -306,6 +311,43 @@ function render() {
     const input = card.querySelector('#df-code');
     if (input) input.value = code;
     setTimeout(() => { btn.textContent = '📋 Copy CRYPT- Code'; }, 1800);
+  });
+
+  card.querySelector('#df-export-pack')?.addEventListener('click', async () => {
+    try {
+      const content = serializeCryptMapPack(bp, { author: loadCallsign() });
+      const filename = cryptMapFilename(bp.name);
+      if (steamBridge.available) {
+        await steamBridge.publishWorkshopPack({ filename, content, title: bp.name });
+      }
+      const blob = new Blob([content], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      msg = `Exported Workshop pack ${filename}${steamBridge.available ? ' (synced to Steam Workshop folder)' : ''}.`;
+    } catch (err) {
+      msg = `⚠ ${err.message || 'Could not export .cryptmap'}`;
+    }
+    render();
+  });
+
+  const fileInput = card.querySelector('#df-pack-file');
+  card.querySelector('#df-import-pack')?.addEventListener('click', () => fileInput?.click());
+  fileInput?.addEventListener('change', async () => {
+    const f = fileInput.files?.[0];
+    if (!f) return;
+    const text = await f.text();
+    const res = parseCryptMapPack(text);
+    if (res.ok) {
+      bp = res.bp;
+      msg = `Imported Workshop pack "${res.meta.name}" by ${res.meta.author}.`;
+    } else {
+      msg = `⚠ ${res.error}`;
+    }
+    render();
   });
 
   card.querySelector('#df-import-btn')?.addEventListener('click', () => {

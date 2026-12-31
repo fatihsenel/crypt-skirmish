@@ -1,0 +1,19 @@
+{
+  "name": "crypt-skirmish-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Steam Desktop Wrapper (Electron) for Crypt Skirmish",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron main.mjs",
+    "pack": "electron-builder --config electron-builder.yml --dir",
+    "dist": "electron-builder --config electron-builder.yml"
+  },
+  "optionalDependencies": {
+    "steamworks.js": "^0.4.0"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  }
+}

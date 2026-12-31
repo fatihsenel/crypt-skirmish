@@ -2,9 +2,9 @@
 import globals from 'globals';
 
 export default [
-  { ignores: ['dist/', 'dist-itch/', 'public/', 'node_modules/'] },
+  { ignores: ['dist/', 'dist-itch/', 'dist-steam/', 'dist-steam-demo/', 'release/', 'public/', 'node_modules/', 'desktop/node_modules/'] },
   {
-    files: ['**/*.js'],
+    files: ['**/*.js', '**/*.mjs'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser } },
     rules: {
       'no-undef': 'error',
@@ -15,5 +15,5 @@ export default [
       'no-self-assign': 'error',
     },
   },
-  { files: ['scripts/**', 'tests/**', '*.config.js'], languageOptions: { globals: { ...globals.node } } },
+  { files: ['scripts/**', 'tests/**', 'desktop/**', '*.config.js'], languageOptions: { globals: { ...globals.node } } },
 ];

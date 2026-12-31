@@ -1,10 +1,10 @@
 import { defineConfig } from 'vite';
 
 // GitHub Pages serves the site from /crypt-skirmish/ (so does `npm run preview`);
-// the dev server stays at /. The itch.io build (`--mode itch`, `npm run build:itch`) uses
-// relative paths, since itch serves it from a folder of its own on its own domain.
+// the dev server stays at /. The itch.io (`--mode itch`) and Steam desktop (`--mode steam`)
+// builds use relative paths so they work from any local folder or app:// desktop protocol.
 export default defineConfig(({ command, isPreview, mode }) => ({
-  base: mode === 'itch' ? './' : command === 'build' || isPreview ? '/crypt-skirmish/' : '/',
+  base: mode === 'itch' || mode === 'steam' ? './' : command === 'build' || isPreview ? '/crypt-skirmish/' : '/',
   build: {
     // three.js alone minifies to ~690 kB and can't be split further; everything else is
     // well under the default 500 kB.

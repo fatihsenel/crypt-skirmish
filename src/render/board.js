@@ -1256,6 +1256,115 @@ export class Board {
     keepAwake(200);
   }
 
+  /** Rules 28: metallic Spike Pressure Plate on floor (retracts when disarmed). */
+  addSpikePlate(x, z) {
+    const k = key(x, z);
+    this.spikeMeshes ??= new Map();
+    if (this.spikeMeshes.has(k)) return;
+    const y = liftAt(x, z);
+    const g = new THREE.Group();
+    const plate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.68, 0.03, 0.68),
+      mat(0x3a3e48, { roughness: 0.45, metalness: 0.7 }),
+    );
+    plate.position.y = 0.018;
+    g.add(plate);
+    const rim = new THREE.Mesh(
+      new THREE.RingGeometry(0.24, 0.31, 4),
+      new THREE.MeshBasicMaterial({ color: 0xe89b3c, transparent: true, opacity: 0.55, depthWrite: false }),
+    );
+    rim.rotation.x = -Math.PI / 2;
+    rim.rotation.z = Math.PI / 4;
+    rim.position.y = 0.035;
+    g.add(rim);
+    const spikes = new THREE.Group();
+    const spikeMat = mat(0xd8dde8, { roughness: 0.25, metalness: 0.85 });
+    for (const [sx, sz] of [[-0.16, -0.16], [0.16, -0.16], [-0.16, 0.16], [0.16, 0.16]]) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 5), spikeMat);
+      cone.position.set(sx, 0.09, sz);
+      spikes.add(cone);
+    }
+    g.add(spikes);
+    g.position.set(x, y, z);
+    this.group.add(g);
+    this.addToCell(x, z, g);
+    this.spikeMeshes.set(k, { group: g, spikes, rim });
+    this.fogDirty = true;
+  }
+
+  disarmSpikePlate(x, z) {
+    const entry = this.spikeMeshes?.get(key(x, z));
+    if (!entry) return;
+    entry.spikes.visible = false;
+    entry.rim.material.color.setHex(0x555555);
+    entry.rim.material.opacity = 0.25;
+    keepAwake(180);
+  }
+
+  /** Rules 28: interactive golden-handled Dungeon Lever on floor plinth. */
+  addDungeonLever(x, z) {
+    const y = liftAt(x, z);
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(0.36, 0.14, 0.28),
+      mat(0x4b4640, { roughness: 0.85 }),
+    );
+    base.position.y = 0.07;
+    g.add(base);
+    const arm = new THREE.Group();
+    arm.position.set(0, 0.12, 0);
+    const rod = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.028, 0.032, 0.44, 6),
+      mat(0x9ca3af, { roughness: 0.35, metalness: 0.8 }),
+    );
+    rod.position.y = 0.22;
+    arm.add(rod);
+    const knob = new THREE.Mesh(
+      new THREE.SphereGeometry(0.075, 10, 8),
+      mat(0xf0c95c, { roughness: 0.28, metalness: 0.75, emissive: 0x7c5310, emissiveIntensity: 0.45 }),
+    );
+    knob.position.y = 0.45;
+    arm.add(knob);
+    arm.rotation.z = 0.38;
+    g.add(arm);
+    g.position.set(x, y, z);
+    this.group.add(g);
+    this.addToCell(x, z, g);
+    this.leverMesh = { group: g, arm, knob };
+    this.fogDirty = true;
+  }
+
+  pullLeverVisual() {
+    if (!this.leverMesh) return;
+    this.leverMesh.arm.rotation.z = -0.46;
+    this.leverMesh.knob.material.emissiveIntensity = 0.08;
+    keepAwake(220);
+  }
+
+  /** Rules 28: shimmering golden cracks on a blastable Secret Vault Wall. */
+  addSecretWall(x, z) {
+    const y = liftAt(x, z);
+    const g = new THREE.Group();
+    const glow = new THREE.Mesh(
+      new THREE.BoxGeometry(1.03, 0.82, 1.03),
+      new THREE.MeshBasicMaterial({ color: 0xf6d068, transparent: true, opacity: 0.22, wireframe: true }),
+    );
+    glow.position.y = 0.52;
+    g.add(glow);
+    g.position.set(x, y, z);
+    this.group.add(g);
+    this.addToCell(x, z, g);
+    this.secretWallMesh = { group: g, glow };
+    this.fogDirty = true;
+  }
+
+  breachSecretWallVisual() {
+    if (!this.secretWallMesh) return;
+    this.secretWallMesh.glow.material.color.setHex(0x4ade80);
+    this.secretWallMesh.glow.material.opacity = 0.45;
+    keepAwake(260);
+  }
+
   /** Rules 16: highlight tiles that will chain-react from an elemental spell or brazier preview, with optional floating badge. */
   setChain(tiles, color = 0x38bdf8, badge = null) {
     this.chain.material.color.setHex(color);

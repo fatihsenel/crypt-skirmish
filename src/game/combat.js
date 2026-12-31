@@ -16,6 +16,10 @@ import { rollChaosEvent } from './chaosRace.js';
 import { activeArtifactSets } from './artifactSets.js';
 import { initStaggerUnits, pickCrystalSpots } from './stagger.js';
 import { BRIDGE_COLLAPSE_DC, pickFragileBridges, safeEscapeTile } from './destructible.js';
+import { buildLairHazard } from './lairActions.js';
+import { pickSpikePlates, pickDungeonLever, pickCrackedSecretWall } from './dungeonMachinery.js';
+import { isPhalanxBraced, isPackFlanking, isWarhornRallied } from './formations.js';
+import { executeMercenaryTurn } from './mercenaries.js';
 
 // Kept apart (elites.js) so the title's code doesn't carry the rules engine.
 export { RULES, ELITE_TRAITS, ELITE_REGEN, ELITE_BARBS, eliteTrait };
@@ -163,7 +167,7 @@ export class Game extends Spellcasting {
    * @param party  hero state from the previous level, keyed by hero slot (F W R C)
    */
   /** senses: false makes every monster aware from the start (the old behaviour). */
-  constructor(level, { rng = Math.random, party = null, senses = true, difficulty = null, relics = [], bonds = null, rules = RULES, scout = null, pacts = [], talents = null, weather = 'none', runes = null, chaos = false, companion = null, prestige = null, awakened = [], callings = null, eventBoon = null } = {}) {
+  constructor(level, { rng = Math.random, party = null, senses = true, difficulty = null, relics = [], bonds = null, rules = RULES, scout = null, pacts = [], talents = null, weather = 'none', runes = null, chaos = false, companion = null, prestige = null, awakened = [], callings = null, eventBoon = null, mercenary = null } = {}) {
     super();
     // Which rules the fight is played by (see RULES): a saved fight, replay or link keeps its own.
     this.rules = rules;
@@ -193,6 +197,8 @@ export class Game extends Spellcasting {
     // Rules 25: Hero Secondary Callings & Pending Crypt Event Boons.
     this.callings = this.rules >= 25 && callings ? callings : null;
     this.eventBoon = this.rules >= 25 && eventBoon ? eventBoon : null;
+    // Rules 29: Active 1-room hired Mercenary contract.
+    this.mercenary = this.rules >= 29 && mercenary ? mercenary : null;
     // Rules 15: the camp's scouting (roomGoals.js): 'ambush' (the heroes go first) or 'alert' (the room starts awake).
     this.scout = rules >= 15 && (scout === 'ambush' || scout === 'alert') ? scout : null;
     this.bonds = cleanBonds(bonds); // rules 14: forged hero bonds from the campaign
@@ -251,6 +257,11 @@ export class Game extends Spellcasting {
     this.rubble = new Set();   // keys of fallen ceilings' tiles (difficult terrain)
     this.craters = new Set();  // rules 27: scorched blast craters (also difficult terrain)
     this.bridges = new Set();  // rules 27: collapsible bridge / chasm-edge walkway keys
+    this.spikePlates = new Map(); // rules 28: interactive spike pressure plates
+    this.lever = null;            // rules 28: pullable dungeon dart-volley lever
+    this.secretWall = null;       // rules 28: blastable cracked secret vault wall
+    this.limitBreaksUsed = new Set();
+    this.vaultGoldBonus = 0;
     this.grease = new Map();   // key -> the DC of the Grease spread there (difficult, slippery)
     // Act six: black ice, difficult and slippery like Grease (ICE_DC) for good, except to a
     // creature with `icewalk`. Only act six's rooms have it, so no older fight changes.
@@ -526,6 +537,17 @@ export class Game extends Spellcasting {
     if (this.rules >= 27) {
       for (const k of pickFragileBridges(this.grid, this.units, 4)) this.bridges.add(k);
     }
+    // Rules 28: Interactive Dungeon Machinery (Spike Pressure Plates, Lever & Cracked Secret Wall).
+    if (this.rules >= 28 && !String(this.levelId ?? '').startsWith('puzzle:')) {
+      const usedKeys = new Set([...this.bridges]);
+      for (const p of pickSpikePlates(this.grid, this.units, 2)) {
+        this.spikePlates.set(p.k, p);
+        usedKeys.add(p.k);
+      }
+      const lev = pickDungeonLever(this.grid, this.units, usedKeys);
+      if (lev) { this.lever = lev; usedKeys.add(lev.k); }
+      this.secretWall = pickCrackedSecretWall(this.grid, this.units, usedKeys);
+    }
     // Rules 16: Cursed Pacts that alter hero stats or slots at fight start.
     if (this.rules >= 16 && this.pacts.size) {
       for (const u of this.units) {
@@ -695,7 +717,8 @@ export class Game extends Spellcasting {
     const rattled = this?.rules >= 23 && this.has(unit, 'rattled') ? -2 : 0;
     const highGround = target && this?.rules >= 23 && this.highGroundDiff(unit, target) > 0 ? 2 : 0;
     const spellblade = this?.rules >= 25 && unit.calling === 'spellblade' && isWeapon(attack) ? 1 : 0;
-    return abilityMod(unit.stats[attack.stat]) + unit.prof + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + archery + (unit.hitBonus ?? 0) + pact + talent + rattled + highGround + spellblade;
+    const packFlankHit = this?.rules >= 29 && isPackFlanking(this, unit, target) ? 2 : 0;
+    return abilityMod(unit.stats[attack.stat]) + unit.prof + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + archery + (unit.hitBonus ?? 0) + pact + talent + rattled + highGround + spellblade + packFlankHit;
   }
 
   /** Flat damage bonus added to an attack's dice. */
@@ -721,7 +744,8 @@ export class Game extends Spellcasting {
       if (unit.nemesis?.traitId === 'bloodiedFury' && unit.hp * 2 <= unit.maxHp) r25Dmg += 3;
     }
     const fusionDmg = unit.team === 'heroes' ? (unit.fusionDmgBonus ?? 0) : 0;
-    return abilityMod(unit.stats[attack.stat]) + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + dueling + ogre + rage + pact + chainRes + runeDmg + weatherDmg + setDmg + tetherDmg + r25Dmg + fusionDmg;
+    const warhornDmg = this?.rules >= 29 && isWarhornRallied(this, unit) ? 2 : 0;
+    return abilityMod(unit.stats[attack.stat]) + (isWeapon(attack) ? unit.weaponBonus ?? 0 : 0) + dueling + ogre + rage + pact + chainRes + runeDmg + weatherDmg + setDmg + tetherDmg + r25Dmg + fusionDmg + warhornDmg;
   }
 
   acOf(unit) {
@@ -747,8 +771,9 @@ export class Game extends Spellcasting {
       if (unit.team === 'heroes' && this.units?.some((a) => a !== unit && a.alive && a.hp > 0 && a.team === 'heroes' && a.calling === 'battleChanter' && gridDistance(a, unit) <= 1)) r25Ac += 1;
     }
     const crystalAc = this?.rules >= 26 && unit.boss && unit.team === 'monsters' && this.hasCampaignCrystal?.() ? 2 : 0;
+    const phalanxAc = this?.rules >= 29 && isPhalanxBraced(this, unit) ? 1 : 0;
     return base + (unit.acBonus ?? 0) + (unit.shielded ? 5 : 0) + (unit.faithFrom ? 2 : 0)
-      + (this?.bulwarked(unit) ? 1 : 0) + (this?.bondedGuard(unit) ? 1 : 0) + pact + talent + runeAc + setAc + wallAc + tetherAc + r25Ac + crystalAc; // (`this` null: out of a fight, unitCard.js)
+      + (this?.bulwarked(unit) ? 1 : 0) + (this?.bondedGuard(unit) ? 1 : 0) + pact + talent + runeAc + setAc + wallAc + tetherAc + r25Ac + crystalAc + phalanxAc; // (`this` null: out of a fight, unitCard.js)
   }
 
   /** Rules 24: adjacent awake armored monster allies form a Shield Wall (+2 AC). */
@@ -2443,6 +2468,13 @@ export class Game extends Spellcasting {
         steps.push({ type: 'burn', result: this.burn(unit) });
         if (!unit.alive || this.over) return stop(i + 1);
       }
+      if (this.rules >= 28 && !unit.flies && this.spikePlates.get(key(to.x, to.z))?.armed) {
+        flush(to);
+        unit.x = to.x;
+        unit.z = to.z;
+        this.triggerSpikePlate(to.x, to.z, unit);
+        if (!unit.alive || this.over) return stop(i + 1);
+      }
       if (this.caltropTiles?.size && !unit.flies && this.caltropsAt(to.x, to.z)) { // rules 6
         flush(to);
         unit.x = to.x;
@@ -2934,6 +2966,11 @@ export class Game extends Spellcasting {
       }
       const center = tiles[0];
       if (center) this.carveCrater(center.x, center.z, caster);
+    }
+    if (this.rules >= 28 && this.secretWall && !this.secretWall.breached) {
+      if (tiles.some((t) => gridDistance(t, this.secretWall) <= 1)) {
+        this.breachSecretWall(this.secretWall.x, this.secretWall.z, caster);
+      }
     }
     const props = breakableOn(this.grid.props, tiles);
     if (!props.length) return null;
@@ -4318,6 +4355,10 @@ export class Game extends Spellcasting {
       this.companionTick();
       if (this.over) return;
     }
+    if (this.rules >= 29 && this.mercenary) {
+      executeMercenaryTurn(this, this.mercenary);
+      if (this.over) return;
+    }
     const c = this.captive;
     if (c && !c.freed && !c.lost && c.until && this.round > c.until) {
       c.lost = true;
@@ -4503,7 +4544,73 @@ export class Game extends Spellcasting {
     return res;
   }
 
-  /** Rules 19: detonate previous round's Boss Hazard Zones, then telegraph new 1-turn danger zones. */
+  /** Rules 28: spring an armed Spike Pressure Plate under any stepping or shoved unit. */
+  triggerSpikePlate(x, z, victim, source = null) {
+    if (this.rules < 28 || !victim?.alive) return null;
+    const plate = this.spikePlates.get(key(x, z));
+    if (!plate || !plate.armed) return null;
+    plate.armed = false;
+    const roll = rollExpr('2d6', { rng: this.rng });
+    const prevCause = this.cause;
+    const prevVia = this.via;
+    this.cause = 'Spike Pressure Plate';
+    this.via = 'piercing';
+    this.applyDamage(victim, roll.total, source ?? victim);
+    if (victim.alive && typeof victim.poise === 'number') victim.poise = Math.max(0, victim.poise - 2);
+    this.cause = prevCause;
+    this.via = prevVia;
+    const ev = { x, z, victim, roll, source };
+    this.emit('spikeTrap', ev);
+    return ev;
+  }
+
+  /** Rules 28: pull the room's Dungeon Lever (free tactical action) to unleash a hidden Dart Volley. */
+  pullDungeonLever(unit) {
+    if (this.rules < 28 || !unit?.alive || unit.team !== 'heroes' || !this.lever || this.lever.pulled) {
+      return { ok: false, reason: 'No active lever within reach.' };
+    }
+    if (gridDistance(unit, this.lever) > 1) {
+      return { ok: false, reason: 'Move adjacent to the lever to pull it.' };
+    }
+    this.lever.pulled = true;
+    const foes = this.units
+      .filter((u) => u.alive && u.team === 'monsters' && !u.corpse)
+      .sort((a, b) => gridDistance(this.lever, a) - gridDistance(this.lever, b))
+      .slice(0, 3);
+    const roll = foes.length ? rollExpr('2d6', { rng: this.rng }) : { rolls: [], bonus: 0, total: 0 };
+    const prevCause = this.cause;
+    const prevVia = this.via;
+    this.cause = 'Dungeon Dart Volley';
+    this.via = 'piercing';
+    const hits = [];
+    for (const f of foes) {
+      const before = f.hp;
+      this.applyDamage(f, roll.total, unit);
+      if (f.alive && typeof f.poise === 'number') f.poise = Math.max(0, f.poise - 2);
+      hits.push({ unit: f, damage: Math.max(0, before - Math.max(0, f.hp)) });
+    }
+    this.cause = prevCause;
+    this.via = prevVia;
+    const ev = { ok: true, unit, lever: this.lever, roll, hits };
+    this.emit('leverPull', ev);
+    return ev;
+  }
+
+  /** Rules 28: blast open the Cracked Secret Vault Wall for bonus gold & Party Momentum. */
+  breachSecretWall(x, z, by = null) {
+    if (this.rules < 28 || !this.secretWall || this.secretWall.breached) return null;
+    if (this.secretWall.x !== x || this.secretWall.z !== z) return null;
+    this.secretWall.breached = true;
+    const gold = 35;
+    const momentum = 25;
+    this.vaultGoldBonus = (this.vaultGoldBonus ?? 0) + gold;
+    this.momentum = Math.min(100, (this.momentum ?? 0) + momentum);
+    const ev = { x, z, by, gold, momentum };
+    this.emit('secretWall', ev);
+    return ev;
+  }
+
+  /** Rules 19/28: detonate previous round's Boss Hazard / Lair Action, then telegraph new 1-turn danger zones. */
   bossHazardsTick() {
     if (this.hazards.length) {
       const pending = this.hazards;
@@ -4530,12 +4637,17 @@ export class Game extends Spellcasting {
     const heroes = this.units.filter((u) => u.alive && u.team === 'heroes' && !u.servant && !u.hidden);
     if (!heroes.length) return;
     const focus = [...heroes].sort((a, b) => gridDistance(boss, a) - gridDistance(boss, b))[0];
-    const deltas = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
-    const tiles = deltas
-      .map(([dx, dz]) => ({ x: focus.x + dx, z: focus.z + dz }))
-      .filter((t) => this.grid.inBounds(t.x, t.z) && !this.grid.isSolid(t.x, t.z));
-    if (!tiles.length) return;
-    const hazard = { name: `${boss.name}'s Siege Ruin`, dice: '2d6', by: boss, tiles };
+    let hazard = null;
+    if (this.rules >= 28) {
+      hazard = buildLairHazard(this.grid, boss, focus, this.levelId);
+    } else {
+      const deltas = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
+      const tiles = deltas
+        .map(([dx, dz]) => ({ x: focus.x + dx, z: focus.z + dz }))
+        .filter((t) => this.grid.inBounds(t.x, t.z) && !this.grid.isSolid(t.x, t.z));
+      if (tiles.length) hazard = { name: `${boss.name}'s Siege Ruin`, dice: '2d6', by: boss, tiles };
+    }
+    if (!hazard) return;
     this.hazards.push(hazard);
     this.emit('hazardTelegraph', { hazard });
   }

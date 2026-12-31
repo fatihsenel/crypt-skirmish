@@ -1,0 +1,12 @@
+"DepotBuild"
+{
+  "DepotID" "482"
+  "FileMapping"
+  {
+    "LocalPath" "mac*/*"
+    "DepotPath" "."
+    "recursive" "1"
+  }
+  "FileExclusion" "*.pdb"
+  "FileExclusion" "*.map"
+}
