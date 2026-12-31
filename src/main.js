@@ -121,6 +121,7 @@ import { HERO_SLOTS, LOST_TEXT } from './coop.js';
 import { rebuildRun, isCampStep, enterAct, voteKey, keyAct } from './game/coopRun.js';
 import './styles/campMap.css'; // the camp's map as drawn parchment, off the title's budget
 import { pageTurn } from './ui/pageTurn.js';
+import './styles/phoneFit.css'; // every panel and corner button within a phone's screen
 import './styles/flourish.css'; // damage numbers by kind and the boss title cards
 import { watchMapToken } from './ui/mapToken.js';
 import { showBossCard } from './ui/bossCard.js';
@@ -3406,7 +3407,19 @@ function startFight(resume, watch = null) {
     saveFight();
     if (game.scout === 'ambush') glimpse(game); // rules 15: the scout marks where they wait
     if (NODES[nodeId]?.boss) {
-      import('./render/bossDrama.js').then((d) => d.showBossCard(nodeId)).catch(() => {});
+      // After the room's own card has gone, and not over the boss's (they share the spot): if one
+      // is still up, look again, for as long as a slow phone might take.
+      const shownFor = game;
+      const room = nodeId;
+      const intro = (tries) => {
+        if (game !== shownFor || game.over) return;
+        if (document.querySelector('.room-card, .boss-card')) {
+          if (tries) setTimeout(intro, 500, tries - 1);
+          return;
+        }
+        import('./render/bossDrama.js').then((d) => d.showBossCard(room)).catch(() => {});
+      };
+      setTimeout(intro, 3800, 20);
     }
     refreshMinimap();
   } else if (game.over) {

@@ -392,6 +392,7 @@ body.boss-carded #toast { top: var(--boss-card-under, 220px); }
   display: flex;
   align-items: center;
   gap: 16px;
+  width: max-content; /* else half the screen, being placed from its middle */
   max-width: 94vw;
   padding: 12px 28px 14px 18px;
   box-sizing: border-box;
@@ -446,6 +447,11 @@ body.boss-carded #toast { top: var(--boss-card-under, 220px); }
   transform-origin: left;
   transform: scaleX(0);
   animation: rc-stroke 0.6s 0.45s cubic-bezier(.2, .7, .2, 1) forwards;
+}
+@media (max-width: 520px) {
+  .room-card { gap: 10px; padding: 10px 16px 12px 10px; }
+  .room-card .sketch { width: 42px; height: 42px; }
+  .room-card strong { font-size: clamp(20px, 5.8vw, 26px); }
 }
 .room-card.out { animation: rc-out 0.7s ease-in forwards; }
 @keyframes rc-in { from { opacity: 0; } }

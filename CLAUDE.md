@@ -564,8 +564,11 @@ server on 5173.
   through `stage.render()` and reads the canvas back. Monster turns wait for it (`whileAway`), and leaving restores the camera
   and frustum exactly.
 - `src/ui/` is plain HTML overlays. Styles are in `src/styles/` (one file per part of the screen, imported in cascade order by
-  `src/style.css`; the panels loaded later, `banner`, `bestiary`, `shop`, `town`, `coop`, `speechBubble`, `campMap`, `flourish` and `losses`, are
+  `src/style.css`; the panels loaded later, `banner`, `bestiary`, `shop`, `town`, `coop`, `speechBubble`, `campMap`, `phoneFit`, `flourish` and `losses`, are
   there too but imported by their own scripts, off the title's budget), markup in `index.html`.
+  `phoneFit.css` is how the screens fit a phone, upright and on its side (one scrolling card with a sticky ✕,
+  the notch's insets, finger-sized buttons, what steps aside for what); its `body:not(#_)` outranks
+  the panels' own styles, which load later.
   The camp redraws itself on every change; `show` in `camp.js` puts focus back on the same
   control (`focusKey`), and `arrive` focuses the way on and announces the room's results.
   A short note on a small label is `data-hint="…"`, never `title=`: `ui/hints.js` shows it

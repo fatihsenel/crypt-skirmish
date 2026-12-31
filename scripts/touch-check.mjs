@@ -203,7 +203,7 @@ try {
   // The phone layout: the fight, then the end banner over a tap's preview (a hint left from the
   // last tap showed through it once, and its buttons wrapped into ragged rows).
   const layout = (where) => ev(`(() => {
-    const out = [], W = innerWidth, shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+    const out = [], W = innerWidth, shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden', bar0 = document.getElementById('initiative').getBoundingClientRect();
     if (document.documentElement.scrollWidth > W) out.push('${where}: the page scrolls sideways');
     for (const b of document.querySelectorAll('button')) if (shown(b) && b.scrollWidth > b.clientWidth + 1) out.push('${where}: "' + b.textContent.trim().slice(0, 30) + '" spills out of its button');
     // The fixed controls clear of each other.
@@ -213,6 +213,11 @@ try {
       const a = fixed[i].getBoundingClientRect(), c = fixed[j].getBoundingClientRect();
       if (Math.min(a.right, c.right) - Math.max(a.left, c.left) > 2 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 2) out.push('${where}: #' + fixed[i].id + ' runs into #' + fixed[j].id);
     }
+    // Every corner button on the screen, clear of the notch (a busy room's ran off the left edge).
+    for (const b of document.querySelectorAll('#audio > button')) { const r = b.getBoundingClientRect(); if (shown(b) && (r.left < ${SIDEWAYS ? 47 : 0} || r.right > W - ${SIDEWAYS ? 47 : 0})) out.push('${where}: #' + b.id + ' runs off the screen'); }
+    if (bar0.left < ${SIDEWAYS ? 47 : 0}) out.push('${where}: the turn order runs under the notch');
+    // Nothing of the fight's over the end banner.
+    if (!document.getElementById('banner').hidden) for (const id of ['tactical-dock', 'synchro-hud']) { const e = document.getElementById(id); if (e && shown(e)) out.push('${where}: #' + id + ' shows over it'); }
     // The whole party in the turn order (more past them scroll).
     // The round box comes first, pinned: it and four portraits fit across.
     const bar = document.getElementById('initiative'), chips = [...bar.querySelectorAll('.chip')], round = bar.querySelector('.round');
