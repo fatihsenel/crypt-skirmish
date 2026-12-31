@@ -149,7 +149,7 @@ describe('Steam Desktop Wrapper (Electron helpers & security)', () => {
     expect(DEMO_FULL_FEATURES.length).toBeGreaterThanOrEqual(4);
   });
 
-  it('ships all 6 Valve Steamworks capsules at exact pixel dimensions plus SteamPipe VDF & CI workflow', () => {
+  it('ships every Steamworks store and library picture at exact pixel dimensions plus SteamPipe VDF & CI workflow', () => {
     for (const spec of STEAM_CAPSULE_SPECS) {
       const p = path.resolve('docs/steam', spec.file);
       expect(existsSync(p), `Missing ${spec.file}`).toBe(true);

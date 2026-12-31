@@ -70,12 +70,16 @@ Experience the complete [b]Act I Campaign[/b] through the Sanctum Boss, Training
 | Main Capsule | `1232 × 706` | `docs/steam/capsule-main-1232x706.png` |
 | Header Capsule | `920 × 430` | `docs/steam/capsule-header-920x430.png` |
 | Small Capsule | `462 × 174` | `docs/steam/capsule-small-462x174.png` |
-| Library Vertical Capsule | `600 × 900` | `docs/steam/library-capsule-600x900.png` |
+| Vertical Capsule | `748 × 896` | `docs/steam/capsule-vertical-748x896.png` |
+| Page Background (Text-Free) | `1438 × 810` | `docs/steam/page-background-1438x810.png` |
+| Library Capsule | `600 × 900` | `docs/steam/library-capsule-600x900.png` |
+| Library Header | `920 × 430` | `docs/steam/library-header-920x430.png` |
 | Library Hero (Text-Free) | `3840 × 1240` | `docs/steam/library-hero-3840x1240.png` |
 | Library Logo (Transparent) | `1280 × 720` | `docs/steam/library-logo-1280x720.png` |
 | Achievements Manifest | 47 Achievements | `docs/steam-achievements.vdf` |
 
-Regenerate all 6 capsules anytime with:
+Lay the title over the key art (`docs/steam/key-art/`) again at every size, itch.io's too, with
+(needs Chrome and ffmpeg):
 ```bash
 npm run steam:capsules
 ```
