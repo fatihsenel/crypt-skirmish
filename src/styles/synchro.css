@@ -116,4 +116,5 @@
     gap: 6px;
   }
   .syn-bar { width: 50px; }
+  .syn-word { display: none; } /* room for the tactical dock beside it */
 }

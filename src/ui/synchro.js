@@ -46,7 +46,7 @@ export function updateMomentumHud(game, { onClick } = {}) {
     hudBtn = document.createElement('button');
     hudBtn.id = 'synchro-hud';
     hudBtn.type = 'button';
-    document.body.append(hudBtn);
+    document.getElementById('app').append(hudBtn); // in #app, so the cards open over it
     window.addEventListener('resize', positionMomentumHud, { passive: true });
     const bar = document.getElementById('actionbar');
     if (bar && typeof ResizeObserver !== 'undefined') {
@@ -59,8 +59,9 @@ export function updateMomentumHud(game, { onClick } = {}) {
   hudBtn.hidden = false;
   hudBtn.classList.toggle('ready', ready);
   hudBtn.onclick = () => onClick?.(hudBtn);
+  hudBtn.setAttribute('aria-label', ready ? 'Synchro ready' : `Party Momentum ${pct}%`); // a phone hides the word
   hudBtn.innerHTML = `
-    <span style="font-weight:700;color:${ready ? '#f0cf7b' : '#cceeff'}">${ready ? '⚡ SYNCHRO READY' : '⚡ Momentum'}</span>
+    <span style="font-weight:700;color:${ready ? '#f0cf7b' : '#cceeff'}">⚡<span class="syn-word"> ${ready ? 'SYNCHRO READY' : 'Momentum'}</span></span>
     <span class="syn-bar"><span class="syn-fill" style="width:${pct}%"></span></span>
     <span style="font-variant-numeric:tabular-nums;font-weight:600">${pct}%</span>
   `;
