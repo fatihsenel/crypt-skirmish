@@ -3407,13 +3407,19 @@ function startFight(resume, watch = null) {
     saveFight();
     if (game.scout === 'ambush') glimpse(game); // rules 15: the scout marks where they wait
     if (NODES[nodeId]?.boss) {
-      // After the room's own card has gone, and not over the boss's (they share the spot).
+      // After the room's own card has gone, and not over the boss's (they share the spot): if one
+      // is still up, look again, for as long as a slow phone might take.
       const shownFor = game;
       const room = nodeId;
-      setTimeout(() => {
-        if (game !== shownFor || game.over || document.querySelector('.room-card, .boss-card')) return;
+      const intro = (tries) => {
+        if (game !== shownFor || game.over) return;
+        if (document.querySelector('.room-card, .boss-card')) {
+          if (tries) setTimeout(intro, 500, tries - 1);
+          return;
+        }
         import('./render/bossDrama.js').then((d) => d.showBossCard(room)).catch(() => {});
-      }, 3800);
+      };
+      setTimeout(intro, 3800, 20);
     }
     refreshMinimap();
   } else if (game.over) {
