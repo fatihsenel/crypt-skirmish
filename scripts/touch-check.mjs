@@ -195,11 +195,11 @@ try {
   // The phone layout: the fight, then the end banner over a tap's preview (a hint left from the
   // last tap showed through it once, and its buttons wrapped into ragged rows).
   const layout = (where) => ev(`(() => {
-    const out = [], W = innerWidth, shown = (e) => e.offsetParent && getComputedStyle(e).visibility !== 'hidden';
+    const out = [], W = innerWidth, shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
     if (document.documentElement.scrollWidth > W) out.push('${where}: the page scrolls sideways');
     for (const b of document.querySelectorAll('button')) if (shown(b) && b.scrollWidth > b.clientWidth + 1) out.push('${where}: "' + b.textContent.trim().slice(0, 30) + '" spills out of its button');
     // The fixed controls clear of each other.
-    const fixed = ['#audio', '#initiative', '#help', '#actionbar', '#hint', '#tip'].map((s) => document.querySelector(s)).filter((e) => e && shown(e) && getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > 0);
+    const fixed = ['#audio', '#initiative', '#help', '#actionbar', '#hint', '#tip', '#tactical-dock', '#synchro-hud'].map((s) => document.querySelector(s)).filter((e) => e && shown(e) && getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > 0);
     for (let i = 0; i < fixed.length; i++) for (let j = i + 1; j < fixed.length; j++) {
       if (fixed[i].contains(fixed[j]) || fixed[j].contains(fixed[i])) continue; // the hint line is part of the action bar
       const a = fixed[i].getBoundingClientRect(), c = fixed[j].getBoundingClientRect();

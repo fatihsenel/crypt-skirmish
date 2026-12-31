@@ -3669,7 +3669,7 @@ function ensureTacticalDock() {
     <button id="hourglass-btn" type="button" class="tac-pill tac-hourglass" title="Rewind the last turn once per fight">⏳ Hourglass</button>
     <button id="auto-turn-btn" type="button" class="tac-pill tac-auto" title="Execute active hero's turn using FFXII Tactical Gambits">🤖 Auto-Turn</button>
   `;
-  document.body.append(tacticalDock);
+  document.getElementById('app').append(tacticalDock); // in #app, so the cards open over it
   window.addEventListener('resize', positionTacticalDock, { passive: true });
   const bar = document.getElementById('actionbar');
   if (bar && typeof ResizeObserver !== 'undefined') {

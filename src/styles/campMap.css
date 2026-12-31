@@ -525,7 +525,7 @@ body:has(#sound[aria-pressed="false"]) .narrate { display: none; }
   box-shadow: 0 0 16px rgba(192, 132, 252, 0.42);
 }
 @media (max-width: 720px) {
-  #tactical-dock { left: 10px; gap: 5px; max-width: calc(100vw - 180px); }
+  #tactical-dock { left: 10px; gap: 5px; max-width: calc(100vw - 150px); }
   .tac-pill { height: 29px; padding: 0 9px; font-size: 11px; }
 }
 
