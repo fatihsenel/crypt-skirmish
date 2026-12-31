@@ -30,6 +30,7 @@
     "narrator": "node scripts/narrator.mjs",
     "boss-models": "node scripts/boss-models.mjs",
     "scene-art": "node scripts/scene-art.mjs",
+    "bestiary-plates": "node scripts/bestiary-plates.mjs",
     "models": "node scripts/compress-models.js",
     "lint": "eslint .",
     "size-check": "node scripts/size-check.mjs",

@@ -10,7 +10,7 @@ Turn-based, isometric dungeon tactics in the browser, built with three.js and SR
 | --- | --- |
 | ![Hovering Burning Hands shows what the spell does](docs/screenshots/tooltip.jpg) | ![Nekhet's character card in the Hollow Tomb: HP, AC, his Rotting Fist and what happens at half HP](docs/screenshots/card.jpg) |
 | ![The camp after the Sunken Halls: the party at level 8 with its gear, and the map offers the Black Armory or the Ember Hearth before the Tomb](docs/screenshots/camp.jpg) | ![The title screen: the logo, a skeleton necromancer over the game's name, the ways to play, and the daily and weekly elite crypts](docs/screenshots/title.jpg) |
-| ![The bestiary: monster cards with their stats, how to counter them, a line of lore and how many were slain](docs/screenshots/bestiary.jpg) | ![A won campaign: the skull over the ending's picture, Skarnvald asleep on her hoard for good, and the words that close the story](docs/screenshots/victory.jpg) |
+| ![The bestiary: Grukk's page, drawn in ink and wash on parchment with his lore beside him, his stats and how to counter him below, and the index of monsters met](docs/screenshots/bestiary.jpg) | ![A won campaign: the skull over the ending's picture, Skarnvald asleep on her hoard for good, and the words that close the story](docs/screenshots/victory.jpg) |
 | ![The party closes in on Nekhet, bloodied, in the Hollow Tomb, a mummy and his skeletons round them](docs/screenshots/tomb.jpg) | ![Wren's sneak attack on a Fallen Knight in the Black Armory, a wraith close behind](docs/screenshots/armory.jpg) |
 | ![Gargoyles crowd Ilsa at the chasm's edge on the Broken Bridge, a Fallen Knight waiting across the span](docs/screenshots/bridge.jpg) | ![Brannoc toe to toe with Tharok the minotaur, Reckless, in the Labyrinth](docs/screenshots/labyrinth.jpg) |
 | <img src="docs/screenshots/phone.jpg" alt="The boss room on a phone, with the specters' reach striped red" width="240"> | <img src="docs/screenshots/phone-card.jpg" alt="Holding Nekhet on a phone opens his character card" width="240"> |
@@ -519,9 +519,10 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
 - **Achievements:** 40 goals that carry across runs. Open them from the title screen: a bar
   shows how many are earned, and the earned ones come first, newest on top. Every panel closes
   with its ✕, Escape or a tap outside it.
-- **Bestiary:** every monster you've met, with its character card, a line of lore, its last
-  words to you and how many you've slain, and how much damage each kind has dealt your heroes
-  and how many it dropped (the three deadliest at the top). A note and a soft chime say when a
+- **Bestiary:** a book with a page for every monster you've met: its drawing in ink and wash,
+  a line of lore, its last words to you, its character card, how many you've slain, and how much
+  damage it has dealt your heroes and how many it dropped (the three deadliest at the foot).
+  Turn to a page from the index of heads, or leaf through it with ← and →. A note and a soft chime say when a
   new one joins, and a gold dot on its button waits until you look. Open it from the title or
   camp.
 - **Past runs:** your last 20 runs, from the title screen, each a card: victory or abandoned,
@@ -1286,6 +1287,7 @@ src/
     unitTip.js       the character card over figures and portraits
     unitCard.js      the character card's text
     bestiary.js      the bestiary screen and its lore (loaded with the game)
+    plateId.js       the name of a monster's drawing in public/bestiary/
     bestiaryLabel.js the bestiary buttons' label: how many met, and the new-entry dot
     shop.js          the pedlar's panel: buy and sell (loaded with the game, with styles/shop.css)
     town.js          the village's panel: rebuild the smith, temple and library (with styles/town.css)
@@ -1351,6 +1353,7 @@ scripts/
   size-check.mjs     gzipped size of the title's code and of the banner's skull against a budget
   boss-models.mjs    makes the bosses' and some monsters' own figures (npm run boss-models)
   scene-art.mjs      makes the pictures of the camp's scenes, stops and rests and of the ending (npm run scene-art)
+  bestiary-plates.mjs  draws every monster for the bestiary from its 3D figure (npm run bestiary-plates)
   itch-zip.mjs       checks the itch.io build and zips it for upload
   digest.mjs         the weekly digest: the Worker's event tallies and stored losses (npm run digest)
   crash-check.mjs    the daily crash check: yesterday's crashes from the tallies (GitHub Actions)
@@ -1358,6 +1361,7 @@ scripts/
   coop-relay.mjs     the co-op relay on this machine, for the dev server (npm run coop-relay)
   narrator.mjs       speaks the camp's narrator (npm run narrator)
 public/scenes/       a picture for each camp scene, stop and rest, <id>.webp, and the ending
+public/bestiary/     a drawing of each monster, <id>.webp, and its head for the index, <id>-s.webp
 public/sw.js         the offline copy: pages from the network first, everything else saved
 worker/              the Cloudflare Worker: loss replays and tallies (src/index.js, schema.sql), co-op rooms (src/room.js), wrangler.toml (its itch.io twin is `--env itch`)
 docs/stats.md        the play stats' events, and reading them in Umami

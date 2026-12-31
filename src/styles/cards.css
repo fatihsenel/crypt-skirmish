@@ -26,17 +26,19 @@
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
+.tipcard .tip-chips .tac { color: #f6dc8d; }
 .tipcard p { margin: 0 0 4px; }
 .tipcard p:last-child { margin-bottom: 0; }
 .tipcard .tip-note { color: var(--muted); }
+.tipcard .tip-note.counter { color: #d8c493; }
 .tipcard kbd { margin: 0 1px; padding: 1px 5px; font-size: 11px; color: var(--ink); }
 .tipcard .tip-how { margin-top: 6px; color: var(--muted); font-style: italic; }
 .tipcard .tip-problem { margin-top: 6px; color: var(--monster); }
 /* the character card: a figure's or portrait's stats, attacks and conditions */
 #unit-tip, #map-tip { max-width: min(320px, calc(100% - 16px)); z-index: 27; }
 #hint-tip { max-width: min(260px, calc(100% - 16px)); z-index: 60; font-size: 12.5px; }
-#unit-tip .tip-head b.heroes, .beast .tip-head b.heroes { color: var(--hero); }
-#unit-tip .tip-head b.monsters, .beast .tip-head b.monsters { color: var(--monster); }
+#unit-tip .tip-head b.heroes { color: var(--hero); }
+#unit-tip .tip-head b.monsters { color: var(--monster); }
 .tipcard .tip-list { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .tipcard .tip-list li { padding-left: 8px; border-left: 2px solid rgba(255, 255, 255, 0.12); font-variant-numeric: tabular-nums; }
 .tipcard .tip-list b { color: var(--ink); font-weight: 600; }

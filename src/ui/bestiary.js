@@ -1,12 +1,16 @@
-// The bestiary screen: every monster kind the player has met, with its character card and a
-// line of lore; the rest stay ??? until met. Opened from the title screen and from camp.
+// The bestiary screen: a book of every monster kind the player has met. An index of their heads
+// turns to a kind's page: its drawing in pen and wash on parchment (public/bestiary/, made by
+// scripts/bestiary-plates.mjs) with its lore written beside it, then its character card and the
+// tally. Opened from the title screen and from camp.
 
+import '../styles/bestiary.css';
 import { createUnit } from '../game/units.js';
 import { ELITE_TRAITS } from '../game/combat.js';
 import { MONSTERS, loadBestiary, loadSlain, loadHurt, deadliest, unread, markRead, loadElitesSlain, loadHeard } from '../game/bestiary.js';
-import { unitCard, OUT_OF_FIGHT } from './unitCard.js';
+import { unitCard, kindOf, OUT_OF_FIGHT } from './unitCard.js';
 import { reachedNewGamePlus, loadDeepest, loadHistory } from '../game/history.js';
-import { unitIcon, unknownIcon } from './icons.js';
+import { plateId } from './plateId.js';
+import { announce } from './announce.js';
 import { Overlay } from './overlay.js';
 import { bestiaryLabel } from './bestiaryLabel.js';
 import { loadWeekly } from '../game/weekly.js';
@@ -57,6 +61,53 @@ function hurtText({ damage, downs }) {
 export class Bestiary {
   constructor() {
     this.panel = new Overlay($('#bestiary'));
+    this.code = null; // the page it's open at, kept for the next time
+    const index = $('#bestiary .beasts');
+    index.addEventListener('click', (ev) => {
+      const code = ev.target.closest('[data-beast]')?.dataset.beast;
+      if (code) this.turnTo(code, true);
+    });
+    // Left and Right leaf through the book.
+    index.addEventListener('keydown', (ev) => {
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
+      const all = [...index.querySelectorAll('[data-beast]')];
+      const next = step && all[all.indexOf(ev.target.closest('[data-beast]')) + step];
+      if (!next) return;
+      ev.preventDefault();
+      next.focus();
+      this.turnTo(next.dataset.beast, true);
+    });
+  }
+
+  /** Shows a kind's page. `turned`: the player asked for it, so it's spoken. */
+  turnTo(code, turned = false) {
+    this.code = code;
+    const u = createUnit(code, 0, 0);
+    const { slain, hurt, heard } = this;
+    for (const b of document.querySelectorAll('#bestiary [data-beast]')) {
+      const here = b.dataset.beast === code;
+      if (here) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+      if (here) { // the index follows (a column, or a strip on a phone), without moving the page
+        const list = b.closest('.beasts');
+        const { offsetLeft, offsetTop } = b.parentElement;
+        if (list.scrollWidth > list.clientWidth) list.scrollLeft = offsetLeft - (list.clientWidth - b.offsetWidth) / 2;
+        else if (offsetTop < list.scrollTop || offsetTop + b.offsetHeight > list.scrollTop + list.clientHeight) {
+          list.scrollTop = offsetTop - (list.clientHeight - b.offsetHeight) / 2;
+        }
+      }
+    }
+    const kind = kindOf(u).replace(`${u.name} · `, ''); // "CR 1/4", not "Goblin · CR 1/4" under Goblin
+    const page = $('#bestiary .beast-page');
+    page.innerHTML = `<div class="leaf">
+        <img src="${import.meta.env.BASE_URL}bestiary/${plateId(code)}.webp" alt="" />
+        <div class="notes"><h3>${esc(u.name)}</h3><p class="kind">${esc(kind)}</p>
+          <p class="lore">${esc(LORE[code] ?? '')}</p>${heard[code] ? `<p class="said">“${esc(heard[code])}”</p>` : ''}</div>
+      </div>
+      <div class="tipcard">${unitCard(OUT_OF_FIGHT, u)}
+        <p class="slain">${slain[code] ? `Slain: ${slain[code]}` : 'None slain yet'}${hurt[code] ? ` · Dealt you ${hurtText(hurt[code])}` : ''}</p></div>`;
+    $('#bestiary .overlay-card').scrollTop = 0;
+    if (turned) announce(`${u.name}. ${kind}. ${LORE[code] ?? ''}`);
   }
 
   /** A button that opens it (see bestiaryLabel). */
@@ -68,7 +119,7 @@ export class Bestiary {
     const met = loadBestiary();
     const slain = loadSlain();
     const hurt = loadHurt();
-    const heard = loadHeard();
+    Object.assign(this, { slain, hurt, heard: loadHeard() });
     const name = (code) => createUnit(code, 0, 0).name;
     const worst = deadliest(hurt).filter((h) => met.includes(h.code));
     $('#bestiary-deadliest').hidden = !worst.length;
@@ -89,19 +140,13 @@ export class Bestiary {
     for (const b of document.querySelectorAll('.bestiary-open')) Bestiary.label(b);
     $('#bestiary-count').textContent = met.length === MONSTERS.length
       ? 'Every creature of the crypt, met and survived.'
-      : `${met.length} of ${MONSTERS.length} met. The rest wait deeper down.`;
-    // The ones not met yet fold into one line at the end, not a card each.
-    const unmet = MONSTERS.length - met.length;
-    const rest = !unmet ? '' : `<li class="beast-rest"><span class="pics" aria-hidden="true">${unknownIcon().repeat(Math.min(unmet, 12))}</span>
-      <span>${unmet === MONSTERS.length ? 'Each one fills in here once you’ve fought it.' : `${unmet} more not met yet.`}</span></li>`;
-    $('#bestiary .beasts').innerHTML = MONSTERS.filter((code) => met.includes(code)).map((code) => {
-      const u = createUnit(code, 0, 0);
-      const color = `#${(u.color ?? 0x777777).toString(16).padStart(6, '0')}`;
-      const isNew = fresh.includes(code) ? '<span class="new-tag">New</span>' : '';
-      return `<li class="beast"><span class="pic" style="--c:${color}">${unitIcon(u)}</span>${isNew}
-        <div class="tipcard">${unitCard(OUT_OF_FIGHT, u)}<p class="lore">${esc(LORE[code] ?? '')}</p>${heard[code] ? `<p class="lore">“${esc(heard[code])}”</p>` : ''}
-        <p class="slain">${slain[code] ? `Slain: ${slain[code]}` : 'None slain yet'}${hurt[code] ? ` · Dealt you ${hurtText(hurt[code])}` : ''}</p></div></li>`;
-    }).join('') + rest;
+      : !met.length ? 'No creatures met yet. Each one gets a page here once you’ve seen it in a fight.'
+        : `${met.length} of ${MONSTERS.length} met. The rest wait deeper down.`;
+    $('#bestiary .codex').hidden = !met.length;
+    $('#bestiary .beasts').innerHTML = met.map((code) => `<li><button type="button" data-beast="${code}">
+      <img src="${import.meta.env.BASE_URL}bestiary/${plateId(code)}-s.webp" alt="" loading="lazy" />
+      <span>${esc(name(code))}</span>${fresh.includes(code) ? '<i class="new-tag">New</i>' : ''}</button></li>`).join('');
     this.panel.open(opener);
+    if (met.length) this.turnTo(fresh[0] ?? (met.includes(this.code) ? this.code : met[0])); // once shown: the strip scrolls to it
   }
 }
