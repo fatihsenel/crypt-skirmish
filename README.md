@@ -796,6 +796,9 @@ The music and effects are generated in the browser; only the voices are recordin
   as they cast and on a critical hit, and every speech bubble is spoken aloud, each class and
   talking monster in a voice of its own; that speech is AI-generated. Turn it off with Spoken
   Lines under Settings › Spatial Audio Studio. With Data Saver on, the bubbles stay silent.
+- A narrator reads each camp scene, stop and rest aloud as its picture opens, once a run
+  (AI-generated too). The button on the picture stops it or reads it again; Camp Narrator, in
+  the same place in Settings, keeps it from starting by itself.
 - Sound starts with your first tap or key press, with a low toll. On an iPhone it plays in
   silent mode too, like a video does (iOS 17 and later); the Sound button mutes it.
 - It goes quiet while the game is in the background (another tab or app, a locked screen) and
@@ -1351,6 +1354,7 @@ scripts/
   crash-check.mjs    the daily crash check: yesterday's crashes from the tallies (GitHub Actions)
   spike-check.mjs    the daily spike check: a room lost far more often yesterday (GitHub Actions)
   coop-relay.mjs     the co-op relay on this machine, for the dev server (npm run coop-relay)
+  narrator.mjs       speaks the camp's narrator (npm run narrator)
 public/scenes/       a picture for each camp scene, stop and rest, <id>.webp
 public/sw.js         the offline copy: pages from the network first, everything else saved
 worker/              the Cloudflare Worker: loss replays and tallies (src/index.js, schema.sql), co-op rooms (src/room.js), wrangler.toml (its itch.io twin is `--env itch`)
@@ -1385,7 +1389,8 @@ an open title offers it.
   (Nocturnal_Vanguard), "80 CC0 creature SFX" (rubberduck) and "Monster Sound Pack, Volume 1"
   (Ogrebane), all on OpenGameArt, CC0; cut and recompressed in `public/sounds/voices`. The
   heroes' spoken lines are AI-generated with ElevenLabs through fal.ai (`npm run hero-voices`),
-  and so are the speech bubbles', monsters' too (`npm run battle-lines`).
+  and so are the speech bubbles', monsters' too (`npm run battle-lines`), and the camp's narrator
+  (`npm run narrator`).
 - **Camp scene pictures:** AI-generated with Google's Nano Banana 2 through fal.ai
   (`npm run scene-art`).
 - **Logo and icons:** the flat emblem and the favicon are drawn for the game as SVG. The

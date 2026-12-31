@@ -21,6 +21,8 @@ npm run hero-voices    # make the heroes' spoken lines again (fal.ai, needs FAL_
                        # -- --list shows the words), after changing them
 npm run battle-lines   # speak the speech bubbles' lines that have no clip yet (as above, `-- --list` too;
                        # -- m-goblin --redo again), after changing speech.js
+npm run narrator       # read the camp scenes' words aloud (as above, `-- --list` too; -- lament --redo again),
+                       # after changing a scene's, stop's or rest's words or adding one
 npm run scene-art      # make the camp scenes' pictures again (fal.ai, needs FAL_KEY and ffmpeg;
                        # -- <id> for one, -- --list shows the words), after adding a scene, stop or rest
 npm run steam:capsules # lay the title over the store art again (docs/steam/key-art/) at every Steam and itch.io
@@ -530,6 +532,12 @@ server on 5173.
   `scripts/unspoken.json` and stays silent.
   A new talking monster or class needs its lines in `speech.js`, a pack in `SPEAKERS` and a voice in
   `CAST` (`scripts/battle-lines.mjs`).
+- The camp's narrator (`ui/narrator.js`, its toggle in `ui/audioStudio.js`) reads the words under a
+  scene's, stop's or rest's picture (`narration` in `audio/narration.js`), once a run, through
+  `voices.narrate`: `showArt` in `ui/campExtras.js` tells it which picture is up (`watch`), and it
+  stops when that changes or the camp closes. Each is a one-line pack, `public/sounds/scenes/<id>.bin`,
+  keyed by its words, so a reworded one is silent and `tests/narrator.test.js` fails until
+  `npm run narrator` speaks it.
 - Photo mode (`src/photo.js`, P or the camera button) hides the HUD and the board's highlights,
   centres the view on the current figure and lets the camera turn; Blur (B) is a depth of field
   focused on the camera's target (`stage.setEffects({ blur })`); Looks (L, a

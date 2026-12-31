@@ -11,6 +11,7 @@ import { ITEMS, attuned, ATTUNE_MAX } from '../game/items.js';
 import { guildProblem, MISSIONS, abilityName } from '../game/guild.js';
 import { partySynergies } from '../game/synergies.js';
 import { drillsDone } from './coach.js';
+import { narrator } from './narrator.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -81,14 +82,18 @@ let art = null; // the picture up now, kept so a redraw of the camp doesn't make
 /** Put the scene's picture over its words. Its words say what it shows, so it's silent to a screen reader. */
 function showArt(state, selected) {
   const id = sceneArtId(state, selected);
+  narrator.watch(id, { fresh: !state.cleared.length }); // and its words are read aloud (ui/narrator.js)
   if (!id) return;
   if (art?.dataset.scene !== id) {
-    art = new Image(960, 400);
-    art.className = 'scene-art';
-    art.alt = '';
+    art = document.createElement('div');
+    art.className = 'scene-pic';
     art.dataset.scene = id;
-    art.onerror = (ev) => { ev.target.remove(); art = null; }; // no signal: the words alone, as before
-    art.src = `${import.meta.env.BASE_URL}scenes/${id}.webp`;
+    const img = new Image(960, 400);
+    img.className = 'scene-art';
+    img.alt = '';
+    img.onerror = () => img.remove(); // no signal: the words alone, and the narrator's button
+    img.src = `${import.meta.env.BASE_URL}scenes/${id}.webp`;
+    art.append(img, narrator.button());
   }
   (document.querySelector('#camp-room .room-gate') ?? document.querySelector('#camp-room'))?.prepend(art);
 }
@@ -152,7 +157,10 @@ export function decorateCamp(camp, { together = false } = {}) {
 
 /** Presses on the camp's extras: the scout's button, the guild hall's and the training yard's. */
 export function watchCampExtras(onScout, onGuild, onTrain) {
-  document.querySelector('#camp')?.addEventListener('click', (ev) => {
+  const camp = document.querySelector('#camp');
+  // The camp closes for a fight or the title: the narrator stops.
+  if (camp) new MutationObserver(() => { if (camp.hidden) narrator.watch(null); }).observe(camp, { attributes: true, attributeFilter: ['hidden'] });
+  camp?.addEventListener('click', (ev) => {
     const b = ev.target.closest?.('[data-scout]');
     if (b) onScout(b.dataset.scout);
     const g = ev.target.closest?.('[data-guild]');

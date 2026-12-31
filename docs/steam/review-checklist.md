@@ -31,7 +31,7 @@ Crash logs are written locally (never uploaded to Steam Cloud) at `<userData>/lo
   - `library-header-920x430.png` (920×430)
   - `library-hero-3840x1240.png` (3840×1240, text-free)
   - `library-logo-1280x720.png` (1280×720, transparent RGBA)
-  - The key art is AI-generated (`docs/steam/key-art/README.md`): say so in the Content Survey, with the spoken lines and the camp scenes' pictures.
+  - The key art is AI-generated (`docs/steam/key-art/README.md`): say so in the Content Survey, with the spoken lines, the camp's narrator and the camp scenes' pictures.
 - **Icons (`desktop/icons/`)** — `npm run steam:assets`:
   - `icon-184.png` (184×184 Steam Community Icon)
   - `icon.ico` (Windows multi-size executable icon)
