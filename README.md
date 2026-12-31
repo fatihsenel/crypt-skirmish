@@ -9,9 +9,9 @@ Turn-based, isometric dungeon tactics in the browser, built with three.js and SR
 | | |
 | --- | --- |
 | ![Hovering Burning Hands shows what the spell does](docs/screenshots/tooltip.jpg) | ![Nekhet's character card in the Hollow Tomb: HP, AC, his Rotting Fist and what happens at half HP](docs/screenshots/card.jpg) |
-| ![The camp after the Sunken Halls: the party reaches level 8 and finds an Amulet of Health, and the map offers the Black Armory or the Ember Hearth before the Tomb](docs/screenshots/camp.jpg) | ![The title screen: the logo, a skeleton necromancer over the game's name, the ways to play, and the daily and weekly elite crypts](docs/screenshots/title.jpg) |
-| ![The bestiary: monster cards with a line of lore and how many were slain, and the Elites section with each trait and how many you've slain](docs/screenshots/bestiary.jpg) | ![A won New Game+ 2 campaign: the skull laughing over the run's facts, 13 elites slain by trait, and each hero's damage, kills, crits, healing and falls](docs/screenshots/victory.jpg) |
-| ![Nekhet bloodied in the Hollow Tomb: his dead rise, and Ice Storm's frost covers the floor](docs/screenshots/tomb.jpg) | ![Wren's sneak attack on a Fallen Knight in the Black Armory, a wraith close behind](docs/screenshots/armory.jpg) |
+| ![The camp after the Sunken Halls: the party at level 8 with its gear, and the map offers the Black Armory or the Ember Hearth before the Tomb](docs/screenshots/camp.jpg) | ![The title screen: the logo, a skeleton necromancer over the game's name, the ways to play, and the daily and weekly elite crypts](docs/screenshots/title.jpg) |
+| ![The bestiary: monster cards with their stats, how to counter them, a line of lore and how many were slain](docs/screenshots/bestiary.jpg) | ![A won campaign: the skull over the ending's picture, Skarnvald asleep on her hoard for good, and the words that close the story](docs/screenshots/victory.jpg) |
+| ![The party closes in on Nekhet, bloodied, in the Hollow Tomb, a mummy and his skeletons round them](docs/screenshots/tomb.jpg) | ![Wren's sneak attack on a Fallen Knight in the Black Armory, a wraith close behind](docs/screenshots/armory.jpg) |
 | ![Gargoyles crowd Ilsa at the chasm's edge on the Broken Bridge, a Fallen Knight waiting across the span](docs/screenshots/bridge.jpg) | ![Brannoc toe to toe with Tharok the minotaur, Reckless, in the Labyrinth](docs/screenshots/labyrinth.jpg) |
 | <img src="docs/screenshots/phone.jpg" alt="The boss room on a phone, with the specters' reach striped red" width="240"> | <img src="docs/screenshots/phone-card.jpg" alt="Holding Nekhet on a phone opens his character card" width="240"> |
 
@@ -1349,7 +1349,7 @@ scripts/
   compress-models.js meshopt-compresses every .glb (npm run models)
   skull-glb.mjs      converts the banner skull's OBJ scan to public/models/skull/skull.glb
   size-check.mjs     gzipped size of the title's code and of the banner's skull against a budget
-  boss-models.mjs    makes Tharok's, Nekhet's and the gargoyles' figures (npm run boss-models)
+  boss-models.mjs    makes the bosses' and some monsters' own figures (npm run boss-models)
   scene-art.mjs      makes the pictures of the camp's scenes, stops and rests and of the ending (npm run scene-art)
   itch-zip.mjs       checks the itch.io build and zips it for upload
   digest.mjs         the weekly digest: the Worker's event tallies and stored losses (npm run digest)
@@ -1393,8 +1393,9 @@ an open title offers it.
   heroes' spoken lines are AI-generated with ElevenLabs through fal.ai (`npm run hero-voices`),
   and so are the speech bubbles', monsters' too (`npm run battle-lines`), and the camp's narrator
   (`npm run narrator`).
-- **Tharok, Nekhet and the gargoyles:** AI-generated with Google's Nano Banana 2 and Meshy through
-  fal.ai (`npm run boss-models`), on KayKit's skeletons and animations.
+- **Tharok, Nekhet, Grukk, Varek, Ysolde, the gargoyles, goblins, ghouls, ghasts, zombies, fallen
+  knights and basilisk:** AI-generated with Google's Nano Banana 2 and Meshy through fal.ai
+  (`npm run boss-models`), on KayKit's (the basilisk Quaternius's) skeletons and animations.
 - **Camp scene and ending pictures:** AI-generated with Google's Nano Banana 2 through fal.ai
   (`npm run scene-art`).
 - **Logo and icons:** painted with GPT Image 2 on fal.ai, so AI-generated (`docs/logo/`). The game's

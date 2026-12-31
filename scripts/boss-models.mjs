@@ -5,7 +5,7 @@
 //
 //   npm run boss-models -- tharok              fit the kept mesh again (free), after changing the fit
 //   npm run boss-models -- tharok --mesh       make the mesh again from the kept picture (about $0.80)
-//   npm run boss-models -- tharok --paint      paint the picture again too (about $0.08)
+//   npm run boss-models -- tharok --paint      only paint the picture again (about $0.08): look at it, then --mesh
 //   npm run boss-models -- --list              show the words
 //
 // The picture is kept in docs/boss-models/. The raw mesh is too big for git (.boss-models/), so a
@@ -26,15 +26,23 @@ const MESHER = 'meshy/t3-preview/image-to-3d';
 
 const STYLE = 'Turn this low-poly 3D game figure into a different character, in exactly the same art style (chunky low-poly toy figure, big faceted flat-shaded shapes, plain flat colours, no fine texture, no fur strands). Keep exactly the same camera, the same straight-on front view, the same T-pose with both arms straight out sideways at the same height, the same size, body proportions and position in the frame, the same short legs and the same round mitten fists, and the same plain grey background. No weapon, nothing in the hands. One figure only.';
 
+// For a beast, over the rat seen from its side.
+const BEAST = 'Turn this low-poly 3D game creature into a different one, in exactly the same art style (chunky low-poly toy figure, big faceted flat-shaded shapes, plain flat colours, no fine texture). Keep exactly the same camera, size, body pose, position of the body, head, tail and all four legs, and the same plain grey background. One creature only.';
+
 /**
  * code: the unit it's for. base: the pack file whose skeleton, clips and `keep` weapons it takes.
  * height: the mesh's height in the pack's units, so its fists meet the skeleton's hands. z: how far
  * it moves forward. shoulder, forearm, hip: how much wider or longer than the pack's they are.
  * neck: the height the head starts at; cowl: from this height on, everything is head; jaw: so is
  * what's this far forward by the neck; nape: and what hangs this far behind it (a headdress).
- * legs: the heights the legs start to move at and move fully from (lower under a kilt).
+ * head: a loose part from this height up past 1.6 is all head (a helm). hair: a loose part that
+ * reaches this far behind is long hair, held by the head and looser further down. rise: how much
+ * higher the arms are. armpit: nothing below this height moves with an arm.
+ * cuff: how far up the arm the sleeve already moves with the hand.
+ * legs: the heights the legs start to move at and move fully from (lower under a kilt, below the floor for a gown).
  * eyes: [lowest y, highest y, least z, |x| up to] of what glows, and its colour: loose parts, or
  * with `painted` the pale triangles there. lift: how much the map's darks are raised.
+ * beast: made from a side view onto the rat's skeleton, this long and moved this far forward.
  * wings: loose parts behind the back, made `size` as big about `at`, which get bones and a beat.
  */
 const BOSSES = {
@@ -56,6 +64,54 @@ const BOSSES = {
     eyes: { box: [1.56, 1.74, 0.2, 0.26], color: [1, 0.6, 0.25], painted: true },
     wings: { size: 0.78, at: [0.12, 1.25, -0.28] },
     words: 'It is a gargoyle, a living statue carved from weathered grey stone. The head is a snarling horned demon head all of the same grey stone: heavy brow, flat bat-like nose, a wide mouth with two big fangs, pointed ears, two short thick curved horns, and small glowing pale amber eyes. A stocky muscular grey stone body, thick stone arms ending in chunky stone fists with short blunt claws, thick legs with clawed stone feet, a carved stone loincloth. A few big cracks and chipped edges, and a few patches of dull green moss on the shoulders and head. Two big stone bat wings rise from the back, half folded, standing up and out behind the shoulders and above the arms, clearly separate from the arms, with grey stone wing fingers and darker grey stone membranes.',
+  },
+  ghoul: {
+    code: 'u', base: 'Skeleton_Minion', keep: [], seed: 1, faces: 5000,
+    height: 2.3, z: 0.07, shoulder: 0.07, forearm: 0.04, hip: 0, neck: 1.33, cowl: 1.4, jaw: 0.24, legs: [0.45, 0.3],
+    eyes: { box: [1.75, 1.95, 0.15, 0.25], color: [1, 0.9, 0.35] },
+    words: 'It is a ghoul, a starved undead corpse-eater. The head is a bald, gaunt, hunched corpse head with sunken cheeks, small glowing pale yellow eyes in dark sockets, long pointed ears, no nose, and a wide open jaw full of jagged teeth with a long dark tongue. Sickly grey-green dead skin stretched over a thin body with visible ribs, a sunken belly, bony arms, and big round fists with short dark claws. Ragged torn dark brown burial rags hang round the hips and over one shoulder. Bare clawed feet.',
+  },
+  zombie: {
+    code: 'd', base: 'Skeleton_Minion', keep: [], seed: 2, faces: 5000,
+    height: 2.35, z: -0.1, shoulder: 0, forearm: 0, hip: 0, neck: 1.34, jaw: 0.25,
+    eyes: { box: [1.72, 1.94, 0.14, 0.27], color: [0.55, 0.62, 0.55] },
+    words: 'He is a zombie, a dead villager who still walks. The head is a heavy, slack human head with rotten dull grey-green skin, a few clumps of dark matted hair, a torn cheek that shows the teeth, a crooked hanging jaw, a missing ear, and two round clouded pale white eyes in dark sockets. A stout, slumped body in a dirty torn off-white peasant shirt with big dark stains and a rip that shows two ribs, sleeves torn off at the elbows, bare rotten forearms and round fists, a rope belt, patched brown trousers torn at the knees, one old boot and one bare foot. Both arms are held perfectly level, straight out sideways, not drooping.',
+  },
+  goblin: {
+    code: 'g', base: 'Rogue_Hooded', keep: ['Knife', '1H_Crossbow'], seed: 1, faces: 5500,
+    height: 2.4, z: 0.15, shoulder: 0, forearm: -0.02, hip: 0, neck: 1.33, cowl: 1.35, head: 1.1, legs: [0.42, 0.28],
+    eyes: { box: [1.6, 2.0, 0.2, 0.35], wide: 0.3, color: [0.6, 0.45, 0.1] },
+    words: 'He is a goblin raider. The whole head changes: no hood, a big wide bright green goblin head with a very long pointed nose, two very long pointed ears sticking straight out sideways, big round yellow eyes, a wide mischievous grin with crooked sharp teeth, and a small battered dented iron pot worn as a helmet. Bright green skin. A patched brown leather jerkin with crude stitches, a ragged dark red scarf round the neck, a rope belt with a small pouch and a small animal skull, green arms with ragged cloth wraps on the wrists, round green fists, short ragged trousers and big bare green feet.',
+  },
+  grukk: {
+    code: 'b', base: 'Barbarian', keep: ['1H_Axe', 'Barbarian_Round_Shield'], seed: 1, faces: 6500,
+    height: 2.5, z: -0.04, shoulder: 0.04, forearm: -0.05, hip: 0, neck: 1.35, head: 1.25, legs: [0.42, 0.28], armpit: 0.95,
+    eyes: { box: [1.7, 2.0, 0.2, 0.35], color: [1, 0.55, 0.15] },
+    words: 'He is a goblin king, a burly goblin warlord. The whole head changes: no bear hat and no beard, a big broad dark olive green goblin head with a heavy scowling brow, a big crooked hooked nose, small fierce orange eyes, one of them with a scar across it, long pointed ears with thick gold rings, a big underbite with two tusks, and a crude crown of rough hammered gold with uneven spikes. Dark olive green skin. A fat strong belly, a thick grey wolf fur mantle over the shoulders, a leather harness with a big round iron plate on the chest, a wide belt hung with trophies, spiked iron bracers, a purple ragged loincloth and heavy fur boots.',
+  },
+  varek: {
+    code: 'w', base: 'Skeleton_Warrior', keep: [], seed: 2, faces: 7000,
+    height: 2.57, z: 0, shoulder: 0.03, forearm: -0.04, hip: 0, neck: 1.34, jaw: 0.28, legs: [0.5, 0.35], lift: 0.08,
+    eyes: { box: [1.6, 1.85, 0.2, 0.26], color: [0.35, 0.75, 1] },
+    words: 'He is a wight, an ancient barrow king risen in his war gear. The whole head changes: a gaunt pale blue-grey dead face with a grim lipless mouth, hollow cheeks, two glowing icy blue eyes in dark sockets, long straight white hair and a long white beard, under a tall dark iron helm shaped into a crown with sharp upright spikes and no horns. Dark blackened iron plate armour with tarnished silver edges and faintly blue engraved runes, big layered pauldrons, a tattered midnight blue tabard hanging from the belt in front, dark iron gauntlets as round fists, and dark iron boots. Both arms are held perfectly level, straight out sideways, not drooping.',
+  },
+  ysolde: {
+    code: 'q', base: 'Skeleton_Mage', keep: [], seed: 1, faces: 7000,
+    height: 2.35, z: -0.08, shoulder: 0, forearm: -0.03, rise: 0.11, cuff: 0.14, hip: 0, neck: 1.42, cowl: 1.42, hair: -0.6, legs: [-2, -3],
+    eyes: { box: [1.66, 1.82, 0.1, 0.17], color: [0.6, 0.95, 1] },
+    words: 'She is a banshee queen, the ghost of a drowned queen. The whole head changes: a pale gaunt woman\'s face with high cheekbones, two glowing pale cyan eyes in dark hollow sockets, a dark mouth wide open in a wail, very long flowing pale silver-white hair that falls down the back and over the shoulders in big faceted locks, and a tall delicate silver crown with thin points and one teal gem. A long tattered pale blue-white royal gown with a high collar and a dark teal bodice, a silver belt, long sleeves with torn cuffs, pale round fists, and a full floor-length skirt with a ragged torn hem that hides both feet completely.',
+  },
+  fallen: {
+    code: 'x', base: 'Knight', keep: ['1H_Sword', 'Round_Shield'], seed: 1, faces: 6500,
+    height: 2.55, z: -0.05, shoulder: 0.03, forearm: -0.04, hip: 0, neck: 1.3, cowl: 1.32, head: 1.15, legs: [0.5, 0.35], lift: 0.08,
+    eyes: { box: [1.6, 1.95, 0.1, 0.3], color: [1, 0.25, 0.12] },
+    words: 'He is a fallen knight, a cursed suit of black armour with nobody inside. The whole head changes: a closed black iron great helm with a narrow dark visor slit in which two small red eyes glow, a dented cheek, a broken crest, and no face visible. Heavy black iron plate armour with dull bronze edges, scratches and dents, big angular pauldrons, a torn dark crimson surcoat with a faded split crest on the chest hanging down in front below the belt, a rusted chain across the chest, black iron gauntlets as round fists, and pointed black iron boots.',
+  },
+  basilisk: {
+    code: 'z', base: 'monsters/Rat', keep: [], seed: 1, faces: 5500,
+    beast: { length: 9.1, z: -0.5 },
+    eyes: { box: [1.2, 2.4, 1.2, 1.2], wide: 0.5, color: [0.75, 1, 0.3], painted: true },
+    words: 'It is a basilisk, a heavy reptile whose gaze turns people to stone. A broad crocodile-like lizard head with a blunt snout, jagged teeth, a bony brow and big glowing pale yellow-green eyes, a crest of dull bone spikes running from the head along the back to the tail, thick mossy dark green scales with a pale tan belly, four thick strong clawed lizard legs, and a thick strong tapering lizard tail in place of the thin one.',
   },
 };
 
@@ -137,7 +193,7 @@ function bonesFor(p, part, joints, boss) {
   const mid = part.lo.map((v, k) => (v + part.hi[k]) / 2);
   if (boss.wings && isWing(part)) return { [mid[0] < 0 ? 'wing.r' : 'wing.l']: 1 };
   const small = part.hi[1] - part.lo[1] < 0.5 && part.hi[0] - part.lo[0] < 1;
-  if (part.lo[1] > boss.neck) return { head: 1 }; // horns, eyes, ears, a nose ring
+  if (part.lo[1] > boss.neck || (part.lo[1] > boss.head && part.hi[1] > 1.6)) return { head: 1 }; // horns, eyes, ears, a nose ring
   const q = small && Math.abs(mid[0]) > joints.elbow ? mid : p; // studs and bracers stay stiff
   const side = q[0] < 0 ? '.r' : '.l';
   const x = Math.abs(q[0]);
@@ -149,13 +205,18 @@ function bonesFor(p, part, joints, boss) {
   const headward = smooth(boss.neck - 0.14, boss.neck + 0.1, y) * (1 - smooth(0.42, 0.55, x) * smooth(cowl + 0.15, cowl, y));
   const muzzle = p[2] > (boss.jaw ?? Infinity) && y > boss.neck - 0.2;
   const nape = p[2] < (boss.nape ?? -Infinity) && y > boss.neck - 0.35;
+  if (part.lo[2] < (boss.hair ?? -Infinity) && y > 0.4) { // long hair: loose at its ends
+    const held = smooth(boss.neck - 0.8, boss.neck + 0.1, y);
+    return { head: held, chest: 1 - held };
+  }
   const head = muzzle || nape ? 1 : headward;
   add('head', head);
   let rest = 1 - head;
 
-  const arm = y > 0.8 ? smooth(joints.shoulder - 0.12, joints.shoulder + 0.1, x) : 0;
+  const arm = y > (boss.armpit ?? 0.8) ? smooth(joints.shoulder - 0.12, joints.shoulder + 0.1, x) : 0;
   const lower = smooth(joints.elbow - 0.08, joints.elbow + 0.08, x);
-  const hand = smooth(joints.wrist - 0.02, joints.wrist + 0.02, x);
+  const cuff = boss.cuff ?? 0;
+  const hand = smooth(joints.wrist - 0.02 - cuff, joints.wrist + 0.02 - cuff, x);
   add(`upperarm${side}`, rest * arm * (1 - lower));
   add(`lowerarm${side}`, rest * arm * lower * (1 - hand));
   add(`hand${side}`, rest * arm * hand);
@@ -177,6 +238,38 @@ function bonesFor(p, part, joints, boss) {
   add('chest', rest * chest);
   add('spine', rest * (1 - chest) * spine);
   add('hips', rest * (1 - chest) * (1 - spine));
+  return out;
+}
+
+/** The rat's bones from its tail to its nose, and where along it each one holds the body. */
+const SPINE = [
+  [-4.5, 'Tail7'], [-4.1, 'Tail6'], [-3.6, 'Tail5'], [-3, 'Tail4'], [-2.5, 'Tail3'], [-2, 'Tail2'],
+  [-1.6, 'Back'], [-1.1, 'Hips'], [-0.3, 'Torso'], [0.5, 'Shoulders'], [1.1, 'Neck'], [1.7, 'Head'],
+];
+
+/** The rat's bones that move the point `p` of a beast's mesh, as { bone: weight }. */
+function beastBonesFor([x, y, z]) {
+  const out = {};
+  const add = (bone, w) => { if (w > 0.001) out[bone] = (out[bone] ?? 0) + w; };
+  const side = x < 0 ? '.R' : '.L';
+  const front = z > -0.25;
+  const wide = Math.abs(x);
+  const near = front ? smooth(1.6, 1.3, z) : smooth(-2.2, -1.9, z);
+  const toes = wide > 0.45 && y < 0.5 ? 1 : 0; // they reach out in front of the leg
+  const leg = Math.max(toes, near * smooth(1.7, 1.1, y) * smooth(0.5, 0.8, wide));
+  const name = front ? 'Front' : 'Back';
+  const low = front ? smooth(0.75, 0.45, y) : smooth(1.1, 0.8, y);
+  const foot = smooth(0.35, 0.2, y);
+  add(`${name}UpLeg${side}`, leg * (1 - low));
+  add(`${name}LowLeg${side}`, leg * low * (1 - foot));
+  add(`${name}Foot${side}`, leg * low * foot);
+  const next = SPINE.findIndex(([at]) => at > z);
+  if (next < 1) add(next ? 'Head' : 'Tail7', 1 - leg);
+  else {
+    const t = smooth(SPINE[next - 1][0], SPINE[next][0], z);
+    add(SPINE[next - 1][1], (1 - leg) * (1 - t));
+    add(SPINE[next][1], (1 - leg) * t);
+  }
   return out;
 }
 
@@ -203,8 +296,8 @@ async function fit(name, boss) {
   const wanted = new Set(Object.values({ ...DEFAULT_CLIPS, ...SPECS[boss.code].clips }));
   for (const a of root.listAnimations()) if (!wanted.has(a.getName().split('|').pop())) a.dispose();
   const moves = new Map();
-  for (const [side, s] of [['l', 1], ['r', -1]]) {
-    moves.set(`upperarm.${side}`, [s * boss.shoulder, 0, 0]);
+  for (const [side, s] of boss.beast ? [] : [['l', 1], ['r', -1]]) {
+    moves.set(`upperarm.${side}`, [s * boss.shoulder, boss.rise ?? 0, 0]);
     moves.set(`wrist.${side}`, [0, boss.forearm, 0]);
     moves.set(`upperleg.${side}`, [s * boss.hip, 0, 0]);
   }
@@ -227,6 +320,8 @@ async function fit(name, boss) {
     node.setTranslation(node.getTranslation().map((v, k) => v + move[k]));
   }
 
+  const packJoints = root.listSkins()[0].listJoints(); // read before the old body goes
+
   // The old body and the weapons it doesn't use.
   for (const n of nodes.values()) if (n.getMesh() && !boss.keep.includes(n.getName())) n.dispose();
 
@@ -234,9 +329,10 @@ async function fit(name, boss) {
   const from = raw.getRoot().listMeshes()[0].listPrimitives()[0];
   const pos = from.getAttribute('POSITION');
   const [lo, hi] = [pos.getMin([]), pos.getMax([])];
-  const s = boss.height / (hi[1] - lo[1]);
+  const s = boss.beast ? boss.beast.length / (hi[0] - lo[0]) : boss.height / (hi[1] - lo[1]);
   const points = Array.from({ length: pos.getCount() }, (_, i) => {
     const p = pos.getElement(i, []);
+    if (boss.beast) return [-p[2] * s, (p[1] - lo[1]) * s, (p[0] - (lo[0] + hi[0]) / 2) * s + boss.beast.z];
     return [(p[0] - (lo[0] + hi[0]) / 2) * s, (p[1] - lo[1]) * s, p[2] * s + boss.z];
   });
   const index = [...from.getIndices().getArray()];
@@ -270,14 +366,14 @@ async function fit(name, boss) {
     }
   }
 
-  const bones = [...nodes.values()].filter((n) => /^(hips|spine|chest|head|(upper|lower)(arm|leg)\.[lr]|hand\.[lr]|foot\.[lr]|wing\.[lr])$/.test(n.getName()));
+  const bones = boss.beast ? packJoints : [...nodes.values()].filter((n) => /^(hips|spine|chest|head|(upper|lower)(arm|leg)\.[lr]|hand\.[lr]|foot\.[lr]|wing\.[lr])$/.test(n.getName()));
   const slot = new Map(bones.map((b, i) => [b.getName(), i]));
   const where = (bone) => nodes.get(bone).getWorldTranslation();
-  const joints = { shoulder: where('upperarm.l')[0], elbow: where('lowerarm.l')[0], wrist: where('hand.l')[0] };
+  const joints = !boss.beast && { shoulder: where('upperarm.l')[0], elbow: where('lowerarm.l')[0], wrist: where('hand.l')[0] };
   const J = new Uint8Array(points.length * 4);
   const W = new Float32Array(points.length * 4);
   points.forEach((p, i) => {
-    const top = Object.entries(bonesFor(p, parts[i], joints, boss)).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const top = Object.entries(boss.beast ? beastBonesFor(p) : bonesFor(p, parts[i], joints, boss)).sort((a, b) => b[1] - a[1]).slice(0, 4);
     const sum = top.reduce((n, [, w]) => n + w, 0);
     top.forEach(([bone, w], k) => { J[i * 4 + k] = slot.get(bone); W[i * 4 + k] = w / sum; });
   });
@@ -301,7 +397,7 @@ async function fit(name, boss) {
     .setEmissiveFactor(boss.eyes.color).setEmissiveTexture(map);
 
   const [y0, y1, z0, x1] = boss.eyes.box;
-  const inBox = ({ lo: a, hi: b }) => a[1] > y0 && b[1] < y1 && a[2] > z0 && Math.max(-a[0], b[0]) < x1 && b[0] - a[0] < 0.25;
+  const inBox = ({ lo: a, hi: b }) => a[1] > y0 && b[1] < y1 && a[2] > z0 && Math.max(-a[0], b[0]) < x1 && b[0] - a[0] < (boss.eyes.wide ?? 0.25);
   const uv = from.getAttribute('TEXCOORD_0');
   const pale = (vs) => { // the map's colour in the triangle's middle
     const at3 = vs.map((v) => uv.getElement(v, []));
@@ -313,7 +409,8 @@ async function fit(name, boss) {
     const box = { lo: [0, 1, 2].map((k) => Math.min(...vs.map((v) => points[v][k]))), hi: [0, 1, 2].map((k) => Math.max(...vs.map((v) => points[v][k]))) };
     return inBox(box) && pale(vs);
   };
-  const rig = nodes.get('Rig');
+  const turned = (n) => (boss.beast ? [-n[2], n[1], n[0]] : n);
+  const rig = nodes.get('Rig') ?? root.listScenes()[0];
   for (const [part, material, mine] of [['Body', hide, (vs) => !isEye(vs)], ['Eyes', glow, isEye]]) {
     const tris = [];
     for (let i = 0; i < index.length; i += 3) {
@@ -327,7 +424,7 @@ async function fit(name, boss) {
     const prim = doc.createPrimitive().setMaterial(material)
       .setIndices(accessor('SCALAR', Uint16Array.from(tris, (v) => now.get(v))))
       .setAttribute('POSITION', accessor('VEC3', pick(3, (v) => points[v])))
-      .setAttribute('NORMAL', accessor('VEC3', pick(3, (v) => from.getAttribute('NORMAL').getElement(v, []))))
+      .setAttribute('NORMAL', accessor('VEC3', pick(3, (v) => turned(from.getAttribute('NORMAL').getElement(v, [])))))
       .setAttribute('TEXCOORD_0', accessor('VEC2', pick(2, (v) => from.getAttribute('TEXCOORD_0').getElement(v, []))))
       .setAttribute('JOINTS_0', accessor('VEC4', Uint8Array.from(old.flatMap((v) => [...J.subarray(v * 4, v * 4 + 4)]))))
       .setAttribute('WEIGHTS_0', accessor('VEC4', pick(4, (v) => W.subarray(v * 4, v * 4 + 4))));
@@ -348,12 +445,13 @@ async function fit(name, boss) {
   console.log(`bosses/${name}.glb: ${Math.round(readFileSync(to).length / 1024)} kB`);
 }
 
-/** The inverse of a bone's matrix (column-major; the skeleton only turns and moves). */
+/** The inverse of a bone's matrix (column-major; the skeleton turns, moves and scales evenly). */
 function invert(m) {
   const out = new Array(16).fill(0);
+  const size = m[0] ** 2 + m[1] ** 2 + m[2] ** 2;
   for (let r = 0; r < 3; r++) {
-    for (let c = 0; c < 3; c++) out[c * 4 + r] = m[r * 4 + c];
-    out[12 + r] = -(m[r * 4] * m[12] + m[r * 4 + 1] * m[13] + m[r * 4 + 2] * m[14]);
+    for (let c = 0; c < 3; c++) out[c * 4 + r] = m[r * 4 + c] / size;
+    out[12 + r] = -(m[r * 4] * m[12] + m[r * 4 + 1] * m[13] + m[r * 4 + 2] * m[14]) / size;
   }
   out[15] = 1;
   return out;
@@ -372,14 +470,16 @@ for (const name of names) {
   mkdirSync(at('docs/boss-models/'), { recursive: true });
   mkdirSync(at('.boss-models/'), { recursive: true });
   if (args.includes('--paint') || !existsSync(picture)) {
-    const pose = readFileSync(at(`docs/boss-models/pose-${boss.base}.jpg`));
+    const pose = readFileSync(at(`docs/boss-models/pose-${boss.base.split('/').pop()}.jpg`));
     const made = await fal(PAINTER, {
-      prompt: `${STYLE}\n${boss.words}`, seed: boss.seed, image_urls: [jpegUri(pose)], aspect_ratio: '1:1', resolution: '1K', output_format: 'png',
+      prompt: `${boss.beast ? BEAST : STYLE}\n${boss.words}`, seed: boss.seed, image_urls: [jpegUri(pose)], aspect_ratio: '1:1', resolution: '1K', output_format: 'png',
     });
     writeFileSync(picture, await sharp(await download(made.images[0].url)).jpeg({ quality: 92 }).toBuffer());
+    console.log(`painted docs/boss-models/${name}.jpg`);
+    if (!args.includes('--mesh')) continue; // look at it first
   }
   const mesh = at(`.boss-models/${name}.glb`);
-  if (args.includes('--mesh') || args.includes('--paint') || !existsSync(mesh)) {
+  if (args.includes('--mesh') || !existsSync(mesh)) {
     // No pose_mode: 't-pose' redraws the fists as open hands.
     const made = await fal(MESHER, {
       image_url: jpegUri(readFileSync(picture)), topology: 'triangle', target_polycount: boss.faces, target_formats: ['glb'],

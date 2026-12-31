@@ -81,7 +81,8 @@ code shown under Play together.
 **Credits**
 
 - **Characters, dungeon tiles and props:** KayKit by Kay Lousberg, CC0.
-- **Monsters:** Quaternius, CC0; Tharok, Nekhet and the gargoyles are AI-generated with Google's
+- **Monsters:** Quaternius, CC0; Tharok, Nekhet, Grukk, Varek, Ysolde, the gargoyles,
+  goblins, ghouls, ghasts, zombies, fallen knights and basilisk are AI-generated with Google's
   Nano Banana 2 and Meshy.
 - **Voices:** CC0 packs from OpenGameArt by Badre-Eddine, Nocturnal_Vanguard, rubberduck and
   Ogrebane; the spoken lines and the narrator are AI-generated with ElevenLabs.
