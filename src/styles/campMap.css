@@ -271,7 +271,7 @@ body:has(#sound[aria-pressed="false"]) .narrate { display: none; }
 [data-motion=reduce] #camp .camp-head > button,
 [data-motion=reduce] #camp .camp-head .camp-menu-wrap > button,
 [data-motion=reduce] .camp-menu-item { transition: none; transform: none; }
-@media (max-width: 1120px) {
+@media (max-width: 1120px) and (min-width: 761px) and (min-height: 521px) {
   /* Keep the Camp card clear of the fixed top-right HUD toolbar on tablet/narrow desktop. */
   #camp { padding-top: 58px; }
 }
@@ -299,7 +299,7 @@ body:has(#sound[aria-pressed="false"]) .narrate { display: none; }
   #camp .camp-head > button::before,
   #camp .camp-head .camp-menu-wrap > button::before { width: 20px; height: 20px; }
   #camp-warband .chev { display: none; }
-  .camp-menu { left: 0; right: 0; width: auto; top: calc(100% + 4px); grid-template-columns: 1fr; }
+  .camp-menu { left: 0; right: 0; width: auto; top: calc(100% + 4px); }
 }
 
 /* Living Camp Map node pulse rings (Item 6) */

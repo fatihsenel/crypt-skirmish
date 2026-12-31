@@ -70,7 +70,8 @@ const blessed = (r) => (r.selfHeal ? `<br>${who(r.caster)} is <b class="spell">B
 /**
  * The turn order: centred on the screen, but never under the buttons at the top right (sound,
  * settings, Threats, Turn, Floor: their number and labels vary), sliding left of centre and then
- * narrowing (it scrolls) to keep clear of them. An upright phone gives it a row of its own (CSS).
+ * narrowing (it scrolls) to keep clear of them, and of a notch on the left (`--notch`,
+ * phoneFit.css). An upright phone gives it a row of its own (CSS).
  */
 const UPRIGHT = matchMedia('(max-width: 600px) and (min-height: 521px)');
 function placeInitiative() {
@@ -83,9 +84,10 @@ function placeInitiative() {
   }
   const page = bar.offsetParent?.clientWidth ?? window.innerWidth;
   const stop = buttons.getBoundingClientRect().left - (bar.offsetParent?.getBoundingClientRect().left ?? 0) - 12;
-  const room = Math.max(120, stop - 12);
+  const edge = 12 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--notch')) || 0);
+  const room = Math.max(120, stop - edge);
   const w = Math.min(bar.scrollWidth + 2, room); // +2: its border
-  const left = Math.max(12, Math.min((page - w) / 2, stop - w));
+  const left = Math.max(edge, Math.min((page - w) / 2, stop - w));
   bar.style.transform = 'none';
   bar.style.maxWidth = `${room}px`;
   bar.style.left = `${Math.round(left)}px`;

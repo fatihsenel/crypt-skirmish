@@ -1,0 +1,119 @@
+/* Phones, loaded with the game (main.js), off the title's budget: what phone.css can't reach,
+   as the panels bring their own styles later. `:not(#_)` gives a rule an id's weight, so it
+   wins over those whatever the order they load in. */
+
+/* Safari zooms the page into a field set smaller than 16px, and leaves it there. */
+@media (pointer: coarse) {
+  body:not(#_#_) :is(select, textarea, input:not([type=checkbox], [type=radio], [type=range])) { font-size: 16px !important; } /* some set theirs inline */
+}
+
+/* The hidden notes for screen readers (hints.js) stay in the card: outside it they made the
+   camp scroll on into nothing below it. */
+.camp-card { position: relative; overflow-x: hidden; }
+
+/* The fight's own buttons step aside for the end banner, a replay and (on a phone) the log. */
+body:has(:is(#banner, #replay-bar):not([hidden])) :is(#tactical-dock, #synchro-hud) { visibility: hidden; }
+@media (max-width: 900px) {
+  #app.log-open :is(#tactical-dock, #synchro-hud) { visibility: hidden; }
+}
+
+@media (max-width: 680px), (max-height: 520px) {
+  /* A panel is one scrolling card as tall as the screen allows, never a small box that scrolls
+     inside it, and its ✕ stays in the corner however far down it is. */
+  body:not(#_) .overlay > .overlay-card { max-width: 100%; max-height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; }
+  body:not(#_) .overlay-card :is(.gr-list, .bonds-scroll, .gambits-list, .alchemy-body, .hybrids-list, .df-gallery, .lb-list) { max-height: none; overflow: visible; }
+  body:not(#_) .overlay > .overlay-card:has(> :is(header:not(.camp-head), .lb-head)) { display: flex; flex-direction: column; gap: 12px; }
+  .overlay-card:has(> :is(header:not(.camp-head), .lb-head)) > * { flex: none; min-width: 0; }
+  .overlay-card > :is(header:not(.camp-head), .lb-head),
+  .overlay-card > header:not(.camp-head) > div:has(> .close-x) { display: contents !important; } /* over their inline styles */
+  .overlay-card > :is(header:not(.camp-head), .lb-head) > :first-child { padding-right: 50px; }
+  .overlay-card > :is(header:not(.camp-head), .lb-head) .close-x {
+    order: -1; position: sticky; top: 0; z-index: 4; align-self: flex-end; flex: none;
+    width: 40px; height: 40px; margin-bottom: -52px; /* its own height and the gap: the title sits beside it */
+    background: rgb(38, 32, 42);
+  }
+  .overlay-card > header:not(.camp-head) > div:has(> .close-x) > :not(.close-x) { align-self: flex-start; }
+  #tavern-modal { padding: 8px; }
+  #tavern-modal .tv-card { max-height: 100%; box-sizing: border-box; overscroll-behavior: contain; }
+  #tavern-modal .tv-head { position: sticky; top: -20px; z-index: 2; margin: -20px -22px 12px; padding: 14px 22px 10px; background: rgb(24, 20, 28); }
+  #tavern-modal .tv-close { flex: none; width: 40px; height: 40px; }
+}
+@media (max-width: 680px) {
+  body:not(#_) .gr-list { grid-template-columns: 1fr; }
+  /* The Gauntlet's menus open across the card, not off its edge. */
+  body:not(#_) .gt-foot { position: relative; }
+  body:not(#_) :is(.gt-foot, .gt-foot *):has(> .gt-pop-menu) { position: static; }
+  body:not(#_) .gt-pop-menu { left: 0; right: 0; width: auto; max-width: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body:not(#_) .gt-pop-item small { white-space: normal; }
+}
+
+/* Fingers: small buttons grow, or take taps a little past their edges. */
+@media (pointer: coarse) {
+  body:not(#_) .overlay-card button.quiet, #title-achievements, #title-bestiary, #title-runs { min-height: 36px; }
+  #title-names button { min-height: 34px; }
+  #as-test-pan { min-height: 32px; }
+  .item-chip button, #minimap .mm-close { position: relative; }
+  .item-chip button::after, #minimap .mm-close::after { content: ''; position: absolute; inset: -9px -8px; }
+}
+
+@media (max-width: 600px) {
+  /* Every corner button on the screen, however many the room needs. */
+  #audio { left: 12px; justify-content: flex-end; gap: 4px; pointer-events: none; }
+  #audio > button { flex: 0 1 38px; min-width: 0; justify-content: center; padding-inline: 0; pointer-events: auto; }
+}
+
+@media (max-width: 600px) {
+  /* The camp's signs are one height, and once the village and the pedlar are there, three to a
+     row: six across ran into each other. */
+  #camp .camp-head > button { height: auto; }
+  #camp .camp-head:has(> #camp-town:not([hidden]), > #camp-trade:not([hidden])) > :is(button, .camp-menu-wrap) { flex: 1 1 30%; }
+}
+
+@media (max-width: 760px), (max-height: 520px) {
+  #camp { padding-top: 4px; } /* it already starts below the corner buttons (overlays.css) */
+  /* What scrolls up under the corner buttons goes dark, as at camp. */
+  #banner::before { content: ''; position: fixed; inset: 0 0 auto 0; height: 54px; background: #050408e0; pointer-events: none; z-index: 2; }
+}
+
+/* A phone on its side: nothing under the notch or the round corners. */
+@media (max-height: 520px) {
+  #audio, #app.log-open #log, #settings { right: calc(12px + env(safe-area-inset-right)); }
+  :root { --notch: env(safe-area-inset-left, 0px); } /* the turn order's, placed by hud.js */
+  #actionbar { max-width: calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+  #tip { left: calc(12px + env(safe-area-inset-left)); }
+  #tactical-dock { left: calc(12px + env(safe-area-inset-left)); }
+  body:not(#_) #synchro-hud { right: calc(12px + env(safe-area-inset-right)); }
+  :is(#title, #camp, #banner, #banner.ending), body:not(#_) .overlay, #tavern-modal {
+    padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right));
+  }
+  /* The tactical map fits between the corner buttons and the action bar. */
+  body:not(#_) #minimap { top: 54px; bottom: auto; right: calc(12px + env(safe-area-inset-right)); padding: 6px 8px; z-index: 16; }
+  body:not(#_) #minimap canvas { width: 147px; height: 108px; }
+  body:not(#_) #minimap .mm-legend { display: none; }
+}
+
+/* A lesson has the board to itself: the dock and Momentum lay over its words. */
+@media (max-width: 900px), (max-height: 520px) {
+  body:has(#coach) :is(#tactical-dock, #synchro-hud) { visibility: hidden; }
+}
+@media (pointer: coarse) {
+  #coach .coach-skip, #gauntlet-hud button { position: relative; }
+  #coach .coach-skip::after, #gauntlet-hud button::after { content: ''; position: absolute; inset: -10px -8px; }
+  :is(.as-btn, .ss-btn, .gambit-toggle), .overlay-card summary, .camp-card summary { min-height: 34px; }
+  .camp-card summary { align-content: center; }
+  #log-close { min-width: 40px; min-height: 32px; }
+}
+/* The Gauntlet's pill hangs below the round's ribbon, not over it. */
+@media (max-width: 680px) { body:not(#_) #gauntlet-hud { top: 134px; } body:not(#_).gauntlet-live #help { top: calc(134px + var(--gt-hud-h, 38px)); } }
+@media (max-height: 520px) {
+  body:not(#_) #gauntlet-hud { top: 92px; left: calc(12px + env(safe-area-inset-left)); min-width: 0; }
+  /* The lesson stands on the left, under the turn order, off the middle of the board. */
+  #coach.low { left: calc(12px + env(safe-area-inset-left)); width: 350px; padding: 6px 12px 8px; transform: none; animation: none; }
+  #coach .coach-pips { display: none; }
+  #coach .coach-text { padding-left: 0; font-size: 12.5px; line-height: 1.4; }
+  body:has(#coach) :is(#round-mark, .room-card) { visibility: hidden; }
+  body:has(#minimap:not([hidden])) #synchro-hud { visibility: hidden; }
+}
+
+/* A room's or boss's name doesn't cut across a panel opened over it. */
+body:has(#settings:not([hidden]), .overlay:not([hidden]), #app.log-open) :is(.room-card, .boss-card) { visibility: hidden; }
