@@ -99,5 +99,5 @@ Without them it skips with a notice.
 - Characters and dungeon: KayKit by Kay Lousberg, CC0. Monsters: Quaternius, CC0. Voices: CC0
   packs from OpenGameArt. Skull: "Human Skull" by CDmir, CC0. Fonts: Cinzel and Inter (OFL). The
   spoken lines and the narrator (ElevenLabs), the camp scenes' pictures and the cover and
-  banner's art (Nano Banana 2) are AI-generated: tick the page's AI Disclosure.
+  banner's art (Nano Banana 2) and the models of Tharok, Nekhet and the gargoyles (Meshy) are AI-generated: tick the page's AI Disclosure.
 - The SRD 5.1 attribution, word for word, as in the README's Credits.

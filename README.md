@@ -1348,6 +1348,7 @@ scripts/
   compress-models.js meshopt-compresses every .glb (npm run models)
   skull-glb.mjs      converts the title skull's OBJ scan to public/models/skull/skull.glb
   size-check.mjs     gzipped size of the title's code and of the skull against a budget
+  boss-models.mjs    makes Tharok's, Nekhet's and the gargoyles' figures (npm run boss-models)
   scene-art.mjs      makes the pictures of the camp's scenes, stops and rests (npm run scene-art)
   itch-zip.mjs       checks the itch.io build and zips it for upload
   digest.mjs         the weekly digest: the Worker's event tallies and stored losses (npm run digest)
@@ -1391,6 +1392,8 @@ an open title offers it.
   heroes' spoken lines are AI-generated with ElevenLabs through fal.ai (`npm run hero-voices`),
   and so are the speech bubbles', monsters' too (`npm run battle-lines`), and the camp's narrator
   (`npm run narrator`).
+- **Tharok, Nekhet and the gargoyles:** AI-generated with Google's Nano Banana 2 and Meshy through
+  fal.ai (`npm run boss-models`), on KayKit's skeletons and animations.
 - **Camp scene pictures:** AI-generated with Google's Nano Banana 2 through fal.ai
   (`npm run scene-art`).
 - **Logo and icons:** the flat emblem and the favicon are drawn for the game as SVG. The
