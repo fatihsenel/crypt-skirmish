@@ -27,6 +27,8 @@
     "hero-voices": "node scripts/hero-voices.mjs",
     "battle-lines": "node scripts/battle-lines.mjs",
     "narrator": "node scripts/narrator.mjs",
+    "trailer:film": "node scripts/trailer/film.mjs",
+    "trailer:cut": "node scripts/trailer/cut.mjs",
     "scene-art": "node scripts/scene-art.mjs",
     "models": "node scripts/compress-models.js",
     "lint": "eslint .",

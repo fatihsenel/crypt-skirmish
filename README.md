@@ -1349,6 +1349,8 @@ scripts/
   skull-glb.mjs      converts the title skull's OBJ scan to public/models/skull/skull.glb
   size-check.mjs     gzipped size of the title's code and of the skull against a budget
   scene-art.mjs      makes the pictures of the camp's scenes, stops and rests (npm run scene-art)
+  trailer/           films the store trailer from real play and cuts it to the game's music
+                     (npm run trailer:film, then npm run trailer:cut)
   itch-zip.mjs       checks the itch.io build and zips it for upload
   digest.mjs         the weekly digest: the Worker's event tallies and stored losses (npm run digest)
   crash-check.mjs    the daily crash check: yesterday's crashes from the tallies (GitHub Actions)

@@ -27,6 +27,10 @@ npm run scene-art      # make the camp scenes' pictures again (fal.ai, needs FAL
                        # -- <id> for one, -- --list shows the words), after adding a scene, stop or rest
 npm run steam:capsules # lay the title over the store art again (docs/steam/key-art/) at every Steam and itch.io
                        # size (needs Chrome and ffmpeg; -- small for one), after changing the art or a layout
+npm run trailer:film   # film the store trailer's takes from real play (scripts/trailer/takes.mjs; dev server on
+                       # 5173, Chrome, ffmpeg; -- grukk for one; don't touch src/ meanwhile, Vite reloads the page)
+npm run trailer:cut    # cut them to the music (edit.mjs) as trailer-out/crypt-skirmish-trailer.mp4; KEY_ART is
+                       # the key art's clip, PROOF=1 a quick small one
 npm run coop-relay     # the co-op relay on ws://localhost:8788: the dev server's Play together
                        # connects to it (the built game to the Worker's Durable Object)
 npm run build          # production bundle (base path /crypt-skirmish/ in vite.config.js)
