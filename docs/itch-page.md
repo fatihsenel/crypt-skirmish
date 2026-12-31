@@ -85,7 +85,7 @@ code shown under Play together.
   Nano Banana 2 and Meshy.
 - **Voices:** CC0 packs from OpenGameArt by Badre-Eddine, Nocturnal_Vanguard, rubberduck and
   Ogrebane; the spoken lines and the narrator are AI-generated with ElevenLabs.
-- **Camp scene pictures:** AI-generated with Google's Nano Banana 2.
+- **Camp scene and ending pictures:** AI-generated with Google's Nano Banana 2.
 - **Skull:** "Human Skull" by CDmir, CC0.
 - **Fonts:** Cinzel and Inter, from Google Fonts.
 

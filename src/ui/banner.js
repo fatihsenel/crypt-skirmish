@@ -7,6 +7,7 @@ import { saveRunCard } from './runCard.js';
 import { copyText } from './copyBox.js';
 import { track, shareEvent } from '../stats.js';
 import { RELICS, ITEMS } from '../game/items.js';
+import { showEnding } from './ending.js';
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -119,6 +120,7 @@ export class EndBanner {
     if (challenge) this.challengeBanner(challenge);
     $('#banner').dataset.result = result;
     $('#banner').hidden = false;
+    showEnding(won && final && !daily && !challenge ? outro : null);
     // Keyboard and screen reader users land on the result; Tab reaches its buttons. (Not a
     // button itself, so a key still held from the last move can't press one.)
     $('#banner .card').focus({ preventScroll: true });

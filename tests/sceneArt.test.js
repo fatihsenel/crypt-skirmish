@@ -7,8 +7,8 @@ import { sceneArtId } from '../src/ui/campExtras.js';
 const dir = new URL('../public/scenes/', import.meta.url);
 
 describe('the pictures over scenes, stops and rests', () => {
-  it('has one for every scene, stop and rest, and none left over', () => {
-    const ids = [...Object.keys(SCENES), ...Object.keys(EVENTS), ...Object.keys(NODES).filter((id) => NODES[id].kind === 'rest')];
+  it('has one for every scene, stop, rest and the ending, and none left over', () => {
+    const ids = [...Object.keys(SCENES), ...Object.keys(EVENTS), ...Object.keys(NODES).filter((id) => NODES[id].kind === 'rest'), 'ending'];
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(existsSync(new URL(`${id}.webp`, dir)), id).toBe(true);
     expect(readdirSync(dir).filter((f) => f.endsWith('.webp')).sort()).toEqual(ids.map((id) => `${id}.webp`).sort());
