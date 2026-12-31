@@ -115,6 +115,14 @@ try {
     const out = [];
     if (c.top < a.bottom) out.push('the title: the card starts under the sound and settings buttons');
     if (!${SIDEWAYS} && Math.abs(c.right - a.right) > 1) out.push('the title: the card ends ' + Math.round(c.right - a.right) + ' px from the right edge of the buttons');
+    // The run buttons, for a new player and then with all of them out: each holds its words.
+    const run = [...document.querySelectorAll('#title-main .title-buttons button')], were = run.map((b) => b.hidden);
+    const spills = (who) => { for (const b of run) if (!b.hidden && b.scrollWidth > b.clientWidth + 1) out.push('the title, ' + who + ': "' + b.textContent.trim() + '" spills out of its button'); };
+    spills('as it opens');
+    document.getElementById('title-continue').hidden = false; spills('with a saved run');
+    for (const b of run) b.hidden = false;
+    spills('with every button');
+    run.forEach((b, i) => { b.hidden = were[i]; });
     return out; })()`);
   await ev(`localStorage.setItem('crypt-skirmish:tips', JSON.stringify({ on: false, seen: [] })); 1`);
   inFlight.clear(); // the title page's own requests go with it
