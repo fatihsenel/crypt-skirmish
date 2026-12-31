@@ -387,7 +387,8 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   - Morvath's Study (after the Vault or the Cistern): hidden until the party reads Morvath's
     journal. Take the scroll case (Fireball and Misty Step) or 60 gold.
 - **The story between fights:** after some rooms a scene waits in camp, and the way on opens
-  once you choose. The run remembers each choice, and the last room's ending tells how each
+  once you choose. Each scene, and each stop with a choice, has a picture in ink and wash over
+  its words. The run remembers each choice, and the last room's ending tells how each
   thread turned out.
   - The Gravedigger (after the Crypt): bring Hesk along, and he tends the party for 4 HP more
     after every room, or send him home for 25 gold. After the Barrow he may stay, or take
@@ -1342,11 +1343,13 @@ scripts/
   compress-models.js meshopt-compresses every .glb (npm run models)
   skull-glb.mjs      converts the title skull's OBJ scan to public/models/skull/skull.glb
   size-check.mjs     gzipped size of the title's code and of the skull against a budget
+  scene-art.mjs      makes the pictures of the camp's scenes and stops (npm run scene-art)
   itch-zip.mjs       checks the itch.io build and zips it for upload
   digest.mjs         the weekly digest: the Worker's event tallies and stored losses (npm run digest)
   crash-check.mjs    the daily crash check: yesterday's crashes from the tallies (GitHub Actions)
   spike-check.mjs    the daily spike check: a room lost far more often yesterday (GitHub Actions)
   coop-relay.mjs     the co-op relay on this machine, for the dev server (npm run coop-relay)
+public/scenes/       a picture for each camp scene and stop, <id>.webp
 public/sw.js         the offline copy: pages from the network first, everything else saved
 worker/              the Cloudflare Worker: loss replays and tallies (src/index.js, schema.sql), co-op rooms (src/room.js), wrangler.toml (its itch.io twin is `--env itch`)
 docs/stats.md        the play stats' events, and reading them in Umami
@@ -1380,6 +1383,8 @@ an open title offers it.
   (Nocturnal_Vanguard), "80 CC0 creature SFX" (rubberduck) and "Monster Sound Pack, Volume 1"
   (Ogrebane), all on OpenGameArt, CC0; cut and recompressed in `public/sounds/voices`. The
   heroes' spoken lines are AI-generated with ElevenLabs through fal.ai (`npm run hero-voices`).
+- **Camp scene pictures:** AI-generated with Google's Nano Banana 2 through fal.ai
+  (`npm run scene-art`).
 - **Logo and icons:** the flat emblem and the favicon are drawn for the game as SVG. The
   lettering uses Cinzel from Google Fonts. The title's 3D skull is "Human Skull" by CDmir on
   OpenGameArt, CC0, converted to glTF; the doorway, sword and staff around it are built in code. The app icons,

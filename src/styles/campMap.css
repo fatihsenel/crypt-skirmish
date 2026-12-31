@@ -49,6 +49,13 @@
 }
 #camp-room:not(:has(.room-gate)) h3 { color: #ead7ae; }
 #camp-room .scene { color: #d8c6a2; }
+/* The picture over a scene or a stop (ui/campExtras.js), its edges faded into the card's parchment. */
+#camp-room .scene-art {
+  display: block; width: calc(100% + 16px); height: auto; aspect-ratio: 12 / 5; margin: -4px -8px 6px;
+  object-fit: cover;
+  mask: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent), linear-gradient(transparent, #000 10%, #000 90%, transparent);
+  mask-composite: intersect;
+}
 .hero-card {
   border: 1px solid #c8a05a26;
   background: linear-gradient(180deg, #2a2118cc, #1e1812cc);
