@@ -4,6 +4,7 @@
 import { sfx, ACOUSTICS } from '../audio/sfx.js';
 import { music, MUSIC_THEMES, STINGERS } from '../audio/music.js';
 import { voices } from '../audio/voices.js';
+import { narrator } from './narrator.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -46,6 +47,11 @@ export function mountAudioStudioControl({ onUnlock = null } = {}) {
       <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#ece0c4;cursor:pointer">
         <span>Spoken Lines</span>
         <input type="checkbox" id="as-spoken-chk" ${voices.spokenCallouts ? 'checked' : ''} />
+      </label>
+
+      <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#ece0c4;cursor:pointer">
+        <span>Camp Narrator</span>
+        <input type="checkbox" id="as-narrator-chk" ${narrator.on ? 'checked' : ''} />
       </label>
 
       <div style="display:grid;gap:4px">
@@ -104,6 +110,12 @@ export function mountAudioStudioControl({ onUnlock = null } = {}) {
       onUnlock?.();
       if (ev.target.checked) voices.audition('F', { hero: true, kind: 'turn' });
       else sfx.ui();
+    });
+
+    box.querySelector('#as-narrator-chk')?.addEventListener('change', (ev) => {
+      narrator.setOn(ev.target.checked);
+      onUnlock?.();
+      sfx.ui();
     });
 
     box.querySelector('#as-test-pan')?.addEventListener('click', () => {

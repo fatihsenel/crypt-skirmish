@@ -1,5 +1,6 @@
 // Character voices. Heroes speak generated battle lines (turn, cast, crit; scripts/hero-voices.mjs)
 // and every speech bubble has its spoken line (say; scripts/battle-lines.mjs, linePack.js),
+// the camp's scenes their narrator (narrate; ui/narrator.js),
 // plus recorded CC0 human combat efforts/pain/deaths through a warm vocal presence mastering bus.
 // Monsters combine recorded CC0 creature clips (orc, goblin, wolf, dragon, undead) with
 // organic formant-modulated vocal tract synthesis (specter, banshee, spider, skeleton, mimic).
@@ -301,7 +302,7 @@ const MONSTER_VOICE = {
 };
 
 const CLIP_LEVEL = { attack: 0.78, hurt: 0.75, die: 0.85, turn: 1.05, cast: 1.15, crit: 1.2 };
-const LINE_LEVEL = { heroes: 1.15, monsters: 1.9 }; // the heroes' bus lifts theirs too
+const LINE_LEVEL = { heroes: 1.15, monsters: 1.9, narrator: 1.1 }; // the heroes' bus lifts theirs and the narrator's too
 const CALLOUTS = new Set(['turn', 'cast', 'crit']);
 const ACTIONS = new Set(['attack', 'cast', 'hurt', 'die', 'turn', 'crit']);
 
@@ -320,7 +321,7 @@ const decode = (data) => new Promise((ok, no) => {
 });
 
 /** A connection the spoken lines (some 200 kB a speaker) would be a burden on. */
-const thrifty = () => {
+export const thrifty = () => {
   const c = globalThis.navigator?.connection;
   return !!c && (c.saveData || /2g/.test(c.effectiveType ?? ''));
 };
@@ -340,7 +341,7 @@ class Voices {
     this.lastClip = new Map();
     this.warming = null;
     this.packs = new Map(); // a speaker's lines by pack name (linePack.js); null while they load
-    this.talk = null; // the words being said: { unit, until, src, gain }
+    this.talk = null; // the words being said: { unit, until, src, gain, done }
   }
 
   /** Toggle the spoken words on/off: the heroes' callouts (turn, cast, crit) and the bubbles' lines. */
@@ -382,8 +383,9 @@ class Voices {
 
   /** Fade out the words being said. */
   cutOff() {
-    const { src, gain } = this.talk ?? {};
+    const { src, gain, done } = this.talk ?? {};
     this.talk = null;
+    done?.();
     if (!src) return;
     const now = sfx.ctx.currentTime;
     gain.gain.setTargetAtTime(0, now, 0.03);
@@ -402,21 +404,45 @@ class Voices {
       this.learn([unit]);
       return false;
     }
+    this.utter(clip, { unit }, LINE_LEVEL[unit.team] ?? 1,
+      () => sfx.at(unit, () => (unit.team === 'heroes' ? heroVoiceBus() : sfx.routePanned(sfx.voiceLevel))));
+    this.busyUntil = Math.max(this.busyUntil, this.talk.until);
+    return true;
+  }
+
+  /**
+   * The narrator reads `clip` ({ seconds, data }) in camp. `done` is called once, when it ends or
+   * is cut off. Returns false if nothing can be heard now.
+   */
+  narrate(clip, done) {
+    if (!sfx.ready || sfx.muted) return false;
+    this.utter(clip, { unit: null, done }, LINE_LEVEL.narrator, heroVoiceBus);
+    return true;
+  }
+
+  /** Start `clip` as the words being said, over any before it, at `level` into `bus()`. */
+  utter(clip, talk, level, bus) {
     this.cutOff();
-    const me = { unit, until: sfx.ctx.currentTime + clip.seconds + 0.1 };
+    const me = { ...talk, until: sfx.ctx.currentTime + clip.seconds + 0.1 };
     this.talk = me;
-    this.busyUntil = Math.max(this.busyUntil, me.until);
+    const end = () => {
+      if (this.talk !== me) return; // cut off, which has said so
+      this.talk = null;
+      me.done?.();
+    };
     decode(clip.data.slice().buffer).then((buffer) => {
-      if (this.talk !== me || !sfx.ready) return; // cut off already
+      if (this.talk !== me) return; // cut off already
+      if (!sfx.ready) return end();
       const c = sfx.ctx;
       me.src = c.createBufferSource();
       me.src.buffer = buffer;
       me.gain = c.createGain();
-      me.gain.gain.value = LINE_LEVEL[unit.team] ?? 1;
-      me.src.connect(me.gain).connect(sfx.at(unit, () => (unit.team === 'heroes' ? heroVoiceBus() : sfx.routePanned(sfx.voiceLevel))));
+      me.gain.gain.value = level;
+      me.src.connect(me.gain).connect(bus());
+      me.src.onended = end;
       me.src.start();
-    }).catch(() => { if (this.talk === me) this.talk = null; });
-    return true;
+      return undefined;
+    }).catch(end);
   }
 
   /** Play a clip from `bank` for `kind` at `rate`; returns length in seconds, or null if not loaded. */

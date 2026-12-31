@@ -26,6 +26,7 @@
     "stills": "vite build && node scripts/stills.mjs",
     "hero-voices": "node scripts/hero-voices.mjs",
     "battle-lines": "node scripts/battle-lines.mjs",
+    "narrator": "node scripts/narrator.mjs",
     "scene-art": "node scripts/scene-art.mjs",
     "models": "node scripts/compress-models.js",
     "lint": "eslint .",
