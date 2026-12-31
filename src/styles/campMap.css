@@ -49,25 +49,27 @@
 }
 #camp-room:not(:has(.room-gate)) h3 { color: #ead7ae; }
 #camp-room .scene { color: #d8c6a2; }
-/* The picture over a scene, a stop or a rest (ui/campExtras.js), its edges faded into the card's parchment. */
-#camp-room .scene-art {
+/* The picture over a scene, a stop or a rest (ui/campExtras.js) and over the ending (ui/ending.js), its edges faded into the card. */
+#camp-room .scene-art, #banner .scene-art {
   display: block; width: calc(100% + 16px); height: auto; aspect-ratio: 12 / 5; margin: -4px -8px 6px;
   object-fit: cover;
   mask: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent), linear-gradient(transparent, #000 10%, #000 90%, transparent);
   mask-composite: intersect;
 }
-/* The narrator's button in the picture's corner (ui/narrator.js); gone while the sound is off. */
-#camp-room .scene-pic { position: relative; }
-#narrate {
+/* The narrator's button in the picture's corner, or after a choice's news (ui/narrator.js); gone while the sound is off. */
+#camp-room .scene-pic, #banner .scene-pic { position: relative; }
+.narrate {
   position: absolute; right: 6px; bottom: 12px; width: 34px; height: 34px; padding: 7px; border-radius: 50%;
   border: 1px solid #c8a05a66; background: #19130ccc; color: #ead7ae;
 }
-#narrate:hover, #narrate.reading { border-color: #e6c06a; color: #ffe9b8; }
-#narrate svg { display: block; width: 100%; height: 100%; }
-@media (pointer: coarse) { #narrate { width: 44px; height: 44px; padding: 11px; } }
+.narrate:hover, .narrate[data-reading='true'] { border-color: #e6c06a; color: #ffe9b8; }
+.narrate svg { display: block; width: 100%; height: 100%; }
+@media (pointer: coarse) { .narrate { width: 44px; height: 44px; padding: 11px; } }
+#camp-report .narrate { position: static; display: inline-block; vertical-align: middle; width: 28px; height: 28px; padding: 5px; margin: -8px 0 -8px 4px; }
+@media (pointer: coarse) { #camp-report .narrate { width: 40px; height: 40px; padding: 10px; margin-block: -10px; } }
 .scene-pic:not(:has(.scene-art)) { min-height: 48px; }
-.scene-pic:not(:has(.scene-art)) #narrate { bottom: 2px; }
-body:has(#sound[aria-pressed="false"]) #narrate { display: none; }
+.scene-pic:not(:has(.scene-art)) .narrate { bottom: 2px; }
+body:has(#sound[aria-pressed="false"]) .narrate { display: none; }
 .hero-card {
   border: 1px solid #c8a05a26;
   background: linear-gradient(180deg, #2a2118cc, #1e1812cc);

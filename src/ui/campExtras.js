@@ -12,6 +12,7 @@ import { guildProblem, MISSIONS, abilityName } from '../game/guild.js';
 import { partySynergies } from '../game/synergies.js';
 import { drillsDone } from './coach.js';
 import { narrator } from './narrator.js';
+import { outcomeOf } from '../audio/narration.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -80,9 +81,11 @@ export const sceneArtId = (state, selected) => pendingScene(state) ?? (['event',
 let art = null; // the picture up now, kept so a redraw of the camp doesn't make it blink
 
 /** Put the scene's picture over its words. Its words say what it shows, so it's silent to a screen reader. */
-function showArt(state, selected) {
+function showArt(state, selected, report) {
   const id = sceneArtId(state, selected);
-  narrator.watch(id, { fresh: !state.cleared.length }); // and its words are read aloud (ui/narrator.js)
+  const news = outcomeOf(report);
+  narrator.camp({ news, pic: id, fresh: !state.cleared.length }); // and the words are read aloud (ui/narrator.js)
+  if (news) document.querySelector('#camp-report p')?.append(' ', narrator.button(news));
   if (!id) return;
   if (art?.dataset.scene !== id) {
     art = document.createElement('div');
@@ -93,7 +96,7 @@ function showArt(state, selected) {
     img.alt = '';
     img.onerror = () => img.remove(); // no signal: the words alone, and the narrator's button
     img.src = `${import.meta.env.BASE_URL}scenes/${id}.webp`;
-    art.append(img, narrator.button());
+    art.append(img, narrator.button(id));
   }
   (document.querySelector('#camp-room .room-gate') ?? document.querySelector('#camp-room'))?.prepend(art);
 }
@@ -102,7 +105,7 @@ function showArt(state, selected) {
 export function decorateCamp(camp, { together = false } = {}) {
   const state = camp.state;
   if (!state) return;
-  showArt(state, camp.selected);
+  showArt(state, camp.selected, camp.report);
   // The guild hall's button, beside the village's (game/guild.js); not in a run together.
   let guild = document.querySelector('#camp-guild');
   if (!guild) {
@@ -159,7 +162,7 @@ export function decorateCamp(camp, { together = false } = {}) {
 export function watchCampExtras(onScout, onGuild, onTrain) {
   const camp = document.querySelector('#camp');
   // The camp closes for a fight or the title: the narrator stops.
-  if (camp) new MutationObserver(() => { if (camp.hidden) narrator.watch(null); }).observe(camp, { attributes: true, attributeFilter: ['hidden'] });
+  if (camp) new MutationObserver(() => { if (camp.hidden) narrator.camp(); }).observe(camp, { attributes: true, attributeFilter: ['hidden'] });
   camp?.addEventListener('click', (ev) => {
     const b = ev.target.closest?.('[data-scout]');
     if (b) onScout(b.dataset.scout);

@@ -155,18 +155,20 @@ export function cleanStory(story) {
   return Object.keys(out).length ? out : undefined;
 }
 
+/** How each thread ends: whether the run's answers followed it, and the words. */
+export const ENDINGS = [
+  [(a) => a.lament === 'vow', 'Deep in Tharok’s maze, a boy’s name is cut into the wall a hundred times: Corin. You hang Ysolde’s locket beneath it, and far above, a wail you had learned to dread falls silent for good.'],
+  [(a) => a.journal === 'burn', 'Morvath’s secrets went up in smoke in the Sanctum; no one will raise the dead from them again.'],
+  [(a) => a.bargain === 'refuse', 'Morvath’s journal lies at the bottom of the dark, where no one will ever read it.'],
+  [(a) => a.bargain === 'bargain', 'But the journal in your pack is still warm, and on quiet nights it whispers. Morvath is patient.'],
+  [(a) => a.gravedigger === 'take' && a.hesk !== 'home', 'Hesk leads you up into the daylight, then goes back down with his spade to bury the last of the dead, slowly and carefully, as they should have been buried all along.'],
+  [(a) => a.hesk === 'home', 'In the village churchyard Hesk has dug a proper grave for Varek’s crown, and has the ale waiting.'],
+  [(a) => a.gravedigger === 'send', 'In the village, Hesk tells anyone who’ll listen that you saved his life.'],
+];
+
 /** The last room's outro, with how each thread the run followed ended. */
 export function storyOutro(state, base = '') {
   const a = answers(state);
-  const lines = [base];
-  if (a.lament === 'vow') lines.push('Deep in Tharok’s maze, a boy’s name is cut into the wall a hundred times: Corin. You hang Ysolde’s locket beneath it, and far above, a wail you had learned to dread falls silent for good.');
-  if (a.journal === 'burn') lines.push('Morvath’s secrets went up in smoke in the Sanctum; no one will raise the dead from them again.');
-  if (a.bargain === 'refuse') lines.push('Morvath’s journal lies at the bottom of the dark, where no one will ever read it.');
-  if (a.bargain === 'bargain') lines.push('But the journal in your pack is still warm, and on quiet nights it whispers. Morvath is patient.');
-  if (a.gravedigger === 'take' && a.hesk !== 'home') lines.push('Hesk leads you up into the daylight, then goes back down with his spade to bury the last of the dead, slowly and carefully, as they should have been buried all along.');
-  if (a.hesk === 'home') lines.push('In the village churchyard Hesk has dug a proper grave for Varek’s crown, and has the ale waiting.');
-  if (a.gravedigger === 'send') lines.push('In the village, Hesk tells anyone who’ll listen that you saved his life.');
   // The room's own ending, then the threads the run left (their own paragraph on the banner).
-  const [first, ...rest] = lines.filter(Boolean);
-  return [first, rest.join(' ')].filter(Boolean).join('\n\n');
+  return [base, ENDINGS.filter(([when]) => when(a)).map(([, text]) => text).join(' ')].filter(Boolean).join('\n\n');
 }

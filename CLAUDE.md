@@ -23,7 +23,7 @@ npm run hero-voices    # make the heroes' spoken lines again (fal.ai, needs FAL_
 npm run battle-lines   # speak the speech bubbles' lines that have no clip yet (as above, `-- --list` too;
                        # -- m-goblin --redo again), after changing speech.js
 npm run narrator       # read the camp scenes' words aloud (as above, `-- --list` too; -- lament --redo again),
-                       # after changing a scene's, stop's or rest's words or adding one
+                       # after changing the words of a scene, stop, rest, choice or ending
 npm run scene-art      # make the camp scenes' pictures again (fal.ai, needs FAL_KEY and ffmpeg;
                        # -- <id> for one, -- --list shows the words), after adding a scene, stop or rest
 npm run boss-models    # Tharok's, Nekhet's and the gargoyles' own figures (fal.ai, needs FAL_KEY; -- tharok --mesh
@@ -541,12 +541,14 @@ server on 5173.
   `scripts/unspoken.json` and stays silent.
   A new talking monster or class needs its lines in `speech.js`, a pack in `SPEAKERS` and a voice in
   `CAST` (`scripts/battle-lines.mjs`).
-- The camp's narrator (`ui/narrator.js`, its toggle in `ui/audioStudio.js`) reads the words under a
-  scene's, stop's or rest's picture (`narration` in `audio/narration.js`), once a run, through
-  `voices.narrate`: `showArt` in `ui/campExtras.js` tells it which picture is up (`watch`), and it
-  stops when that changes or the camp closes. Each is a one-line pack, `public/sounds/scenes/<id>.bin`,
-  keyed by its words, so a reworded one is silent and `tests/narrator.test.js` fails until
-  `npm run narrator` speaks it.
+- The narrator (`ui/narrator.js`, its toggle in `ui/audioStudio.js`) reads what a choice led to
+  and then the words under a scene's, stop's or rest's picture, once a run, through
+  `voices.narrate`: `showArt` in `ui/campExtras.js` tells it what's shown (`camp({ news, pic })`),
+  and it stops when that goes or the camp closes. On the won campaign's banner `showEnding`
+  (`ui/ending.js`) puts up `public/scenes/ending.webp` and has it read the outro's lines
+  (`ENDINGS` in `game/story.js`). Its words are `NARRATED` (`audio/narration.js`), a pack each,
+  `public/sounds/scenes/<id>.bin`, keyed by the words, so a reworded line is silent and
+  `tests/narrator.test.js` fails until `npm run narrator` speaks it.
 - Photo mode (`src/photo.js`, P or the camera button) hides the HUD and the board's highlights,
   centres the view on the current figure and lets the camera turn; Blur (B) is a depth of field
   focused on the camera's target (`stage.setEffects({ blur })`); Looks (L, a
@@ -676,7 +678,7 @@ server on 5173.
   `#camp-yard`). A new class needs a drill (`tests/training.test.js` checks each step can be done).
 - **Stop with no fight:** a node of `kind: 'event'` in `NODES`, its words and options in
   `EVENTS`, and its rule in `takeEvent` and `eventProblem` (`game/campaign.js`); the camp
-  draws its options as buttons (`data-enter="altar:offer"`) and `EVENT_NEWS` in `camp.js` says
+  draws its options as buttons (`data-enter="altar:offer"`) and `EVENT_NEWS` beside them says
   what happened. It needs a picture, `public/scenes/<id>.webp`: its words in `scripts/scene-art.mjs`,
   shown by `showArt` in `ui/campExtras.js` (`tests/sceneArt.test.js` checks; a `kind: 'rest'` node needs one
   too). Lasting effects ride with the party (potions, the pack, a `boon` item), so fight records need nothing new.

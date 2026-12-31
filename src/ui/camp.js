@@ -8,7 +8,7 @@ import { TEMPLE_HP } from '../game/campaign.js';
 import { Overlay } from './overlay.js';
 import {
   NODES, choices, mapEdges, nodeName, heroUnit, HERO_CODES, XP_LEVELS, levelForXp, equipProblem, equipPreview, DIFFICULTIES, difficultyLabel,
-  cleanName, roomElite, EVENTS, eventProblem, openPicks, pickOptions, heroStyle, heroPath, nodeShown,
+  cleanName, roomElite, EVENTS, EVENT_NEWS, eventProblem, openPicks, pickOptions, heroStyle, heroPath, nodeShown,
 } from '../game/campaign.js';
 import { SCENES, pendingScene, TENDING } from '../game/story.js';
 import { TEMPLATES, CLASS_CHOICES, ABILITY_NAMES, FIGHTING_STYLES, PATHS, PATH_CLASSES, SRD_PATH } from '../game/units.js';
@@ -50,16 +50,6 @@ const GLYPH = {
   rest: '<path d="M0 -8 V8 M-6 -2 H6" />',
   boss: '<path d="M-8 5 H8 L9 -5 L4 -1 L0 -7 L-4 -1 L-9 -5 Z" />',
   event: '<path d="M-4 -4 A4 4 0 1 1 1 0 Q0 1 0 3 M0 7.5 V8" />', // a question mark: a stop with a choice
-};
-
-/** What each choice at a stop with no fight did, for the camp's report. */
-const EVENT_NEWS = {
-  'pilgrim:tend': 'You bind the pilgrim’s leg and give him a potion. He swears he’ll find you after the Sanctum.',
-  'pilgrim:rob': 'You take the pilgrim’s purse: two potions, shared out. He curses you as you go.',
-  'altar:offer': 'Each hero bleeds on the altar, a quarter of their HP maximum. The party is blessed for its next fight: +1 to hit and +1 AC.',
-  'reliquary:open': 'The Iron Key turns. Inside lies a Periapt of Wound Closure; hand it out from the pack.',
-  'study:scrolls': 'You take Morvath’s scroll case, and share out the scrolls among the heroes who can read them.',
-  'study:silver': 'You pry the silver from Morvath’s desk: 60 gold.',
 };
 
 /** One line on what each swappable class brings, for the title screen's class picker. */

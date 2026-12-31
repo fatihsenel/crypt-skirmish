@@ -1,11 +1,32 @@
-// What the narrator reads in camp: the words under the picture of a scene (game/story.js), a stop
-// or a rest (game/campaign.js). Each is a pack of one line (linePack.js), keyed by its words, so a
-// reworded scene stays silent rather than say the old ones. Made by scripts/narrator.mjs.
-import { SCENES } from '../game/story.js';
-import { EVENTS, NODES } from '../game/campaign.js';
+// What the narrator reads: the words under the picture of a scene (game/story.js), a stop or a rest
+// (game/campaign.js), what each choice led to, and the ending. Each is a pack (linePack.js) keyed
+// by its words, so a reworded line stays silent rather than say the old ones. Made by scripts/narrator.mjs.
+import { SCENES, ENDINGS } from '../game/story.js';
+import { EVENTS, EVENT_NEWS, NODES } from '../game/campaign.js';
+import { LEVELS } from '../game/maps.js';
 
-/** Every id with a picture, and so a narration. */
-export const NARRATED = [...Object.keys(SCENES), ...Object.keys(EVENTS), ...Object.keys(NODES).filter((id) => NODES[id].kind === 'rest')];
+const outcomes = [
+  ...Object.entries(SCENES).flatMap(([id, s]) => Object.entries(s.options).map(([opt, o]) => [`${id}-${opt}`, [o.news]])),
+  ...Object.entries(EVENT_NEWS).map(([key, news]) => [key.replace(':', '-'), [news]]),
+];
 
-/** The words read for scene, stop or rest `id`. */
-export const narration = (id) => SCENES[id]?.text ?? EVENTS[id]?.intro ?? NODES[id].intro;
+/**
+ * Every pack's lines, by its name: a picture's id, "scene-option" for what a choice led to, and
+ * "ending", the last room's own ending and then one line for each thread of the story.
+ */
+export const NARRATED = Object.fromEntries([
+  ...Object.entries(SCENES).map(([id, s]) => [id, [s.text]]),
+  ...Object.entries(EVENTS).map(([id, e]) => [id, [e.intro]]),
+  ...Object.entries(NODES).filter(([, n]) => n.kind === 'rest').map(([id, n]) => [id, [n.intro]]),
+  ...outcomes,
+  ['ending', [LEVELS.find((l) => l.final).outro, ...ENDINGS.map(([, text]) => text)]],
+]);
+
+/** The pack for a camp report of a choice ({ scene or event, option }), or null. */
+export const outcomeOf = (report) => {
+  const at = report?.scene ?? report?.event;
+  return at ? `${at}-${report.option}` : null;
+};
+
+/** The ending's lines that `outro` (storyOutro) shows, in its order. */
+export const endingLines = (outro) => NARRATED.ending.filter((line) => outro.includes(line));

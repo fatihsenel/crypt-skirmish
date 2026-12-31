@@ -1,4 +1,4 @@
-// Makes the pictures of the camp's scenes, stops and rests, public/scenes/<id>.webp, with Nano Banana 2
+// Makes the pictures of the camp's scenes, stops and rests and of the ending, public/scenes/<id>.webp, with Nano Banana 2
 // on fal.ai, then crops and shrinks them. Needs ffmpeg and a fal key (about $1.20 for the
 // lot); behind a proxy Node also needs NODE_USE_ENV_PROXY=1.
 //   FAL_KEY=… npm run scene-art                 every picture
@@ -7,7 +7,7 @@
 // STYLE keeps them in one hand, and HESK the same man in both of his (sending his first picture
 // along instead brought its crypt with it). A picture can't be repeated exactly: give it another
 // seed in TAKES for a new one. The ids are SCENES (game/story.js), and EVENTS and the rests in
-// NODES (game/campaign.js); tests/sceneArt.test.js checks each has a picture. The full-size takes stay in the system's temp folder.
+// NODES (game/campaign.js), and the ending; tests/sceneArt.test.js checks each has a picture. The full-size takes stay in the system's temp folder.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -36,6 +36,8 @@ const SCENES = {
   altar: 'A low black stone altar stands alone in a dark cavern hung with spider webs, its top cut with grooves stained dark red, a faint red warmth rising from it, burnt-down candles around its foot.',
   study: 'A necromancer’s hidden study behind a broken-open false wall: a heavy desk piled with silver plate, candlesticks and coins, and a tall open case of rolled scrolls, thick dust and cobwebs over everything, one shaft of light.',
   reliquary: 'A saint’s golden reliquary, a small ornate casket shaped like a chapel, glimpsed glowing through the bars of a heavy iron door, its big old lock thick with rust.',
+  // The won campaign's banner (ui/ending.js): no heroes in it, since the party could be anyone.
+  ending: 'A great white dragon lies still at rest on its side, eyes closed, across a vast hoard of gold coins, cups and chests in a cavern of ice, empty of people. The ice is melting: icicles drip and meltwater trickles, and a broad shaft of warm golden morning light falls from an opening high above onto the gold. Peaceful, the long cold over.',
   // The rests: safe, warm places with no one in them, since the party could be anyone.
   chapel: 'A small forgotten underground chapel, peaceful and empty of people: a plain stone altar with a few lit candles, a round stained-glass window glowing softly behind it, two worn wooden pews, bedrolls laid out on the flagstones.',
   well: 'A round old stone well full of clear, still water in a small vaulted cellar, empty of people, a wooden bucket and rope on its rim, a lit lantern beside it, behind it a stout wooden door barred shut by a heavy beam lying level across it in iron brackets.',

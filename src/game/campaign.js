@@ -255,6 +255,16 @@ export const EVENTS = {
   },
 };
 
+/** What each choice at a stop with no fight did, for the camp's report. */
+export const EVENT_NEWS = {
+  'pilgrim:tend': 'You bind the pilgrim’s leg and give him a potion. He swears he’ll find you after the Sanctum.',
+  'pilgrim:rob': 'You take the pilgrim’s purse: two potions, shared out. He curses you as you go.',
+  'altar:offer': 'Each hero bleeds on the altar, a quarter of their HP maximum. The party is blessed for its next fight: +1 to hit and +1 AC.',
+  'reliquary:open': 'The Iron Key turns. Inside lies a Periapt of Wound Closure; hand it out from the pack.',
+  'study:scrolls': 'You take Morvath’s scroll case, and share out the scrolls among the heroes who can read them.',
+  'study:silver': 'You pry the silver from Morvath’s desk: 60 gold.',
+};
+
 /**
  * A hero name as typed on the title screen, made safe: letters, digits, spaces, apostrophes
  * and hyphens only (so it can go straight into the log's HTML), at most 14 characters.

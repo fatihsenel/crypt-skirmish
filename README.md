@@ -794,8 +794,9 @@ The music and effects are generated in the browser; only the voices are recordin
   as they cast and on a critical hit, and every speech bubble is spoken aloud, each class and
   talking monster in a voice of its own; that speech is AI-generated. Turn it off with Spoken
   Lines under Settings › Spatial Audio Studio. With Data Saver on, the bubbles stay silent.
-- A narrator reads each camp scene, stop and rest aloud as its picture opens, once a run
-  (AI-generated too). The button on the picture stops it or reads it again; Camp Narrator, in
+- A narrator reads each camp scene, stop and rest aloud as its picture opens, once a run, then
+  what your choice led to, and the ending on a won campaign's banner (AI-generated too). The
+  button beside the words stops it or reads it again; Camp Narrator, in
   the same place in Settings, keeps it from starting by itself.
 - Sound starts with your first tap or key press, with a low toll. On an iPhone it plays in
   silent mode too, like a video does (iOS 17 and later); the Sound button mutes it.
@@ -1349,14 +1350,14 @@ scripts/
   skull-glb.mjs      converts the banner skull's OBJ scan to public/models/skull/skull.glb
   size-check.mjs     gzipped size of the title's code and of the banner's skull against a budget
   boss-models.mjs    makes Tharok's, Nekhet's and the gargoyles' figures (npm run boss-models)
-  scene-art.mjs      makes the pictures of the camp's scenes, stops and rests (npm run scene-art)
+  scene-art.mjs      makes the pictures of the camp's scenes, stops and rests and of the ending (npm run scene-art)
   itch-zip.mjs       checks the itch.io build and zips it for upload
   digest.mjs         the weekly digest: the Worker's event tallies and stored losses (npm run digest)
   crash-check.mjs    the daily crash check: yesterday's crashes from the tallies (GitHub Actions)
   spike-check.mjs    the daily spike check: a room lost far more often yesterday (GitHub Actions)
   coop-relay.mjs     the co-op relay on this machine, for the dev server (npm run coop-relay)
   narrator.mjs       speaks the camp's narrator (npm run narrator)
-public/scenes/       a picture for each camp scene, stop and rest, <id>.webp
+public/scenes/       a picture for each camp scene, stop and rest, <id>.webp, and the ending
 public/sw.js         the offline copy: pages from the network first, everything else saved
 worker/              the Cloudflare Worker: loss replays and tallies (src/index.js, schema.sql), co-op rooms (src/room.js), wrangler.toml (its itch.io twin is `--env itch`)
 docs/stats.md        the play stats' events, and reading them in Umami
@@ -1394,7 +1395,7 @@ an open title offers it.
   (`npm run narrator`).
 - **Tharok, Nekhet and the gargoyles:** AI-generated with Google's Nano Banana 2 and Meshy through
   fal.ai (`npm run boss-models`), on KayKit's skeletons and animations.
-- **Camp scene pictures:** AI-generated with Google's Nano Banana 2 through fal.ai
+- **Camp scene and ending pictures:** AI-generated with Google's Nano Banana 2 through fal.ai
   (`npm run scene-art`).
 - **Logo and icons:** painted with GPT Image 2 on fal.ai, so AI-generated (`docs/logo/`). The game's
   headings use Cinzel from Google Fonts. The end banner's 3D skull is "Human Skull" by CDmir on
