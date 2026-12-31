@@ -1,0 +1,390 @@
+// Make a boss's own figure with fal.ai: paint it over a picture of a pack figure in its T-pose
+// (so the two share a size and proportions), turn the picture into a mesh, then fit the mesh to
+// that figure's KayKit skeleton. It keeps the pack's clips and weapons, so the game plays it like
+// any other figure.
+//
+//   npm run boss-models -- tharok              fit the kept mesh again (free), after changing the fit
+//   npm run boss-models -- tharok --mesh       make the mesh again from the kept picture (about $0.80)
+//   npm run boss-models -- tharok --paint      paint the picture again too (about $0.08)
+//   npm run boss-models -- --list              show the words
+//
+// The picture is kept in docs/boss-models/. The raw mesh is too big for git (.boss-models/), so a
+// fresh checkout has to make it again, and no two come out alike. --paint and --mesh need FAL_KEY;
+// behind a proxy Node also needs NODE_USE_ENV_PROXY=1.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { prune } from '@gltf-transform/functions';
+import { MeshoptDecoder } from 'meshoptimizer';
+import sharp from 'sharp';
+import { SPECS, DEFAULT_CLIPS } from '../src/render/modelSpecs.js';
+
+const at = (p) => new URL(`../${p}`, import.meta.url);
+const PAINTER = 'fal-ai/nano-banana-2/edit';
+const MESHER = 'meshy/t3-preview/image-to-3d';
+
+const STYLE = 'Turn this low-poly 3D game figure into a different character, in exactly the same art style (chunky low-poly toy figure, big faceted flat-shaded shapes, plain flat colours, no fine texture, no fur strands). Keep exactly the same camera, the same straight-on front view, the same T-pose with both arms straight out sideways at the same height, the same size, body proportions and position in the frame, the same short legs and the same round mitten fists, and the same plain grey background. No weapon, nothing in the hands. One figure only.';
+
+/**
+ * code: the unit it's for. base: the pack file whose skeleton, clips and `keep` weapons it takes.
+ * height: the mesh's height in the pack's units, so its fists meet the skeleton's hands. z: how far
+ * it moves forward. shoulder, forearm, hip: how much wider or longer than the pack's they are.
+ * neck: the height the head starts at; cowl: from this height on, everything is head; jaw: so is
+ * what's this far forward by the neck; nape: and what hangs this far behind it (a headdress).
+ * legs: the heights the legs start to move at and move fully from (lower under a kilt).
+ * eyes: [lowest y, highest y, least z, |x| up to] of what glows, and its colour: loose parts, or
+ * with `painted` the pale triangles there. lift: how much the map's darks are raised.
+ * wings: loose parts behind the back, made `size` as big about `at`, which get bones and a beat.
+ */
+const BOSSES = {
+  tharok: {
+    code: 'v', base: 'Barbarian', keep: ['2H_Axe'], seed: 2, faces: 6000,
+    height: 2.6, z: 0.21, shoulder: 0.19, forearm: 0.06, hip: 0.03, neck: 1.33, jaw: 0.42,
+    eyes: { box: [1.7, 2, 0.3, 0.32], color: [1, 0.5, 0.1] },
+    words: 'He is a fearsome minotaur. The head is a big bull head replacing the whole bear hat and human face: dark brown hide, a broad lighter muzzle with a heavy iron nose ring, angry glowing amber eyes under a heavy brow, small ears, and two big thick curved ivory horns that sweep out and up from the sides of the head, one horn tip broken off. Bare muscular dark brown hide chest and arms, a shaggy darker mane round the neck made of big faceted tufts, iron-studded leather bracers on the wrists, a wide leather belt with a big round iron buckle, a short ragged rust-red loincloth, dark hooves instead of boots. A frayed red thread is tied round one bracer.',
+  },
+  nekhet: {
+    code: 'l', base: 'Skeleton_Mage', keep: [], seed: 1, faces: 7000,
+    height: 2.42, z: 0, shoulder: 0.07, forearm: 0, hip: 0, neck: 1.42, cowl: 1.36, nape: -0.17, legs: [0.42, 0.28],
+    eyes: { box: [1.6, 2, 0.3, 0.32], color: [1, 0.75, 0.2] },
+    words: 'He is an ancient mummy lord, a dead king risen from his tomb. The head is a gaunt mummy face wrapped in old linen bandages, with a few dark gaps between the wraps and two glowing golden eyes in dark sockets, under a tall striped royal burial headdress of tarnished gold and deep lapis blue whose flat lappets hang to the shoulders, with a small golden cobra on the brow, and a short braided golden false beard on the chin. A wide golden collar set with big lapis and carnelian stones covers the shoulders and chest. The whole body, arms, fists and legs are wrapped in thick old cream-tan linen bandages with a few loose torn ends. Golden bands round the wrists. A golden belt with a big scarab buckle, and a stiff pleated linen kilt with a lapis and gold panel hanging in front. Wrapped feet.',
+  },
+  gargoyle: {
+    code: 'a', base: 'Skeleton_Minion', keep: [], seed: 1, faces: 6000,
+    height: 2.4, z: -0.25, shoulder: 0.17, forearm: 0.04, hip: 0.02, neck: 1.36, jaw: 0.24, lift: 0.13,
+    eyes: { box: [1.56, 1.74, 0.2, 0.26], color: [1, 0.6, 0.25], painted: true },
+    wings: { size: 0.78, at: [0.12, 1.25, -0.28] },
+    words: 'It is a gargoyle, a living statue carved from weathered grey stone. The head is a snarling horned demon head all of the same grey stone: heavy brow, flat bat-like nose, a wide mouth with two big fangs, pointed ears, two short thick curved horns, and small glowing pale amber eyes. A stocky muscular grey stone body, thick stone arms ending in chunky stone fists with short blunt claws, thick legs with clawed stone feet, a carved stone loincloth. A few big cracks and chipped edges, and a few patches of dull green moss on the shoulders and head. Two big stone bat wings rise from the back, half folded, standing up and out behind the shoulders and above the arms, clearly separate from the arms, with grey stone wing fingers and darker grey stone membranes.',
+  },
+};
+
+async function fal(model, body) {
+  const key = process.env.FAL_KEY;
+  if (!key) throw new Error('set FAL_KEY to a fal.ai API key');
+  const res = await fetch(`https://fal.run/${model}`, {
+    method: 'POST',
+    headers: { Authorization: `Key ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${model}: ${res.status} ${(await res.text()).slice(0, 300)}`);
+  return res.json();
+}
+
+async function download(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`the download answered ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+const jpegUri = (buf) => `data:image/jpeg;base64,${buf.toString('base64')}`;
+
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+
+const smooth = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Which loose part each vertex is in (vertices in one place count as joined), with its box. */
+function looseParts(points, index) {
+  const ids = new Map();
+  const up = [];
+  const root = (a) => {
+    while (up[a] !== a) { up[a] = up[up[a]]; a = up[a]; }
+    return a;
+  };
+  const id = points.map((p) => {
+    const key = p.map((v) => Math.round(v * 2e3)).join();
+    if (!ids.has(key)) { ids.set(key, up.length); up.push(up.length); }
+    return ids.get(key);
+  });
+  for (let i = 0; i < index.length; i += 3) {
+    for (const j of [1, 2]) up[root(id[index[i]])] = root(id[index[i + j]]);
+  }
+  const parts = new Map();
+  return points.map((p, i) => {
+    const r = root(id[i]);
+    if (!parts.has(r)) parts.set(r, { lo: [...p], hi: [...p] });
+    const box = parts.get(r);
+    for (let k = 0; k < 3; k++) {
+      box.lo[k] = Math.min(box.lo[k], p[k]);
+      box.hi[k] = Math.max(box.hi[k], p[k]);
+    }
+    return box;
+  });
+}
+
+/** A loose part that reaches out behind the back. */
+const isWing = (part) => part.lo[2] < -0.6 && part.hi[1] > 1.8;
+
+/**
+ * How far the wings beat (radians, up) at `t` (0..1) of a clip: slowly at rest, twice a stride,
+ * down with a blow, and folded low as it dies.
+ */
+function beat(clip, t) {
+  const wave = (n) => Math.sin(t * n * 2 * Math.PI);
+  if (/Death_A_Pose/.test(clip)) return -0.7;
+  if (/Death/.test(clip)) return 0.5 * smooth(0, 0.2, t) - 1.2 * smooth(0.2, 0.7, t);
+  if (/Idle/.test(clip)) return 0.07 * wave(1);
+  if (/Walking/.test(clip)) return 0.05 + 0.32 * wave(2);
+  if (/StandUp/.test(clip)) return -0.7 * (1 - smooth(0.3, 0.9, t));
+  return 0.4 * Math.sin(t * Math.PI) * Math.cos(t * 2 * Math.PI);
+}
+
+/** The bones that move the point `p` of the loose part `part`, as { bone: weight }. */
+function bonesFor(p, part, joints, boss) {
+  const mid = part.lo.map((v, k) => (v + part.hi[k]) / 2);
+  if (boss.wings && isWing(part)) return { [mid[0] < 0 ? 'wing.r' : 'wing.l']: 1 };
+  const small = part.hi[1] - part.lo[1] < 0.5 && part.hi[0] - part.lo[0] < 1;
+  if (part.lo[1] > boss.neck) return { head: 1 }; // horns, eyes, ears, a nose ring
+  const q = small && Math.abs(mid[0]) > joints.elbow ? mid : p; // studs and bracers stay stiff
+  const side = q[0] < 0 ? '.r' : '.l';
+  const x = Math.abs(q[0]);
+  const y = q[1];
+  const out = {};
+  const add = (bone, w) => { if (w > 0.001) out[bone] = (out[bone] ?? 0) + w; };
+
+  const cowl = boss.cowl ?? 1.5;
+  const headward = smooth(boss.neck - 0.14, boss.neck + 0.1, y) * (1 - smooth(0.42, 0.55, x) * smooth(cowl + 0.15, cowl, y));
+  const muzzle = p[2] > (boss.jaw ?? Infinity) && y > boss.neck - 0.2;
+  const nape = p[2] < (boss.nape ?? -Infinity) && y > boss.neck - 0.35;
+  const head = muzzle || nape ? 1 : headward;
+  add('head', head);
+  let rest = 1 - head;
+
+  const arm = y > 0.8 ? smooth(joints.shoulder - 0.12, joints.shoulder + 0.1, x) : 0;
+  const lower = smooth(joints.elbow - 0.08, joints.elbow + 0.08, x);
+  const hand = smooth(joints.wrist - 0.02, joints.wrist + 0.02, x);
+  add(`upperarm${side}`, rest * arm * (1 - lower));
+  add(`lowerarm${side}`, rest * arm * lower * (1 - hand));
+  add(`hand${side}`, rest * arm * hand);
+  rest *= 1 - arm;
+
+  // A belt or a loincloth hangs from the hips; a leg only takes the body's own skin.
+  const cloth = part.hi[1] - part.lo[1] < 0.6 && part.hi[1] > 0.5;
+  const [top, full] = boss.legs ?? [0.6, 0.42];
+  const leg = cloth ? 0 : smooth(top, full, y) * smooth(0.0, 0.05, x);
+  const shin = smooth(0.35, 0.24, y);
+  const foot = smooth(0.17, 0.1, y);
+  add(`upperleg${side}`, rest * leg * (1 - shin));
+  add(`lowerleg${side}`, rest * leg * shin * (1 - foot));
+  add(`foot${side}`, rest * leg * shin * foot);
+  rest *= 1 - leg;
+
+  const chest = smooth(0.82, 1.05, y);
+  const spine = smooth(0.6, 0.8, y);
+  add('chest', rest * chest);
+  add('spine', rest * (1 - chest) * spine);
+  add('hips', rest * (1 - chest) * (1 - spine));
+  return out;
+}
+
+/** The accessor's values as plain floats, so moved joints and new vertices don't get clipped. */
+function toFloats(accessor) {
+  const n = accessor.getElementSize();
+  const out = new Float32Array(accessor.getCount() * n);
+  const el = [];
+  for (let i = 0; i < accessor.getCount(); i++) out.set(accessor.getElement(i, el).slice(0, n), i * n);
+  accessor.setNormalized(false).setArray(out);
+}
+
+/** Put the raw mesh on the pack figure's skeleton and write it to public/models/bosses/. */
+async function fit(name, boss) {
+  const doc = await io.read(at(`public/models/${boss.base}.glb`).pathname);
+  const raw = await io.read(at(`.boss-models/${name}.glb`).pathname);
+  const root = doc.getRoot();
+  const nodes = new Map(root.listNodes().map((n) => [n.getName(), n]));
+
+  const buffer = root.listBuffers()[0];
+  const accessor = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+
+  // The clips the unit plays, and the joints moved out to the new body's.
+  const wanted = new Set(Object.values({ ...DEFAULT_CLIPS, ...SPECS[boss.code].clips }));
+  for (const a of root.listAnimations()) if (!wanted.has(a.getName().split('|').pop())) a.dispose();
+  const moves = new Map();
+  for (const [side, s] of [['l', 1], ['r', -1]]) {
+    moves.set(`upperarm.${side}`, [s * boss.shoulder, 0, 0]);
+    moves.set(`wrist.${side}`, [0, boss.forearm, 0]);
+    moves.set(`upperleg.${side}`, [s * boss.hip, 0, 0]);
+  }
+  const done = new Set();
+  for (const a of root.listAnimations()) {
+    for (const c of a.listChannels()) {
+      const move = c.getTargetPath() === 'translation' && moves.get(c.getTargetNode().getName());
+      if (!move) continue;
+      const own = c.getSampler().getOutput().clone(); // tracks may share their numbers
+      toFloats(own);
+      const v = own.getArray();
+      for (let i = 0; i < v.length; i++) v[i] += move[i % 3];
+      c.getSampler().setOutput(own);
+      done.add(c.getTargetNode().getName());
+    }
+  }
+  if (root.listAnimations().length && done.size !== moves.size) throw new Error('some joints have no track to move');
+  for (const [bone, move] of moves) {
+    const node = nodes.get(bone);
+    node.setTranslation(node.getTranslation().map((v, k) => v + move[k]));
+  }
+
+  // The old body and the weapons it doesn't use.
+  for (const n of nodes.values()) if (n.getMesh() && !boss.keep.includes(n.getName())) n.dispose();
+
+  // The new body, in the pack's units.
+  const from = raw.getRoot().listMeshes()[0].listPrimitives()[0];
+  const pos = from.getAttribute('POSITION');
+  const [lo, hi] = [pos.getMin([]), pos.getMax([])];
+  const s = boss.height / (hi[1] - lo[1]);
+  const points = Array.from({ length: pos.getCount() }, (_, i) => {
+    const p = pos.getElement(i, []);
+    return [(p[0] - (lo[0] + hi[0]) / 2) * s, (p[1] - lo[1]) * s, p[2] * s + boss.z];
+  });
+  const index = [...from.getIndices().getArray()];
+  const parts = looseParts(points, index);
+
+  if (boss.wings) {
+    const { size, at: [x, y, z] } = boss.wings;
+    points.forEach((p, i) => {
+      if (!isWing(parts[i])) return;
+      const base = [Math.sign(parts[i].lo[0] + parts[i].hi[0]) * x, y, z];
+      for (let k = 0; k < 3; k++) p[k] = base[k] + (p[k] - base[k]) * size;
+    });
+    const chest = nodes.get('chest');
+    const from = chest.getWorldTranslation();
+    for (const [side, s] of [['l', 1], ['r', -1]]) {
+      const wing = doc.createNode(`wing.${side}`).setTranslation([s * x - from[0], y - from[1], z - from[2]]);
+      chest.addChild(wing);
+      nodes.set(`wing.${side}`, wing);
+      for (const a of root.listAnimations()) {
+        const clip = a.getName().split('|').pop();
+        const long = Math.max(...a.listSamplers().map((c) => c.getInput().getMax([])[0]));
+        const steps = 24;
+        const times = Float32Array.from({ length: steps + 1 }, (_, i) => (i / steps) * long);
+        const turns = Float32Array.from([...times.keys()].flatMap((i) => {
+          const half = (s * beat(clip, i / steps)) / 2;
+          return [0, 0, Math.sin(half), Math.cos(half)];
+        }));
+        const sampler = doc.createAnimationSampler().setInput(accessor('SCALAR', times)).setOutput(accessor('VEC4', turns));
+        a.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(wing).setTargetPath('rotation').setSampler(sampler));
+      }
+    }
+  }
+
+  const bones = [...nodes.values()].filter((n) => /^(hips|spine|chest|head|(upper|lower)(arm|leg)\.[lr]|hand\.[lr]|foot\.[lr]|wing\.[lr])$/.test(n.getName()));
+  const slot = new Map(bones.map((b, i) => [b.getName(), i]));
+  const where = (bone) => nodes.get(bone).getWorldTranslation();
+  const joints = { shoulder: where('upperarm.l')[0], elbow: where('lowerarm.l')[0], wrist: where('hand.l')[0] };
+  const J = new Uint8Array(points.length * 4);
+  const W = new Float32Array(points.length * 4);
+  points.forEach((p, i) => {
+    const top = Object.entries(bonesFor(p, parts[i], joints, boss)).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const sum = top.reduce((n, [, w]) => n + w, 0);
+    top.forEach(([bone, w], k) => { J[i * 4 + k] = slot.get(bone); W[i * 4 + k] = w / sum; });
+  });
+
+  const binds = new Float32Array(bones.length * 16);
+  bones.forEach((b, i) => binds.set(invert(b.getWorldMatrix()), i * 16));
+  const skin = doc.createSkin(name).setSkeleton(nodes.get('root')).setInverseBindMatrices(accessor('MAT4', binds));
+  for (const b of bones) skin.addJoint(b);
+
+  const art = raw.getRoot().listTextures()[0].getImage();
+  // Its lights are brought down (ivory to a mid tan): the game's lamps and glow burn out a pale map.
+  const { data, info } = await sharp(Buffer.from(art)).resize(1024, 1024).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let i = 0; i < data.length; i++) {
+    const v = data[i] / 255;
+    data[i] = 255 * ((boss.lift ?? 0) * (1 - v) + v * (1 - 0.4 * v));
+  }
+  const small = await sharp(data, { raw: info }).jpeg({ quality: 88, chromaSubsampling: '4:4:4' }).toBuffer();
+  const map = doc.createTexture(name).setImage(small).setMimeType('image/jpeg');
+  const hide = doc.createMaterial(name).setBaseColorTexture(map).setMetallicFactor(0).setRoughnessFactor(0.85);
+  const glow = doc.createMaterial('Glow').setBaseColorTexture(map).setMetallicFactor(0).setRoughnessFactor(0.5)
+    .setEmissiveFactor(boss.eyes.color).setEmissiveTexture(map);
+
+  const [y0, y1, z0, x1] = boss.eyes.box;
+  const inBox = ({ lo: a, hi: b }) => a[1] > y0 && b[1] < y1 && a[2] > z0 && Math.max(-a[0], b[0]) < x1 && b[0] - a[0] < 0.25;
+  const uv = from.getAttribute('TEXCOORD_0');
+  const pale = (vs) => { // the map's colour in the triangle's middle
+    const at3 = vs.map((v) => uv.getElement(v, []));
+    const [u, w] = [0, 1].map((k) => Math.min(1023, Math.floor(((at3[0][k] + at3[1][k] + at3[2][k]) / 3) * 1024)));
+    return data[(w * 1024 + u) * 3] > 142;
+  };
+  const isEye = (vs) => {
+    if (!boss.eyes.painted) return inBox(parts[vs[0]]);
+    const box = { lo: [0, 1, 2].map((k) => Math.min(...vs.map((v) => points[v][k]))), hi: [0, 1, 2].map((k) => Math.max(...vs.map((v) => points[v][k]))) };
+    return inBox(box) && pale(vs);
+  };
+  const rig = nodes.get('Rig');
+  for (const [part, material, mine] of [['Body', hide, (vs) => !isEye(vs)], ['Eyes', glow, isEye]]) {
+    const tris = [];
+    for (let i = 0; i < index.length; i += 3) {
+      const vs = index.slice(i, i + 3);
+      if (mine(vs)) tris.push(...vs);
+    }
+    if (!tris.length) throw new Error(`no ${part} found`);
+    const old = [...new Set(tris)];
+    const now = new Map(old.map((v, i) => [v, i]));
+    const pick = (size, get) => Float32Array.from(old.flatMap((v) => Array.from(get(v)).slice(0, size)));
+    const prim = doc.createPrimitive().setMaterial(material)
+      .setIndices(accessor('SCALAR', Uint16Array.from(tris, (v) => now.get(v))))
+      .setAttribute('POSITION', accessor('VEC3', pick(3, (v) => points[v])))
+      .setAttribute('NORMAL', accessor('VEC3', pick(3, (v) => from.getAttribute('NORMAL').getElement(v, []))))
+      .setAttribute('TEXCOORD_0', accessor('VEC2', pick(2, (v) => from.getAttribute('TEXCOORD_0').getElement(v, []))))
+      .setAttribute('JOINTS_0', accessor('VEC4', Uint8Array.from(old.flatMap((v) => [...J.subarray(v * 4, v * 4 + 4)]))))
+      .setAttribute('WEIGHTS_0', accessor('VEC4', pick(4, (v) => W.subarray(v * 4, v * 4 + 4))));
+    const title = `${name[0].toUpperCase()}${name.slice(1)}_${part}`;
+    rig.addChild(doc.createNode(title).setMesh(doc.createMesh(title).addPrimitive(prim)).setSkin(skin));
+    console.log(`${title}: ${tris.length / 3} triangles`);
+  }
+
+  await doc.transform(prune({ keepLeaves: true }));
+  for (const ext of root.listExtensionsUsed()) if (/meshopt|quantization/.test(ext.extensionName)) ext.dispose();
+  mkdirSync(at('public/models/bosses/'), { recursive: true });
+  const to = at(`public/models/bosses/${name}.glb`).pathname;
+  await io.write(to, doc);
+  // As scripts/compress-models.js does, for this one file.
+  const cli = at('node_modules/.bin/gltf-transform').pathname;
+  execFileSync(cli, ['resample', to, to], { stdio: 'ignore' });
+  execFileSync(cli, ['meshopt', to, to], { stdio: 'ignore' });
+  console.log(`bosses/${name}.glb: ${Math.round(readFileSync(to).length / 1024)} kB`);
+}
+
+/** The inverse of a bone's matrix (column-major; the skeleton only turns and moves). */
+function invert(m) {
+  const out = new Array(16).fill(0);
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) out[c * 4 + r] = m[r * 4 + c];
+    out[12 + r] = -(m[r * 4] * m[12] + m[r * 4 + 1] * m[13] + m[r * 4 + 2] * m[14]);
+  }
+  out[15] = 1;
+  return out;
+}
+
+const args = process.argv.slice(2);
+const names = args.filter((a) => !a.startsWith('--'));
+for (const n of names) if (!BOSSES[n]) throw new Error(`no boss called ${n}`);
+if (args.includes('--list') || !names.length) {
+  for (const [n, b] of Object.entries(BOSSES)) console.log(`${n}: ${b.words}\n`);
+  process.exit();
+}
+for (const name of names) {
+  const boss = BOSSES[name];
+  const picture = at(`docs/boss-models/${name}.jpg`);
+  mkdirSync(at('docs/boss-models/'), { recursive: true });
+  mkdirSync(at('.boss-models/'), { recursive: true });
+  if (args.includes('--paint') || !existsSync(picture)) {
+    const pose = readFileSync(at(`docs/boss-models/pose-${boss.base}.jpg`));
+    const made = await fal(PAINTER, {
+      prompt: `${STYLE}\n${boss.words}`, seed: boss.seed, image_urls: [jpegUri(pose)], aspect_ratio: '1:1', resolution: '1K', output_format: 'png',
+    });
+    writeFileSync(picture, await sharp(await download(made.images[0].url)).jpeg({ quality: 92 }).toBuffer());
+  }
+  const mesh = at(`.boss-models/${name}.glb`);
+  if (args.includes('--mesh') || args.includes('--paint') || !existsSync(mesh)) {
+    // No pose_mode: 't-pose' redraws the fists as open hands.
+    const made = await fal(MESHER, {
+      image_url: jpegUri(readFileSync(picture)), topology: 'triangle', target_polycount: boss.faces, target_formats: ['glb'],
+    });
+    writeFileSync(mesh, await download(made.model_glb.url));
+  }
+  await fit(name, boss);
+}

@@ -194,8 +194,8 @@ export const SPECS = {
     clips: { melee: '1H_Melee_Attack_Stab', walk: 'Walking_D_Skeletons' },
   },
   // Act four: mummies are the clawing skeleton in old linen; the wraith Quaternius's ghost,
-  // dark violet; the fallen knights KayKit's knight in black iron; Nekhet the skeleton mage,
-  // tall and wrapped in gold-stained linen.
+  // dark violet; the fallen knights KayKit's knight in black iron; Nekhet his own model
+  // on the skeleton mage's rig (scripts/boss-models.mjs).
   y: {
     file: 'Skeleton_Minion', height: 1.3, tint: 0xd8c8a0,
     clips: { melee: 'Unarmed_Melee_Attack_Punch_A', walk: 'Walking_D_Skeletons', idle: 'Unarmed_Idle' },
@@ -211,19 +211,20 @@ export const SPECS = {
     clips: { melee: '1H_Melee_Attack_Slice_Diagonal' },
   },
   l: {
-    file: 'Skeleton_Mage', height: 1.6, tint: 0xf0d890,
+    file: 'bosses/nekhet', height: 1.75,
     clips: { melee: '1H_Melee_Attack_Stab', walk: 'Walking_D_Skeletons' },
   },
-  // Act five: gargoyles are the clawing skeleton in weathered stone; the basilisk Quaternius's
-  // spider (it has eight legs in the SRD too), big and lizard green; Tharok KayKit's horned
-  // barbarian, tall and bull brown, with the great axe.
+  // Act five: gargoyles are their own model on the clawing skeleton's rig, with wing bones
+  // that beat in its clips; the basilisk Quaternius's spider (it has eight legs in the SRD too),
+  // big and lizard green; Tharok his own model on the barbarian's rig, with the barbarian's great
+  // axe (both scripts/boss-models.mjs).
   a: {
-    file: 'Skeleton_Minion', height: 1.25, tint: 0x8d8a84,
+    file: 'bosses/gargoyle', height: 1.4, tint: 0xdad6ce,
     clips: { melee: 'Unarmed_Melee_Attack_Punch_A', walk: 'Walking_D_Skeletons', idle: 'Unarmed_Idle' },
   },
   z: { file: 'monsters/Spider', height: 0.62, quadruped: true, tint: 0x7f9a55, clips: { ...QUATERNIUS, melee: 'Spider_Attack', idle: 'Spider_Idle', walk: 'Spider_Walk', die: 'Spider_Death', dead: 'Spider_Death' } },
   v: {
-    file: 'Barbarian', height: 1.75, tint: 0x9a6a4c,
+    file: 'bosses/tharok', height: 1.9,
     show: ['2H_Axe'],
     clips: { melee: '1H_Melee_Attack_Chop' },
   },
