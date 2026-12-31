@@ -79,8 +79,8 @@ Without them it skips with a notice.
   the banner from `docs/steam/key-art/` by `npm run steam:capsules -- cover banner`.
 - **Screenshots:** `docs/itch/screenshot-*.png`, 1920 × 1080, in page order: a fight with its odds, a
   Fireball's saves, the minotaur in photo mode, the camp map, the phone, the title.
-- **GIF:** `docs/itch/fight-480x270.gif`, 8 s of the mummy's room (autoplay, the canvas recorded
-  with MediaRecorder, cropped and cut by ffmpeg), at the top of the description and the
+- **GIF:** `docs/itch/fight-480x270.gif`, 8 s of Varek's barrow, a Fireball and then a ghoul's
+  turn (frames stepped in headless Chrome, cropped and cut by ffmpeg), at the top of the description and the
   launch devlog (`docs/itch-devlog-launch.md`).
 - **Theme (Edit theme):** banner `docs/itch/banner-960x300.png` with Hide title ticked;
   background `#0d0b10`, background 2 `#16121a`, text `#ece4d4`, links and buttons `#d9b45a`,
@@ -99,5 +99,5 @@ Without them it skips with a notice.
 - Characters and dungeon: KayKit by Kay Lousberg, CC0. Monsters: Quaternius, CC0. Voices: CC0
   packs from OpenGameArt. Skull: "Human Skull" by CDmir, CC0. Fonts: Cinzel and Inter (OFL). The
   spoken lines and the narrator (ElevenLabs), the camp scenes' pictures and the cover and
-  banner's art (Nano Banana 2) and the models of Tharok, Nekhet and the gargoyles (Meshy) are AI-generated: tick the page's AI Disclosure.
+  banner's art (Nano Banana 2) and the models of Tharok, Nekhet, Grukk, Varek, Ysolde, the gargoyles, goblins, ghouls, ghasts, zombies, fallen knights and basilisk (Meshy) are AI-generated: tick the page's AI Disclosure.
 - The SRD 5.1 attribution, word for word, as in the README's Credits.

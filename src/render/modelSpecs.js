@@ -116,15 +116,15 @@ export const SPECS = {
     file: 'Skeleton_Mage', height: 1.5, staff: true,
     clips: { melee: '1H_Melee_Attack_Stab', walk: 'Walking_D_Skeletons' },
   },
-  // Act two reuses the skeleton rigs: ghouls are a grey-green, clawing minion; the wight a
-  // tall, cold-blue warrior.
+  // The files in bosses/ are figures of our own on a pack figure's rig (scripts/boss-models.mjs),
+  // so they play its clips and hold its weapons.
   u: {
-    file: 'Skeleton_Minion', height: 1.2, tint: 0x9fb88a,
+    file: 'bosses/ghoul', height: 1.2, tint: 0xd2f0b4,
     clips: { melee: 'Unarmed_Melee_Attack_Punch_A', walk: 'Walking_D_Skeletons', idle: 'Unarmed_Idle' },
   },
-  // Rules 8: the zombie, the skeleton warrior in rotten grey-green flesh, empty-handed.
+  // Rules 8: the zombie, a dead villager, empty-handed.
   d: {
-    file: 'Skeleton_Warrior', height: 1.32, tint: 0x8f9a72,
+    file: 'bosses/zombie', height: 1.32,
     clips: { melee: 'Unarmed_Melee_Attack_Punch_A', walk: 'Walking_D_Skeletons', idle: 'Unarmed_Idle' },
   },
   // Rules 9: the cult fanatic, the hooded rogue in blood-red robes with a dagger in each hand.
@@ -134,7 +134,7 @@ export const SPECS = {
     clips: { melee: 'Dualwield_Melee_Attack_Stab', javelin: 'Throw', cast: 'Spellcast_Raise' },
   },
   // Rules 11: the shadow, Quaternius's ghost gone nearly black and thin as smoke; the
-  // hobgoblin, KayKit's knight lacquered rust-red; the kobold, the goblin's hooded rogue, smaller
+  // hobgoblin, KayKit's knight lacquered rust-red; the kobold, the hooded rogue made small
   // and scaled brown, with a knife and a sling.
   p: {
     file: 'monsters/Ghost', height: 1.15, tint: 0x2a2438, ghost: 0.62, edge: 0x6a58a8,
@@ -153,25 +153,23 @@ export const SPECS = {
     ears: { mesh: 'Rogue_Head_Hooded', color: 0x9a6a3a },
     clips: { melee: '1H_Melee_Attack_Stab', javelin: 'Throw' },
   },
-  // The ghast: a bigger, darker ghoul.
+  // The ghast: a bigger ghoul with a corpse-violet skin.
   h: {
-    file: 'Skeleton_Minion', height: 1.38, tint: 0x6f8060,
+    file: 'bosses/ghoul', height: 1.42, tint: 0xa8a0b8,
     clips: { melee: 'Unarmed_Melee_Attack_Punch_A', walk: 'Walking_D_Skeletons', idle: 'Unarmed_Idle' },
   },
   w: {
-    file: 'Skeleton_Warrior', height: 1.5, blade: true, tint: 0x8fa0d0,
+    file: 'bosses/varek', height: 1.65, blade: true,
     clips: { melee: '1H_Melee_Attack_Slice_Diagonal', walk: 'Walking_D_Skeletons' },
   },
-  // Goblins: the KayKit rogue, small and green with pointed ears, knife and crossbow;
-  // Grukk is a green, goblin-sized barbarian with axe and shield.
+  // Goblins have the rogue's knife and crossbow, Grukk the barbarian's axe and shield.
   g: {
-    file: 'Rogue_Hooded', height: 1.0, tint: 0x9ccf6e,
+    file: 'bosses/goblin', height: 1.0,
     show: ['Knife'], ranged: ['1H_Crossbow'],
-    ears: { mesh: 'Rogue_Head_Hooded', color: 0xa39a52 },
     clips: { melee: '1H_Melee_Attack_Stab', arrow: '1H_Ranged_Shoot' },
   },
   b: {
-    file: 'Barbarian', height: 1.12, tint: 0xa8d080,
+    file: 'bosses/grukk', height: 1.25,
     show: ['1H_Axe', 'Barbarian_Round_Shield'],
     clips: { melee: '1H_Melee_Attack_Chop' },
   },
@@ -187,14 +185,14 @@ export const SPECS = {
     file: 'monsters/Ghost', height: 1.15, tint: 0xd4e2ff, ghost: 0.7,
     clips: { ...QUATERNIUS, idle: 'Flying_Idle', walk: 'Fast_Flying', melee: 'Punch', arrow: 'Punch', javelin: 'Punch', hit: 'HitReact', die: 'Death', dead: 'Death' },
   },
-  // Ysolde, the banshee queen: the skeleton mage, pale and see-through, so she stands apart
-  // from her ghosts.
+  // Ysolde, the banshee queen: pale and see-through, gliding in her gown.
   q: {
-    file: 'Skeleton_Mage', height: 1.55, tint: 0xe8f0ff, ghost: 0.6,
+    file: 'bosses/ysolde', height: 1.65, tint: 0x8ea6c8, ghost: 0.85,
     clips: { melee: '1H_Melee_Attack_Stab', walk: 'Walking_D_Skeletons' },
   },
   // Act four: mummies are the clawing skeleton in old linen; the wraith Quaternius's ghost,
-  // dark violet; the fallen knights KayKit's knight in black iron; Nekhet his own model
+  // dark violet; the fallen knights a figure of their own with
+  // the knight's sword and shield; Nekhet his own model
   // on the skeleton mage's rig (scripts/boss-models.mjs).
   y: {
     file: 'Skeleton_Minion', height: 1.3, tint: 0xd8c8a0,
@@ -205,9 +203,8 @@ export const SPECS = {
     clips: { ...QUATERNIUS, idle: 'Flying_Idle', walk: 'Fast_Flying', melee: 'Punch', arrow: 'Punch', javelin: 'Punch', hit: 'HitReact', die: 'Death', dead: 'Death' },
   },
   x: {
-    file: 'Knight', height: 1.38,
+    file: 'bosses/fallen', height: 1.45,
     show: ['1H_Sword', 'Round_Shield'],
-    tint: 0x55556a,
     clips: { melee: '1H_Melee_Attack_Slice_Diagonal' },
   },
   l: {
@@ -215,14 +212,13 @@ export const SPECS = {
     clips: { melee: '1H_Melee_Attack_Stab', walk: 'Walking_D_Skeletons' },
   },
   // Act five: gargoyles are their own model on the clawing skeleton's rig, with wing bones
-  // that beat in its clips; the basilisk Quaternius's spider (it has eight legs in the SRD too),
-  // big and lizard green; Tharok his own model on the barbarian's rig, with the barbarian's great
+  // that beat in its clips; the basilisk on the rat's rig; Tharok his own model on the barbarian's rig, with the barbarian's great
   // axe (both scripts/boss-models.mjs).
   a: {
     file: 'bosses/gargoyle', height: 1.4, tint: 0xdad6ce,
     clips: { melee: 'Unarmed_Melee_Attack_Punch_A', walk: 'Walking_D_Skeletons', idle: 'Unarmed_Idle' },
   },
-  z: { file: 'monsters/Spider', height: 0.62, quadruped: true, tint: 0x7f9a55, clips: { ...QUATERNIUS, melee: 'Spider_Attack', idle: 'Spider_Idle', walk: 'Spider_Walk', die: 'Spider_Death', dead: 'Spider_Death' } },
+  z: { file: 'bosses/basilisk', height: 0.6, quadruped: true, clips: { ...QUATERNIUS, melee: 'Rat_Attack', idle: 'Rat_Idle', walk: 'Rat_Walk', die: 'Rat_Death', dead: 'Rat_Death' } },
   v: {
     file: 'bosses/tharok', height: 1.9,
     show: ['2H_Axe'],
@@ -282,7 +278,8 @@ export function filesForRoom(rows, party, level = null) {
   const files = new Set();
   // Spawns a later rules version adds (`added7` … `added11`) need their figures too.
   const added = level ? Object.keys(level).filter((k) => /^added\d*$/.test(k)).flatMap((k) => level[k].map((s) => s[0])) : [];
-  for (const ch of rows.join('') + added.join('')) {
+  for (const at of rows.join('') + added.join('')) {
+    const ch = at === '%' ? 'g' : at; // a corpse is a dead goblin
     if (!/[a-zA-Z]/.test(ch)) continue;
     const code = classOf(ch, party?.[ch]);
     const spec = specFor(code);

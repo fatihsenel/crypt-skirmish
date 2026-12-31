@@ -10,17 +10,19 @@ function glbJson(path) {
 
 const bosses = Object.entries(SPECS).filter(([, s]) => s.file.startsWith('bosses/'));
 
-describe('the bosses’ own models (scripts/boss-models.mjs)', () => {
-  it('are Tharok, Nekhet and the gargoyle', () => {
-    expect(bosses.map(([code]) => code).sort()).toEqual(['a', 'l', 'v']);
+describe('the figures of our own (scripts/boss-models.mjs)', () => {
+  it('are the bosses’ and the enemies’ that used to be recoloured', () => {
+    expect(bosses.map(([code]) => code).sort().join('')).toBe('abdghlquvwxz');
   });
 
   it.each(bosses)('%s has its clips, its weapon, its rig and the picture it was made from', (code, spec) => {
     const json = glbJson(`public/models/${spec.file}.glb`);
-    const clips = json.animations.map((a) => a.name);
-    for (const clip of Object.values({ ...DEFAULT_CLIPS, ...spec.clips })) expect(clips).toContain(clip);
+    const clips = json.animations.map((a) => a.name.split('|').pop());
+    const wanted = spec.quadruped ? ['idle', 'walk', 'melee', 'die'].map((k) => spec.clips[k]) : Object.values({ ...DEFAULT_CLIPS, ...spec.clips });
+    for (const clip of wanted) expect(clips).toContain(clip);
     const nodes = json.nodes.map((n) => n.name);
-    for (const name of [...(spec.show ?? []), 'handslot.r', 'handslot.l', 'head']) expect(nodes).toContain(name);
+    const joints = spec.quadruped ? ['Head', 'Tail1'] : [...(spec.show ?? []), ...(spec.ranged ?? []), 'handslot.r', 'handslot.l', 'head'];
+    for (const name of joints) expect(nodes).toContain(name);
     expect(json.skins?.length).toBeGreaterThan(0);
     expect(existsSync(`docs/boss-models/${spec.file.split('/')[1]}.jpg`)).toBe(true);
   });
