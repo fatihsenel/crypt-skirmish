@@ -1,13 +1,13 @@
-// Makes the pictures of the camp's scenes and stops, public/scenes/<id>.webp, with Nano Banana 2
-// on fal.ai, then crops and shrinks them. Needs ffmpeg and a fal key (about 75 cents for the
+// Makes the pictures of the camp's scenes, stops and rests, public/scenes/<id>.webp, with Nano Banana 2
+// on fal.ai, then crops and shrinks them. Needs ffmpeg and a fal key (about $1.20 for the
 // lot); behind a proxy Node also needs NODE_USE_ENV_PROXY=1.
 //   FAL_KEY=… npm run scene-art                 every picture
 //   FAL_KEY=… npm run scene-art -- lament hesk  only those
 //   npm run scene-art -- --list                 the words sent for each, and the cost
 // STYLE keeps them in one hand, and HESK the same man in both of his (sending his first picture
-// along instead brought its crypt with it). A picture can't be repeated exactly: give it another seed in TAKES for a new one. The
-// ids are SCENES (game/story.js) and EVENTS (game/campaign.js); tests/sceneArt.test.js checks
-// each has a picture. The full-size takes stay in the system's temp folder.
+// along instead brought its crypt with it). A picture can't be repeated exactly: give it another
+// seed in TAKES for a new one. The ids are SCENES (game/story.js), and EVENTS and the rests in
+// NODES (game/campaign.js); tests/sceneArt.test.js checks each has a picture. The full-size takes stay in the system's temp folder.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,7 +21,7 @@ const [W, H] = [960, 400]; // twice the camp's column, for sharp screens
 
 const STYLE = 'Hand-drawn illustration from an old fantasy storybook: sepia ink linework and cross-hatching with loose '
   + 'watercolour washes on dark, aged brown parchment. Muted umber, ochre and soft violet-grey, one warm golden light, '
-  + 'deep shadows. The drawing fades unevenly into the bare dark parchment at all four edges. Solemn, a little eerie, no '
+  + 'deep shadows. The drawing fades unevenly into the bare dark parchment, which fills the whole picture to its edges, never torn. Solemn, a little eerie, no '
   + 'gore. Wide panoramic composition, the subject large and readable at thumbnail size, in the middle. '
   + 'No text, no letters, no border, no frame, no signature.';
 
@@ -36,9 +36,16 @@ const SCENES = {
   altar: 'A low black stone altar stands alone in a dark cavern hung with spider webs, its top cut with grooves stained dark red, a faint red warmth rising from it, burnt-down candles around its foot.',
   study: 'A necromancer’s hidden study behind a broken-open false wall: a heavy desk piled with silver plate, candlesticks and coins, and a tall open case of rolled scrolls, thick dust and cobwebs over everything, one shaft of light.',
   reliquary: 'A saint’s golden reliquary, a small ornate casket shaped like a chapel, glimpsed glowing through the bars of a heavy iron door, its big old lock thick with rust.',
+  // The rests: safe, warm places with no one in them, since the party could be anyone.
+  chapel: 'A small forgotten underground chapel, peaceful and empty of people: a plain stone altar with a few lit candles, a round stained-glass window glowing softly behind it, two worn wooden pews, bedrolls laid out on the flagstones.',
+  well: 'A round old stone well full of clear, still water in a small vaulted cellar, empty of people, a wooden bucket and rope on its rim, a lit lantern beside it, behind it a stout wooden door barred shut by a heavy beam lying level across it in iron brackets.',
+  shrine: 'A quiet wayside shrine in a ruined hall, empty of people: the weathered stone statue of a nameless hooded saint, hands open in blessing, its face worn smooth, a ring of small candles and dried flowers at its feet, a calm golden glow around it.',
+  hearth: 'A great stone fireplace in an old abandoned guardroom, empty of people, glowing red embers in its grate and an iron kettle hanging over them, a rack of old spears and a shield on the wall, a rough table, a stool and blankets drawn up to the warmth.',
+  grotto: 'A narrow dry rock ledge with bedrolls and a small campfire, empty of people, high above a slow dark stream in a dripping limestone cave, stalactites overhead, the fire reflected in the water.',
+  springs: 'A steaming hot spring pool in a cave of ice, empty of people, warm golden light on the water and thick curling steam, the wet dark rock around it bare, icicles and frost beyond, packs and cloaks drying on a rock at its edge.',
 };
 /** The seed of the take kept for each (1 when it's not here). */
-const TAKES = {};
+const TAKES = { hearth: 2, well: 2 };
 
 const args = process.argv.slice(2);
 const wanted = args.filter((a) => !a.startsWith('--'));

@@ -1,7 +1,7 @@
 /**
  * The camp's later additions, written into its panels after each redraw (`onShown`), since the
  * camp's own script is on the title's budget: a room's bounty, scouting ahead, exhaustion from
- * pressing on, each hero's attunement, and the picture over a scene or a stop. The rules are game/roomGoals.js; loaded with the game.
+ * pressing on, each hero's attunement, and the picture over a scene, a stop or a rest. The rules are game/roomGoals.js; loaded with the game.
  */
 import { NODES, heroUnit } from '../game/campaign.js';
 import { pendingScene } from '../game/story.js';
@@ -73,8 +73,8 @@ function missionLine(r) {
     : `<strong>${esc(r.name)} came back hurt</strong> from ${job}, with half the pay: ${got}.`;
 }
 
-/** The scene or the stop with a choice the room card shows, whose picture is public/scenes/<id>.webp, or null. */
-export const sceneArtId = (state, selected) => pendingScene(state) ?? (NODES[selected]?.kind === 'event' ? selected : null);
+/** The scene, the stop with a choice or the rest the room card shows, whose picture is public/scenes/<id>.webp, or null. */
+export const sceneArtId = (state, selected) => pendingScene(state) ?? (['event', 'rest'].includes(NODES[selected]?.kind) ? selected : null);
 
 let art = null; // the picture up now, kept so a redraw of the camp doesn't make it blink
 
@@ -90,7 +90,7 @@ function showArt(state, selected) {
     art.onerror = (ev) => { ev.target.remove(); art = null; }; // no signal: the words alone, as before
     art.src = `${import.meta.env.BASE_URL}scenes/${id}.webp`;
   }
-  document.querySelector('#camp-room')?.prepend(art);
+  (document.querySelector('#camp-room .room-gate') ?? document.querySelector('#camp-room'))?.prepend(art);
 }
 
 /** Fill in the camp's extras after a redraw. */

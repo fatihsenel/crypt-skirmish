@@ -20,7 +20,7 @@ npm run stills         # re-render the 3D emblem's stills and README shots, afte
 npm run hero-voices    # make the heroes' spoken lines again (fal.ai, needs FAL_KEY and ffmpeg;
                        # -- --list shows the words), after changing them
 npm run scene-art      # make the camp scenes' pictures again (fal.ai, needs FAL_KEY and ffmpeg;
-                       # -- <id> for one, -- --list shows the words), after adding a scene or stop
+                       # -- <id> for one, -- --list shows the words), after adding a scene, stop or rest
 npm run coop-relay     # the co-op relay on ws://localhost:8788: the dev server's Play together
                        # connects to it (the built game to the Worker's Durable Object)
 npm run build          # production bundle (base path /crypt-skirmish/ in vite.config.js)
@@ -650,8 +650,8 @@ server on 5173.
   `EVENTS`, and its rule in `takeEvent` and `eventProblem` (`game/campaign.js`); the camp
   draws its options as buttons (`data-enter="altar:offer"`) and `EVENT_NEWS` in `camp.js` says
   what happened. It needs a picture, `public/scenes/<id>.webp`: its words in `scripts/scene-art.mjs`,
-  shown by `showArt` in `ui/campExtras.js` (`tests/sceneArt.test.js` checks). Lasting effects ride with the party (potions, the pack, a `boon` item), so
-  fight records need nothing new.
+  shown by `showArt` in `ui/campExtras.js` (`tests/sceneArt.test.js` checks; a `kind: 'rest'` node needs one
+  too). Lasting effects ride with the party (potions, the pack, a `boon` item), so fight records need nothing new.
 - **Story scene:** `SCENES` in `game/story.js` (`after` a room, `when` earlier answers, words
   and options with `desc` and `news`), with a picture as a stop has; what it pays goes in `GOLD` or `POTIONS` there, never into
   a fight. Answers live in the campaign's `story` (checked by `cleanStory` in `parseSave`), a

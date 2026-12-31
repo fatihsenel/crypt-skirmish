@@ -49,7 +49,7 @@
 }
 #camp-room:not(:has(.room-gate)) h3 { color: #ead7ae; }
 #camp-room .scene { color: #d8c6a2; }
-/* The picture over a scene or a stop (ui/campExtras.js), its edges faded into the card's parchment. */
+/* The picture over a scene, a stop or a rest (ui/campExtras.js), its edges faded into the card's parchment. */
 #camp-room .scene-art {
   display: block; width: calc(100% + 16px); height: auto; aspect-ratio: 12 / 5; margin: -4px -8px 6px;
   object-fit: cover;
