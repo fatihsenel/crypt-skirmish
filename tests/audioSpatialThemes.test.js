@@ -111,7 +111,7 @@ describe('Human Hero Voice Callouts & Monster Vocals', () => {
       expect(['m', 'f']).toContain(effortBank);
       expect(rate).toBeGreaterThanOrEqual(0.93);
       expect(rate).toBeLessThanOrEqual(1.06);
-      expect(speechBank).toMatch(/^h[fwrcpb]$/);
+      expect(speechBank).toMatch(/^h[a-z]$/);
     }
     voices.setSpokenCallouts(false);
     expect(voices.spokenCallouts).toBe(false);

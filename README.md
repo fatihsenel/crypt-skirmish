@@ -793,7 +793,9 @@ The music and effects are generated in the browser; only the voices are recordin
   woman's voice pitched to each class. Orcs and goblins growl and yap, the wolves bark and
   howl, the dragons roar and the undead rasp; ghosts, spiders and skeletons keep their
   generated moans, chitters and rattles. The heroes also call out a line as their turn starts,
-  as they cast and on a critical hit; that speech is AI-generated.
+  as they cast and on a critical hit, and every speech bubble is spoken aloud, each class and
+  talking monster in a voice of its own; that speech is AI-generated. Turn it off with Spoken
+  Lines under Settings › Spatial Audio Studio. With Data Saver on, the bubbles stay silent.
 - Sound starts with your first tap or key press, with a low toll. On an iPhone it plays in
   silent mode too, like a video does (iOS 17 and later); the Sound button mutes it.
 - It goes quiet while the game is in the background (another tab or app, a locked screen) and
@@ -1268,7 +1270,7 @@ src/
     rollBadge.js     the d20 badge over attacks and saves
     tween.js         promise-based tweening and playback speed
     titleLogo.js     the 3D emblem (title and won campaign): the skull, its jaw, the mist and wisps
-  audio/             sfx.js, music.js (procedural), voices.js (recorded clips, a few generated)
+  audio/             sfx.js, music.js (procedural), voices.js (recorded and generated clips), linePack.js (the bubbles' spoken lines)
   ui/
     hud.js           initiative, action bar, combat log
     announce.js      what a screen reader hears: log lines, turns, the keyboard cursor, camp news
@@ -1382,7 +1384,8 @@ an open title offers it.
 - **Voices:** "Hurt / Death sound effect for character" (Badre-Eddine), "Female Hurt Grunts & Groans"
   (Nocturnal_Vanguard), "80 CC0 creature SFX" (rubberduck) and "Monster Sound Pack, Volume 1"
   (Ogrebane), all on OpenGameArt, CC0; cut and recompressed in `public/sounds/voices`. The
-  heroes' spoken lines are AI-generated with ElevenLabs through fal.ai (`npm run hero-voices`).
+  heroes' spoken lines are AI-generated with ElevenLabs through fal.ai (`npm run hero-voices`),
+  and so are the speech bubbles', monsters' too (`npm run battle-lines`).
 - **Camp scene pictures:** AI-generated with Google's Nano Banana 2 through fal.ai
   (`npm run scene-art`).
 - **Logo and icons:** the flat emblem and the favicon are drawn for the game as SVG. The

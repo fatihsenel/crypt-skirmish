@@ -1,8 +1,8 @@
 Voice clips, cut, levelled and recompressed for Crypt Skirmish.
 
-hf-*, hw-*, hr-*, hc-*, hp-*, hb-*
-        The heroes' spoken lines: AI-generated speech, made with ElevenLabs' Eleven v4 through
-        fal.ai (scripts/hero-voices.mjs). Not CC0.
+hf-*, hw-*, hr-*, hc-*, hp-*, hb-*, hz-*, ha-*, hm-*, hk-*, hs-*, hd-*, and ../lines/*.bin
+        The heroes' and monsters' spoken lines: AI-generated speech, made with ElevenLabs' Eleven v4 through
+        fal.ai (scripts/hero-voices.mjs, scripts/battle-lines.mjs). Not CC0.
 
 The rest are CC0 1.0 (public domain):
 https://creativecommons.org/publicdomain/zero/1.0/

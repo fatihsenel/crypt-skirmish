@@ -19,6 +19,8 @@ npm run touch-check    # phone taps and layout in headless Chrome (dev server on
 npm run stills         # re-render the 3D emblem's stills and README shots, after changing it
 npm run hero-voices    # make the heroes' spoken lines again (fal.ai, needs FAL_KEY and ffmpeg;
                        # -- --list shows the words), after changing them
+npm run battle-lines   # speak the speech bubbles' lines that have no clip yet (as above, `-- --list` too;
+                       # -- m-goblin --redo again), after changing speech.js
 npm run scene-art      # make the camp scenes' pictures again (fal.ai, needs FAL_KEY and ffmpeg;
                        # -- <id> for one, -- --list shows the words), after adding a scene, stop or rest
 npm run coop-relay     # the co-op relay on ws://localhost:8788: the dev server's Play together
@@ -518,7 +520,14 @@ server on 5173.
   line is kept for the bestiary (`hear`, `crypt-skirmish:heard`); `quip` in `animate.js` shows them through
   `render/speechBubble.js` (one at a time, inside the speaker's label, the `bubbles` setting;
   its styles are `styles/speechBubble.css`, loaded with the game to keep them off the title's budget).
-  A new talking monster or class needs its lines in `speech.js`.
+  Each line is spoken too: `voices.say` (`audio/voices.js`, from `quip`) plays its clip from the
+  speaker's pack (`public/sounds/lines/<id>.bin`, `audio/linePack.js`: `SPEAKERS`, keyed by the
+  line as written, `{name}` and all, though no clip says a name), fetched by `voices.learn` at a
+  fight's start and for arrivals. `tests/linePack.test.js` fails until a new or changed line has its
+  clip (`npm run battle-lines`); one the model's content checker turned down is in
+  `scripts/unspoken.json` and stays silent.
+  A new talking monster or class needs its lines in `speech.js`, a pack in `SPEAKERS` and a voice in
+  `CAST` (`scripts/battle-lines.mjs`).
 - Photo mode (`src/photo.js`, P or the camera button) hides the HUD and the board's highlights,
   centres the view on the current figure and lets the camera turn; Blur (B) is a depth of field
   focused on the camera's target (`stage.setEffects({ blur })`); Looks (L, a
