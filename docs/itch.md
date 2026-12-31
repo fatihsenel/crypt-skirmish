@@ -75,7 +75,8 @@ Without them it skips with a notice.
   older than the necromancer at the bottom of it.
 - **Genre:** Strategy. **Tags:** tactics, turn-based, roguelike, dungeon-crawler, isometric,
   fantasy, 3D, singleplayer, multiplayer, co-op.
-- **Cover image:** `docs/itch/cover-630x500.png` (and its 1260 × 1000 double).
+- **Cover image:** `docs/itch/cover-630x500.png` (and its 1260 × 1000 double), made with
+  the banner from `docs/steam/key-art/` by `npm run steam:capsules -- cover banner`.
 - **Screenshots:** `docs/itch/screenshot-*.png`, 1920 × 1080, in page order: a fight with its odds, a
   Fireball's saves, the minotaur in photo mode, the camp map, the phone, the title.
 - **GIF:** `docs/itch/fight-480x270.gif`, 8 s of the mummy's room (autoplay, the canvas recorded
@@ -97,5 +98,6 @@ Without them it skips with a notice.
 
 - Characters and dungeon: KayKit by Kay Lousberg, CC0. Monsters: Quaternius, CC0. Voices: CC0
   packs from OpenGameArt. Skull: "Human Skull" by CDmir, CC0. Fonts: Cinzel and Inter (OFL). The
-  spoken lines (ElevenLabs) and the camp scenes' pictures (Nano Banana 2) are AI-generated: tick the page's AI Disclosure.
+  spoken lines (ElevenLabs) the camp scenes' pictures and the cover and
+  banner's art (Nano Banana 2) are AI-generated: tick the page's AI Disclosure.
 - The SRD 5.1 attribution, word for word, as in the README's Credits.

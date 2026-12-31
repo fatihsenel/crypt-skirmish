@@ -23,6 +23,8 @@ npm run battle-lines   # speak the speech bubbles' lines that have no clip yet (
                        # -- m-goblin --redo again), after changing speech.js
 npm run scene-art      # make the camp scenes' pictures again (fal.ai, needs FAL_KEY and ffmpeg;
                        # -- <id> for one, -- --list shows the words), after adding a scene, stop or rest
+npm run steam:capsules # lay the title over the store art again (docs/steam/key-art/) at every Steam and itch.io
+                       # size (needs Chrome and ffmpeg; -- small for one), after changing the art or a layout
 npm run coop-relay     # the co-op relay on ws://localhost:8788: the dev server's Play together
                        # connects to it (the built game to the Worker's Durable Object)
 npm run build          # production bundle (base path /crypt-skirmish/ in vite.config.js)
