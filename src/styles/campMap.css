@@ -65,11 +65,14 @@
 .narrate:hover, .narrate[data-reading='true'] { border-color: #e6c06a; color: #ffe9b8; }
 .narrate svg { display: block; width: 100%; height: 100%; }
 @media (pointer: coarse) { .narrate { width: 44px; height: 44px; padding: 11px; } }
-#camp-report .narrate { position: static; display: inline-block; vertical-align: middle; width: 28px; height: 28px; padding: 5px; margin: -8px 0 -8px 4px; }
-@media (pointer: coarse) { #camp-report .narrate { width: 40px; height: 40px; padding: 10px; margin-block: -10px; } }
+/* After a choice's news: beside the words, in room kept for it, so it never covers a line. */
+#camp-report p:has(> .narrate) { --narrate: 28px; position: relative; min-height: var(--narrate); padding-right: calc(var(--narrate) + 10px); align-content: center; }
+#camp-report .narrate { right: 0; top: 50%; bottom: auto; translate: 0 -50%; width: var(--narrate); height: var(--narrate); padding: 5px; }
+@media (pointer: coarse) { #camp-report p:has(> .narrate) { --narrate: 44px; } #camp-report .narrate { padding: 11px; } }
 .scene-pic:not(:has(.scene-art)) { min-height: 48px; }
 .scene-pic:not(:has(.scene-art)) .narrate { bottom: 2px; }
 body:has(#sound[aria-pressed="false"]) .narrate { display: none; }
+body:has(#sound[aria-pressed="false"]) #camp-report p:has(> .narrate) { min-height: 0; padding-right: 0; }
 .hero-card {
   border: 1px solid #c8a05a26;
   background: linear-gradient(180deg, #2a2118cc, #1e1812cc);
