@@ -1351,7 +1351,7 @@ scripts/
   compress-models.js meshopt-compresses every .glb (npm run models)
   skull-glb.mjs      converts the banner skull's OBJ scan to public/models/skull/skull.glb
   size-check.mjs     gzipped size of the title's code and of the banner's skull against a budget
-  boss-models.mjs    makes the bosses', some monsters' and the Fighter's own figures (npm run boss-models)
+  boss-models.mjs    makes the bosses', some monsters' and the heroes' own figures (npm run boss-models)
   scene-art.mjs      makes the pictures of the camp's scenes, stops and rests and of the ending (npm run scene-art)
   bestiary-plates.mjs  draws every monster for the bestiary from its 3D figure (npm run bestiary-plates)
   itch-zip.mjs       checks the itch.io build and zips it for upload
@@ -1386,8 +1386,8 @@ an open title offers it.
 
 ## Credits
 
-- **Characters:** KayKit Adventurers and KayKit Skeletons by Kay Lousberg
-  (www.kaylousberg.com), CC0.
+- **Characters** (the skeletons, and the heroes' weapons, capes and animations): KayKit
+  Adventurers and KayKit Skeletons by Kay Lousberg (www.kaylousberg.com), CC0.
 - **Monsters:** the orc, specters, giant rats, spiders, the winter wolf and the white dragons by
   Quaternius (quaternius.com), CC0, via Poly Pizza.
 - **Dungeon tiles and props:** KayKit Dungeon Remastered by Kay Lousberg, CC0.
@@ -1397,7 +1397,7 @@ an open title offers it.
   heroes' spoken lines are AI-generated with ElevenLabs through fal.ai (`npm run hero-voices`),
   and so are the speech bubbles', monsters' too (`npm run battle-lines`), the camp's narrator
   (`npm run narrator`), and the sounds of blows, spells and some monsters (`npm run sound-effects`).
-- **Brannoc the Fighter, Tharok, Nekhet, Grukk, Varek, Ysolde, the gargoyles, goblins, ghouls, ghasts, zombies, fallen
+- **The twelve heroes, Tharok, Nekhet, Grukk, Varek, Ysolde, the gargoyles, goblins, ghouls, ghasts, zombies, fallen
   knights, basilisk, mummies, wraiths, shadows, hobgoblins, kobolds, cult fanatics and ice mephits:** AI-generated with Google's Nano Banana 2 and Meshy through fal.ai
   (`npm run boss-models`), on KayKit's (the basilisk Quaternius's) skeletons and animations.
 - **Camp scene and ending pictures:** AI-generated with Google's Nano Banana 2 through fal.ai
