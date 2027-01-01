@@ -8,6 +8,9 @@
 
 import { sfx } from './sfx.js';
 import { packOf, readPack } from './linePack.js';
+import { CRY_OF, cryNames, thrifty } from './samples.js';
+
+export { thrifty };
 
 const SPOKEN_KEY = 'crypt-skirmish:spoken-callouts';
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -300,9 +303,12 @@ const MONSTER_VOICE = {
   h: ['und',  0.86, 0.95],
   n: ['m',    0.88, 0.92, ['hurt', 'die']],
 };
+/** The made cries' (samples.js, by CRY_OF): [rate, loudness]; the rest are as made. */
+const CRY_PITCH = { t: [0.86, 1], p: [1.14, 0.9], i: [0.85, 1] };
 
 const CLIP_LEVEL = { attack: 0.78, hurt: 0.75, die: 0.85, turn: 1.05, cast: 1.15, crit: 1.2 };
 const LINE_LEVEL = { heroes: 1.15, monsters: 1.9, narrator: 1.1 }; // the heroes' bus lifts theirs and the narrator's too
+const CRY_LEVEL = 1; // the made cries beside the recorded ones
 const CALLOUTS = new Set(['turn', 'cast', 'crit']);
 const ACTIONS = new Set(['attack', 'cast', 'hurt', 'die', 'turn', 'crit']);
 
@@ -319,12 +325,6 @@ const decode = (data) => new Promise((ok, no) => {
   const p = sfx.ctx.decodeAudioData(data, ok, no);
   if (p?.then) p.then(ok, no);
 });
-
-/** A connection the spoken lines (some 200 kB a speaker) would be a burden on. */
-export const thrifty = () => {
-  const c = globalThis.navigator?.connection;
-  return !!c && (c.saveData || /2g/.test(c.effectiveType ?? ''));
-};
 
 /** Which voice a unit uses: its class for heroes, its monster code otherwise. */
 function voiceOf(unit) {
@@ -354,6 +354,7 @@ class Voices {
 
   /** Load all recorded clips once audio is unlocked. */
   warm() {
+    sfx.learn(); // and the made sounds
     if (this.warming || !sfx.ctx || typeof fetch !== 'function') return this.warming;
     this.warming = Promise.all(ALL_CLIPS.map((name) => fetch(`${CLIP_URL}${name}.mp3`)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
@@ -469,6 +470,16 @@ class Voices {
     return src.buffer.duration / r;
   }
 
+  /** A made monster cry (samples.js) from `bank`; returns length in seconds, or null if it's not in. */
+  cry(bank, kind, t, rate, loud) {
+    // Ysolde wails as she casts too
+    const made = sfx.take(`${bank}:${kind}`, cryNames(bank, kind === 'cast' && bank === 'banshee' ? 'attack' : kind));
+    if (!made) return null;
+    const r = rate * rand(0.95, 1.05);
+    sfx.playClip(made, { gain: (CLIP_LEVEL[kind] ?? 0.56) * loud * CRY_LEVEL, rate: r, out: sfx.voiceLevel, at: t });
+    return (made.buffer.duration - made.from) / r;
+  }
+
   /**
    * A unit speaks: kind is 'attack', 'cast', 'crit', 'hurt', 'die' or 'turn'.
    * Returns true if a voice played.
@@ -549,6 +560,10 @@ class Voices {
       if (played != null) return played;
       if (code === 'u' || code === 'y' || code === 'h') { ghoulRasp(t, kind === 'die' ? 1.4 : 0.9); return 0.5; }
       return null;
+    }
+    if (CRY_OF[code]) { // made cries, or the synth below until they're in
+      const len = this.cry(CRY_OF[code], kind, t, ...(CRY_PITCH[code] ?? [1, 1]));
+      if (len != null) return len;
     }
     switch (code) {
       case 'e': // specters

@@ -20,6 +20,7 @@ export function evasionOf(target, { melee, blade }) {
 export const EVADE_WORD = { block: 'Blocked', parry: 'Parried', dodge: 'Dodged' };
 
 function clank(kind) {
+  if (kind !== 'dodge' && sfx.sample(kind)) return;
   sfx.play((t) => {
     if (kind === 'dodge') {
       sfx.noise(t, { dur: 0.16, filter: 'bandpass', freq: 900, freqEnd: 400, q: 0.8, gain: 0.12 }); // cloth and feet
