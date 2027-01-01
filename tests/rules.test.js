@@ -2135,7 +2135,7 @@ describe('act three monsters', () => {
 describe('model loading per room', () => {
   it('the first room waits only for the seven figures it shows', () => {
     expect(filesForRoom(levelById('crypt').rows, null).sort()).toEqual(
-      ['Barbarian', 'Knight', 'Mage', 'Rogue_Hooded', 'Skeleton_Warrior', 'bosses/goblin', 'monsters/Rat'],
+      ['Barbarian', 'Mage', 'Rogue_Hooded', 'Skeleton_Warrior', 'bosses/goblin', 'heroes/fighter', 'monsters/Rat'],
     );
   });
 

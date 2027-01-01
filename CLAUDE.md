@@ -227,6 +227,9 @@ server on 5173.
   pack's clips and hold its weapons; the script widens joints in the clips' tracks and gives the
   gargoyle and the mephit `wing.l`/`wing.r` bones with a beat of their own. A clip added to `SPECS` for one of
   them needs the script run again (`tests/bossModels.test.js` checks).
+  The Fighter's figure (`public/models/heroes/`, `hero` in the script) is made the same way: a hero is
+  painted without a cape and keeps the pack's `_Cape` mesh, which `regalia.js` dyes, and its spec's
+  `clasp` says where the cape's clasp sits.
   A model spec's `ghost` makes its materials `userData.ghostly` (`edge` the glow's colour),
   patched by `ghostly` in `UnitView` (`render/ghostly.js`); a walking ghost, or a solid figure
   with `wisps` (a colour), leaves `ghostWisp`s, and `hover` holds one off the floor until it falls

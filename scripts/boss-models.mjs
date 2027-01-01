@@ -1,7 +1,7 @@
 // Make a boss's own figure with fal.ai: paint it over a picture of a pack figure in its T-pose
 // (so the two share a size and proportions), turn the picture into a mesh, then fit the mesh to
 // that figure's KayKit skeleton. It keeps the pack's clips and weapons, so the game plays it like
-// any other figure.
+// any other figure. The heroes' own figures are made the same way.
 //
 //   npm run boss-models -- tharok              fit the kept mesh again (free), after changing the fit
 //   npm run boss-models -- tharok --mesh       make the mesh again from the kept picture (about $0.80)
@@ -43,11 +43,19 @@ const BEAST = 'Turn this low-poly 3D game creature into a different one, in exac
  * eyes: [lowest y, highest y, least z, |x| up to] of what glows, and its colour: loose parts, or
  * with `painted` the pale triangles there, or with `like` only what has that colour (by a mask of its own).
  * tail: what's this far behind it, below the chest, swings with the hips. lift: how much the map's darks are raised.
+ * tone: how much the map's lights are brought down (0.4).
  * drop: loose parts that end below this height are left out (feet under a cloak).
  * beast: made from a side view onto the rat's skeleton, this long and moved this far forward.
  * wings: loose parts behind the back, made `size` as big about `at`, which get bones and a beat (`flies`: a steady one, at rest too).
  */
 const BOSSES = {
+  // The heroes go in models/heroes/. `plain`: nothing of theirs glows. They keep the pack's cape,
+  // which the game dyes (render/regalia.js), so they're painted without one.
+  fighter: {
+    code: 'F', hero: true, plain: true, base: 'Knight', keep: ['1H_Sword', 'Round_Shield', 'Knight_Cape'], seed: 2, faces: 6500,
+    height: 2.58, z: -0.15, tone: 0.32, lift: 0.04, shoulder: 0, forearm: 0, hip: 0, neck: 1.33, cowl: 1.35, head: 1.15, legs: [0.5, 0.35],
+    words: 'He is a brave veteran knight, the hero of the story. The whole head changes: a friendly, determined human face with warm tan skin, thick brown eyebrows, round dark eyes, a strong nose and a short neat brown beard, under an open-faced polished steel helmet with a raised visor, a brass rim round the face opening and a short upright royal blue plume on top. Polished steel plate armour with brass edges, neat rounded layered shoulder guards, a royal blue surcoat over the chest with one simple white castle tower on it, its front panel hanging a little below the belt, a wide brown leather belt with a square brass buckle and a small pouch, steel gauntlets as round fists, and steel boots with brass knee guards. No cape. Both arms are held perfectly level, straight out sideways, not drooping.',
+  },
   tharok: {
     code: 'v', base: 'Barbarian', keep: ['2H_Axe'], seed: 2, faces: 6000,
     height: 2.6, z: 0.21, shoulder: 0.19, forearm: 0.06, hip: 0.03, neck: 1.33, jaw: 0.42,
@@ -329,7 +337,7 @@ function toFloats(accessor) {
   accessor.setNormalized(false).setArray(out);
 }
 
-/** Put the raw mesh on the pack figure's skeleton and write it to public/models/bosses/. */
+/** Put the raw mesh on the pack figure's skeleton and write it to public/models/bosses/ (a hero's to heroes/). */
 async function fit(name, boss) {
   const doc = await io.read(at(`public/models/${boss.base}.glb`).pathname);
   const raw = await io.read(at(`.boss-models/${name}.glb`).pathname);
@@ -434,7 +442,7 @@ async function fit(name, boss) {
   // Its lights are brought down (ivory to a mid tan): the game's lamps and glow burn out a pale map.
   const { data, info } = await sharp(Buffer.from(art)).resize(1024, 1024).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   let mask = null;
-  if (boss.eyes.like) { // white where the map has the eyes' colour
+  if (boss.eyes?.like) { // white where the map has the eyes' colour
     mask = Buffer.alloc(data.length);
     for (let i = 0; i < data.length; i += 3) {
       const off = Math.hypot(...boss.eyes.like.map((c, k) => data[i + k] - c));
@@ -444,15 +452,15 @@ async function fit(name, boss) {
   }
   for (let i = 0; i < data.length; i++) {
     const v = data[i] / 255;
-    data[i] = 255 * ((boss.lift ?? 0) * (1 - v) + v * (1 - 0.4 * v));
+    data[i] = 255 * ((boss.lift ?? 0) * (1 - v) + v * (1 - (boss.tone ?? 0.4) * v));
   }
   const small = await sharp(data, { raw: info }).jpeg({ quality: 88, chromaSubsampling: '4:4:4' }).toBuffer();
   const map = doc.createTexture(name).setImage(small).setMimeType('image/jpeg');
   const hide = doc.createMaterial(name).setBaseColorTexture(map).setMetallicFactor(0).setRoughnessFactor(0.85);
-  const glow = doc.createMaterial('Glow').setBaseColorTexture(map).setMetallicFactor(0).setRoughnessFactor(mask ? 0.85 : 0.5)
+  const glow = !boss.plain && doc.createMaterial('Glow').setBaseColorTexture(map).setMetallicFactor(0).setRoughnessFactor(mask ? 0.85 : 0.5)
     .setEmissiveFactor(boss.eyes.color).setEmissiveTexture(mask ? doc.createTexture(`${name}-eyes`).setImage(mask).setMimeType('image/jpeg') : map);
 
-  const [y0, y1, z0, x1] = boss.eyes.box;
+  const [y0, y1, z0, x1] = boss.eyes?.box ?? [];
   const inBox = ({ lo: a, hi: b }) => a[1] > y0 && b[1] < y1 && a[2] > z0 && Math.max(-a[0], b[0]) < x1 && b[0] - a[0] < (boss.eyes.wide ?? 0.25);
   const uv = from.getAttribute('TEXCOORD_0');
   const pale = (vs) => { // the map's colour in the triangle's middle
@@ -461,6 +469,7 @@ async function fit(name, boss) {
     return data[(w * 1024 + u) * 3] > 142;
   };
   const isEye = (vs) => {
+    if (boss.plain) return false;
     if (boss.eyes.like) { // round its middle: the mask finds the eye itself
       const [x, y, z] = [0, 1, 2].map((k) => (points[vs[0]][k] + points[vs[1]][k] + points[vs[2]][k]) / 3);
       return y > y0 && y < y1 && z > z0 && Math.abs(x) < x1;
@@ -471,7 +480,7 @@ async function fit(name, boss) {
   };
   const turned = (n) => (boss.beast ? [-n[2], n[1], n[0]] : n);
   const rig = nodes.get('Rig') ?? root.listScenes()[0];
-  for (const [part, material, mine] of [['Body', hide, (vs) => !isEye(vs)], ['Eyes', glow, isEye]]) {
+  for (const [part, material, mine] of [['Body', hide, (vs) => !isEye(vs)], ...(boss.plain ? [] : [['Eyes', glow, isEye]])]) {
     const tris = [];
     for (let i = 0; i < index.length; i += 3) {
       const vs = index.slice(i, i + 3);
@@ -495,14 +504,15 @@ async function fit(name, boss) {
 
   await doc.transform(prune({ keepLeaves: true }));
   for (const ext of root.listExtensionsUsed()) if (/meshopt|quantization/.test(ext.extensionName)) ext.dispose();
-  mkdirSync(at('public/models/bosses/'), { recursive: true });
-  const to = at(`public/models/bosses/${name}.glb`).pathname;
+  const dir = boss.hero ? 'heroes' : 'bosses';
+  mkdirSync(at(`public/models/${dir}/`), { recursive: true });
+  const to = at(`public/models/${dir}/${name}.glb`).pathname;
   await io.write(to, doc);
   // As scripts/compress-models.js does, for this one file.
   const cli = at('node_modules/.bin/gltf-transform').pathname;
   execFileSync(cli, ['resample', to, to], { stdio: 'ignore' });
   execFileSync(cli, ['meshopt', to, to], { stdio: 'ignore' });
-  console.log(`bosses/${name}.glb: ${Math.round(readFileSync(to).length / 1024)} kB`);
+  console.log(`${dir}/${name}.glb: ${Math.round(readFileSync(to).length / 1024)} kB`);
 }
 
 /** The inverse of a bone's matrix (column-major; the skeleton turns, moves and scales evenly). */

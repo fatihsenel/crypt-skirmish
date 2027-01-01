@@ -18,8 +18,10 @@ const DRAGON = {
 };
 
 export const SPECS = {
+  // The files in heroes/ are figures of our own on the pack's rigs, like the ones in bosses/ below.
   F: {
-    file: 'Knight', height: 1.35,
+    file: 'heroes/fighter', height: 1.46, // to the top of his plume
+    clasp: [-0.24, 0.2, 0.27], // where the cape's clasp sits, beside the tower on his chest (render/regalia.js)
     show: ['1H_Sword', 'Round_Shield'],
     clips: { melee: '1H_Melee_Attack_Slice_Diagonal' },
   },
