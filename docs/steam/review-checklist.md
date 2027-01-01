@@ -31,7 +31,7 @@ Crash logs are written locally (never uploaded to Steam Cloud) at `<userData>/lo
   - `library-header-920x430.png` (920×430)
   - `library-hero-3840x1240.png` (3840×1240, text-free)
   - `library-logo-1280x720.png` (1280×720, transparent RGBA)
-  - The key art is AI-generated (`docs/steam/key-art/README.md`): say so in the Content Survey, with the spoken lines, the camp's narrator, the camp scenes' pictures and the models of Tharok, Nekhet, Grukk, Varek, Ysolde, the gargoyles, goblins, ghouls, ghasts, zombies, fallen knights and basilisk.
+  - The key art is AI-generated (`docs/steam/key-art/README.md`): say so in the Content Survey, with the spoken lines, the camp's narrator, the sounds of blows, spells and some monsters, the camp scenes' pictures and the models of Tharok, Nekhet, Grukk, Varek, Ysolde, the gargoyles, goblins, ghouls, ghasts, zombies, fallen knights and basilisk.
 - **Icons (`desktop/icons/`)** — `npm run steam:assets`:
   - `icon-184.png` (184×184 Steam Community Icon)
   - `icon.ico` (Windows multi-size executable icon)

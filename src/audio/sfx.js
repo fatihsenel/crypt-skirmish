@@ -1,17 +1,21 @@
-// Procedural sound effects with the Web Audio API — no audio files needed.
-// Every sound is built from two primitives: filtered noise bursts and
-// oscillator tones with exponential envelopes, run through a small reverb
-// so it sounds like a stone crypt.
+// Sound effects with the Web Audio API, run through a small reverb so they sound like a stone
+// crypt. Blows, spells and falls play a made clip (`sample`, from samples.js's pack); the rest,
+// and those until the pack is in, are built from two primitives: filtered noise bursts and
+// oscillator tones with exponential envelopes.
 //
 // Browsers only allow audio after a user gesture, so call sfx.unlock() from
 // the first click / key press. Until then every play call is a silent no-op.
 
 import { loadSettings, levelGain } from '../game/settings.js';
+import { readPack } from './linePack.js';
+import { CRY_OF, EFFECTS, FALL, HIT, cryNames, thrifty } from './samples.js';
 
 const STORAGE_KEY = 'crypt-skirmish:muted';
 const SPATIAL_KEY = 'crypt-skirmish:spatial';
 const ACOUSTICS_KEY = 'crypt-skirmish:acoustics';
 const rand = (a, b) => a + Math.random() * (b - a);
+/** The level of a monster's cry under the blow that caused it. */
+const CRY_HURT = 0.6;
 /** Monsters that borrow another's voice: the ghast and the ghosts hiss like ghouls, spiders and the basilisk like rats, gargoyles like the wight, the ochre jelly like the mimic, zombies like ghouls and a swarm like the rats. */
 const SOUND_ALIAS = { h: 'u', e: 'u', q: 'u', k: 'r', y: 'u', t: 'u', x: 'w', l: 'w', z: 'r', a: 'w', v: 'o', j: 'm', i: 'm', d: 'u', c: 'r', f: 'n', p: 'u', H: 'o', Y: 'g', E: 'u', O: 'r', G: 'o', V: 'o' };
 
@@ -60,6 +64,20 @@ function loadAcousticsOverride() {
   }
 }
 
+/** Decode a recording: old Safari only takes callbacks. */
+const decode = (ctx, data) => new Promise((ok, no) => {
+  const p = ctx.decodeAudioData(data, ok, no);
+  if (p?.then) p.then(ok, no);
+});
+
+/** Where a clip's sound starts, in seconds: some browsers keep the silence MP3 puts before it. */
+function onset(buffer) {
+  const d = buffer.getChannelData(0);
+  const most = Math.min(d.length, Math.round(buffer.sampleRate * 0.08));
+  for (let i = 0; i < most; i++) if (Math.abs(d[i]) > 0.01) return Math.max(0, i / buffer.sampleRate - 0.002);
+  return 0;
+}
+
 class Sfx {
   constructor() {
     this.ctx = null;
@@ -75,6 +93,9 @@ class Sfx {
     this.levels = (({ music, effects, voices }) => ({ music, effects, voices }))(loadSettings());
     this.ambientOn = false;
     this.woke = false; // the first-tap toll has played
+    this.samples = new Map(); // the made clips by name: { buffer, from }
+    this.learning = null;
+    this.lastTake = new Map();
   }
 
   // --- setup ----------------------------------------------------------------
@@ -349,6 +370,48 @@ class Sfx {
     fn(this.ctx.currentTime + delay);
   }
 
+  // --- made clips (samples.js) ------------------------------------------------
+  /** Fetch and decode the pack of made clips, once; until it's in, the synth plays. */
+  learn() {
+    if (this.learning || !this.ctx || thrifty() || typeof fetch !== 'function') return this.learning;
+    this.learning = fetch(`${import.meta.env.BASE_URL}sounds/effects.bin`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+      .then((data) => Promise.all([...readPack(new Uint8Array(data))].map(([name, clip]) => decode(this.ctx, clip.data.slice().buffer)
+        .then((buffer) => this.samples.set(name, { buffer, from: onset(buffer) })))))
+      .catch(() => { this.learning = null; }); // tried again on the next tap
+    return this.learning;
+  }
+
+  /** A take of `names` that's in, not the one `key` played last; null if none is. */
+  take(key, names) {
+    const here = names.filter((n) => this.samples.has(n));
+    const fresh = here.length > 1 ? here.filter((n) => n !== this.lastTake.get(key)) : here;
+    if (!fresh.length) return null;
+    const name = fresh[Math.floor(Math.random() * fresh.length)];
+    this.lastTake.set(key, name);
+    return this.samples.get(name);
+  }
+
+  /** Play a take of the sound `id` (EFFECTS); false if it isn't in, and the synth should. */
+  sample(id, { gain = 1, rate = 1 } = {}) {
+    if (!this.ready || this.muted) return false;
+    const [n, level] = EFFECTS[id];
+    const clip = this.take(id, Array.from({ length: n }, (_, i) => `${id}${i + 1}`));
+    if (!clip) return false;
+    this.playClip(clip, { gain: gain * level, rate: rate * rand(0.95, 1.05), out: this.fx });
+    return true;
+  }
+
+  playClip({ buffer, from }, { gain, rate, out, at = this.ctx.currentTime }) {
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = rate;
+    const g = this.ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g).connect(this.routePanned(out));
+    src.start(at, from);
+  }
+
   // --- movement -------------------------------------------------------------
   step(code) {
     code = SOUND_ALIAS[code] ?? code; // a ghast sounds like a ghoul, a spider like a rat
@@ -387,6 +450,7 @@ class Sfx {
 
   // --- attacks --------------------------------------------------------------
   whoosh(heavy = false) {
+    if (this.sample(heavy ? 'swing-heavy' : 'swing')) return;
     this.play((t) => {
       this.noise(t, {
         dur: heavy ? 0.3 : 0.2,
@@ -401,6 +465,7 @@ class Sfx {
   }
 
   bow() {
+    if (this.sample('bow')) return;
     this.play((t) => {
       this.noise(t, { dur: 0.02, filter: 'highpass', freq: 2500, gain: 0.25 });
       this.tone(t, { type: 'triangle', freq: 210, freqEnd: 170, dur: 0.28, gain: 0.22 });
@@ -410,6 +475,7 @@ class Sfx {
   }
 
   cast() {
+    if (this.sample('cast')) return;
     this.play((t) => {
       this.noise(t, { dur: 0.45, filter: 'bandpass', freq: 250, freqEnd: 3000, q: 1.2, gain: 0.3, attack: 0.15 });
       this.tone(t, { type: 'sawtooth', freq: 180, freqEnd: 720, dur: 0.4, gain: 0.07, attack: 0.1, lowpass: 1600 });
@@ -418,6 +484,7 @@ class Sfx {
   }
 
   fireImpact() {
+    if (this.sample('fire-impact')) return;
     this.play((t) => {
       this.noise(t, { dur: 0.6, filter: 'lowpass', freq: 2400, freqEnd: 180, gain: 0.6 });
       this.tone(t, { type: 'sine', freq: 95, freqEnd: 38, dur: 0.4, gain: 0.55 });
@@ -427,6 +494,13 @@ class Sfx {
 
   /** Sound of a blow landing; depends on what got hit. */
   hit(targetCode, { crit = false, fire = false } = {}) {
+    if (!fire && this.sample(`hit-${HIT[targetCode] ?? 'flesh'}`)) {
+      if (crit) this.sample('crit');
+      const bank = CRY_OF[targetCode]; // about every other blow, it cries out too
+      const cry = bank && Math.random() < 0.5 && this.take(`${bank}:hurt`, cryNames(bank, 'hurt'));
+      if (cry) this.playClip(cry, { gain: CRY_HURT, rate: rand(0.96, 1.04), out: this.voiceLevel });
+      return;
+    }
     targetCode = SOUND_ALIAS[targetCode] ?? targetCode;
     if (targetCode === 'P') targetCode = 'F';
     if (fire) this.fireImpact();
@@ -475,6 +549,7 @@ class Sfx {
   }
 
   miss() {
+    if (this.sample('miss')) return;
     this.play((t) => {
       this.noise(t, { dur: 0.16, filter: 'bandpass', freq: 2200, freqEnd: 900, q: 2, gain: 0.12, attack: 0.03 });
       this.click(t + 0.12, 1200, 0.08); // glances off the floor
@@ -492,6 +567,7 @@ class Sfx {
 
   /** Visceral physical death foley (vocals handled cleanly by voices.js so no synth sirens clash with clips). */
   death(code) {
+    if (this.sample(`fall-${FALL[HIT[code] ?? 'flesh']}`)) return;
     code = SOUND_ALIAS[code] ?? code;
     if (code === 'P') code = 'F';
     this.play((t) => {
@@ -585,6 +661,7 @@ class Sfx {
 
   /** Orc war cry (Aggressive). */
   roar() {
+    if (this.sample('roar')) return;
     this.play((t) => {
       this.tone(t, { type: 'sawtooth', freq: 110, freqEnd: 150, dur: 0.7, gain: 0.2, attack: 0.08, lowpass: 900 });
       this.tone(t, { type: 'sawtooth', freq: 165, freqEnd: 210, dur: 0.7, gain: 0.1, attack: 0.08, lowpass: 900 });
@@ -595,6 +672,7 @@ class Sfx {
   // --- spells & abilities -----------------------------------------------------
   /** Chill Touch: a hollow, ghostly moan. */
   necro() {
+    if (this.sample('necro')) return;
     this.play((t) => {
       this.tone(t, { type: 'sine', freq: 220, freqEnd: 140, dur: 0.6, gain: 0.12, attack: 0.1 });
       this.tone(t, { type: 'sine', freq: 233, freqEnd: 147, dur: 0.6, gain: 0.1, attack: 0.1 }); // beating, eerie
@@ -604,6 +682,7 @@ class Sfx {
 
   /** Sacred Flame: a bright bell and a whoosh from above. */
   radiant() {
+    if (this.sample('radiant')) return;
     this.play((t) => {
       [1047, 1319, 1568].forEach((f, i) => this.tone(t + i * 0.03, { type: 'sine', freq: f, dur: 0.9, gain: 0.06 }));
       this.noise(t, { dur: 0.5, filter: 'bandpass', freq: 3000, freqEnd: 500, q: 1, gain: 0.3, attack: 0.05 });
@@ -613,6 +692,7 @@ class Sfx {
 
   /** Turn Undead: a choir-like chord swelling up. */
   turnUndead() {
+    if (this.sample('turn-undead')) return;
     this.play((t) => {
       for (const f of [262, 330, 392, 523, 659]) {
         this.tone(t, { type: 'triangle', freq: f, dur: 1.4, gain: 0.05, attack: 0.3, lowpass: 2500 });
@@ -624,6 +704,7 @@ class Sfx {
 
   /** Animate Dead: a low rumble and bones knitting together. */
   raise() {
+    if (this.sample('raise')) return;
     this.play((t) => {
       this.tone(t, { type: 'sawtooth', freq: 55, freqEnd: 82, dur: 1.4, gain: 0.2, attack: 0.3, lowpass: 400 });
       this.noise(t, { dur: 1.2, filter: 'lowpass', freq: 200, freqEnd: 900, gain: 0.35, attack: 0.3 });
@@ -731,6 +812,7 @@ class Sfx {
 
   /** One Magic Missile dart: a bright descending zap. */
   missile(i = 0) {
+    if (this.sample('missile', { rate: 1 + i * 0.08 })) return; // each dart a little higher
     this.play((t) => {
       this.tone(t, { type: 'square', freq: 1400 + i * 180, freqEnd: 500, dur: 0.18, gain: 0.05, lowpass: 3500 });
       this.tone(t, { type: 'sine', freq: 2100 + i * 240, freqEnd: 900, dur: 0.22, gain: 0.06 });
@@ -738,6 +820,7 @@ class Sfx {
   }
 
   missileHit() {
+    if (this.sample('missile-hit')) return;
     this.play((t) => {
       this.tone(t, { type: 'sine', freq: 600, freqEnd: 140, dur: 0.18, gain: 0.25 });
       this.noise(t, { dur: 0.08, filter: 'highpass', freq: 2500, gain: 0.15 });
@@ -746,6 +829,7 @@ class Sfx {
 
   /** Burning Hands: a roaring gout of flame. */
   fireCone() {
+    if (this.sample('fire-cone')) return;
     this.play((t) => {
       this.noise(t, { dur: 0.9, filter: 'lowpass', freq: 600, freqEnd: 3200, gain: 0.55, attack: 0.08 });
       this.noise(t + 0.05, { dur: 0.8, filter: 'bandpass', freq: 1200, freqEnd: 400, q: 0.8, gain: 0.3, attack: 0.1 });
@@ -765,6 +849,7 @@ class Sfx {
 
   /** Lightning Bolt: a crackling crack and a rolling rumble. */
   thunder() {
+    if (this.sample('thunder')) return;
     this.play((t) => {
       this.noise(t, { dur: 0.12, filter: 'highpass', freq: 2500, gain: 0.7, attack: 0.002 });
       for (let i = 0; i < 18; i++) this.click(t + Math.random() * 0.35, rand(2000, 7000), rand(0.06, 0.16));
@@ -775,6 +860,7 @@ class Sfx {
 
   /** Ice Storm's frost spreading: a dry crackle over a glassy shimmer. */
   freeze() {
+    if (this.sample('freeze')) return;
     this.play((t) => {
       for (let i = 0; i < 24; i++) this.click(t + 0.15 + (i / 24) * 0.9 + Math.random() * 0.05, rand(3500, 8000), rand(0.03, 0.08));
       this.noise(t + 0.1, { dur: 1.1, filter: 'highpass', freq: 5000, freqEnd: 8000, gain: 0.08, attack: 0.3 });
@@ -816,6 +902,7 @@ class Sfx {
 
   /** Spiritual Weapon: a ringing chime as the spectral mace strikes. */
   chime() {
+    if (this.sample('chime')) return;
     this.play((t) => {
       this.tone(t, { type: 'triangle', freq: 1175, dur: 0.7, gain: 0.08, attack: 0.005 });
       this.tone(t + 0.02, { type: 'sine', freq: 1760, dur: 0.6, gain: 0.05 });
@@ -825,6 +912,7 @@ class Sfx {
 
   /** A bard's spell: a quick run of plucked strings, up for a gift, down for a jibe. */
   lute(up = true) {
+    if (this.sample(up ? 'lute-up' : 'lute-down')) return;
     this.play((t) => {
       const notes = up ? [392, 494, 587, 784] : [622, 523, 415, 311];
       notes.forEach((f, i) => {
@@ -836,6 +924,7 @@ class Sfx {
 
   /** Shatter: a ringing crack. */
   shatter() {
+    if (this.sample('shatter')) return;
     this.play((t) => {
       this.noise(t, { dur: 0.5, filter: 'highpass', freq: 2500, gain: 0.3, attack: 0.002 });
       for (const f of [1320, 1980, 2640]) this.tone(t, { type: 'sine', freq: f, freqEnd: f * 0.97, dur: 1.1, gain: 0.05, attack: 0.002 });
@@ -845,6 +934,7 @@ class Sfx {
 
   /** Fireball: a hiss as the bead flies. */
   fireballLaunch() {
+    if (this.sample('fire-launch')) return;
     this.play((t) => {
       this.noise(t, { dur: 0.6, filter: 'bandpass', freq: 900, freqEnd: 2600, q: 1.5, gain: 0.25, attack: 0.05 });
       this.tone(t, { type: 'sawtooth', freq: 220, freqEnd: 520, dur: 0.5, gain: 0.05, lowpass: 1400 });
@@ -853,6 +943,7 @@ class Sfx {
 
   /** Fireball: the blast. */
   explosion() {
+    if (this.sample('explosion')) return;
     this.play((t) => {
       this.noise(t, { dur: 1.4, filter: 'lowpass', freq: 3200, freqEnd: 120, gain: 0.8, attack: 0.005 });
       this.tone(t, { type: 'sine', freq: 70, freqEnd: 28, dur: 1.1, gain: 0.7 });
@@ -892,6 +983,7 @@ class Sfx {
 
   /** Misty Step: a shimmering vanish/appear. */
   teleport() {
+    if (this.sample('teleport')) return;
     this.play((t) => {
       for (let i = 0; i < 5; i++) {
         this.tone(t + i * 0.05, { type: 'sine', freq: 880 * 2 ** (i / 4), dur: 0.5, gain: 0.05, attack: 0.03 });
@@ -902,6 +994,7 @@ class Sfx {
 
   /** Shield: a glassy ward snapping into place. */
   shield() {
+    if (this.sample('shield')) return;
     this.play((t) => {
       this.tone(t, { type: 'triangle', freq: 1760, dur: 0.6, gain: 0.08 });
       this.tone(t, { type: 'sine', freq: 2640, dur: 0.5, gain: 0.05 });
@@ -911,6 +1004,7 @@ class Sfx {
   }
 
   heal() {
+    if (this.sample('heal')) return;
     this.play((t) => {
       [523, 659, 784].forEach((f, i) => this.tone(t + i * 0.08, { type: 'sine', freq: f, dur: 0.6, gain: 0.08, attack: 0.04 }));
       this.noise(t, { dur: 0.6, filter: 'bandpass', freq: 3000, q: 3, gain: 0.05, attack: 0.2 });
@@ -1019,6 +1113,7 @@ class Sfx {
   // --- elemental combos, powder kegs & cursed pacts (rules 16) --------------
   /** Crackling high-voltage electric arc across water. */
   electrify() {
+    if (this.sample('electrify')) return;
     this.play((t) => {
       for (let i = 0; i < 7; i++) {
         this.click(t + i * 0.045, rand(2200, 5200), rand(0.14, 0.24));
@@ -1030,6 +1125,7 @@ class Sfx {
 
   /** Rising whoosh-boom when a grease or oil slick erupts in flames. */
   ignite() {
+    if (this.sample('ignite')) return;
     this.play((t) => {
       this.noise(t, { dur: 0.55, filter: 'bandpass', freq: 320, freqEnd: 1600, q: 1.1, gain: 0.45, attack: 0.05 });
       this.tone(t, { type: 'sine', freq: 110, freqEnd: 42, dur: 0.42, gain: 0.5 });
@@ -1039,6 +1135,7 @@ class Sfx {
 
   /** Heavy sub-bass Powder Keg detonation with crackling debris tail. */
   kegBoom() {
+    if (this.sample('keg-boom')) return;
     this.play((t) => {
       this.tone(t, { type: 'sine', freq: 92, freqEnd: 26, dur: 0.65, gain: 0.72 });
       this.noise(t, { dur: 0.75, filter: 'lowpass', freq: 1800, freqEnd: 140, gain: 0.68 });

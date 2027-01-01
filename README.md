@@ -1395,8 +1395,8 @@ an open title offers it.
   (Nocturnal_Vanguard), "80 CC0 creature SFX" (rubberduck) and "Monster Sound Pack, Volume 1"
   (Ogrebane), all on OpenGameArt, CC0; cut and recompressed in `public/sounds/voices`. The
   heroes' spoken lines are AI-generated with ElevenLabs through fal.ai (`npm run hero-voices`),
-  and so are the speech bubbles', monsters' too (`npm run battle-lines`), and the camp's narrator
-  (`npm run narrator`).
+  and so are the speech bubbles', monsters' too (`npm run battle-lines`), the camp's narrator
+  (`npm run narrator`), and the sounds of blows, spells and some monsters (`npm run sound-effects`).
 - **Tharok, Nekhet, Grukk, Varek, Ysolde, the gargoyles, goblins, ghouls, ghasts, zombies, fallen
   knights and basilisk:** AI-generated with Google's Nano Banana 2 and Meshy through fal.ai
   (`npm run boss-models`), on KayKit's (the basilisk Quaternius's) skeletons and animations.

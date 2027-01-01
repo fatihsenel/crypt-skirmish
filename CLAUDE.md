@@ -24,6 +24,9 @@ npm run battle-lines   # speak the speech bubbles' lines that have no clip yet (
                        # -- m-goblin --redo again), after changing speech.js
 npm run narrator       # read the camp scenes' words aloud (as above, `-- --list` too; -- lament --redo again),
                        # after changing the words of a scene, stop, rest, choice or ending
+npm run sound-effects  # make the blows', spells' and monsters' sounds that are missing (as above, `-- --list` too;
+                       # -- hit-bone --redo again; $KEEP keeps the raw clips, -- --pack cuts and levels them again),
+                       # after adding one to audio/samples.js
 npm run scene-art      # make the camp scenes' pictures again (fal.ai, needs FAL_KEY and ffmpeg;
                        # -- <id> for one, -- --list shows the words), after adding a scene, stop or rest
 npm run bestiary-plates # draw the monsters for the bestiary from their 3D figures (needs Chrome; -- goblin for one),
@@ -546,6 +549,14 @@ server on 5173.
   `scripts/unspoken.json` and stays silent.
   A new talking monster or class needs its lines in `speech.js`, a pack in `SPEAKERS` and a voice in
   `CAST` (`scripts/battle-lines.mjs`).
+- Sound effects (`audio/sfx.js`): blows, spells, falls and the cries of monsters with no recorded
+  voice are made clips, one pack (`public/sounds/effects.bin`, `linePack.js`'s layout) fetched by
+  `sfx.learn` on the first tap. `audio/samples.js` has each one's takes and level (`EFFECTS`: every
+  clip is mastered equally loud, so the levels are the mix), what a blow lands on (`HIT`), how it
+  falls (`FALL`) and who cries how (`CRY_OF`, `CRIES`; `voices.js` plays them). A method plays
+  `this.sample(id)` and, while the pack isn't in or on a thrifty connection, its old synth below; footsteps,
+  doors, chests and the interface are synth only. Their words are `WORDS` in
+  `scripts/sound-effects.mjs`; `tests/samples.test.js` fails until a new one has its clip.
 - The narrator (`ui/narrator.js`, its toggle in `ui/audioStudio.js`) reads what a choice led to
   and then the words under a scene's, stop's or rest's picture, once a run, through
   `voices.narrate`: `showArt` in `ui/campExtras.js` tells it what's shown (`camp({ news, pic })`),
@@ -594,7 +605,7 @@ server on 5173.
 - **Monster:** stat block in `game/units.js` (a free letter: the map reads every letter as a
   unit, and `m` is the mimic), model in `render/modelSpecs.js` (and a fallback builder in
   `render/models.js`), an icon in `ui/icons.js`, lore in `ui/bestiary.js` (its count is in
-  the `scholar` achievement), its drawing (`npm run bestiary-plates -- <id>`, `tests/bestiary.test.js` checks), a sound alias in `audio/sfx.js` (and `MONSTER_VOICE` in
+  the `scholar` achievement), its drawing (`npm run bestiary-plates -- <id>`, `tests/bestiary.test.js` checks), what it's made of in `audio/samples.js` (`HIT`, and `CRY_OF` if it has a made cry), a sound alias in `audio/sfx.js` (and `MONSTER_VOICE` in
   `audio/voices.js` if it shouts or growls), and lines in `speech.js` if it
   talks. Monster abilities are template fields that `combat.js` reads (`rider`, `charge`, `lurks`,
   `recklessBrute`, `rises`), never changes to `ai.js`.
