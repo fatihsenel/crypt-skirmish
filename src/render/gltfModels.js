@@ -137,6 +137,8 @@ export function buildGltfModel(unit) {
       } else if (o.visible) melee.push(o);
     }
     if (spec.hide?.includes(o.name)) o.visible = false;
+    // A hero's own figure has its colours already: `tint` and `recolor` dye the pack's pieces on it.
+    if (o.isSkinnedMesh && spec.file.startsWith('heroes/')) return;
     if (spec.tint || spec.recolor || spec.ghost || spec.paint) o.material = o.material.clone();
     // `paint`: a new colour per material name (a dark pack model dyed for the frozen deep).
     const paint = spec.paint?.[o.material.name];

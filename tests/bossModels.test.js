@@ -16,6 +16,10 @@ describe('the figures of our own (scripts/boss-models.mjs)', () => {
     expect(bosses.map(([code]) => code).sort().join('')).toBe('EHYabdfghlpqtuvwxyz');
   });
 
+  it('are every hero’s too', () => {
+    expect(heroes.map(([code]) => code).sort().join('')).toBe('ABCDFKMPRSWZ');
+  });
+
   it('keep the heroes’ capes, which the game dyes', () => {
     for (const [code, spec] of heroes) {
       expect(glbJson(`public/models/${spec.file}.glb`).nodes.some((n) => /_Cape$/.test(n.name)), code).toBe(true);

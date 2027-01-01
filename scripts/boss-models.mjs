@@ -43,6 +43,9 @@ const BEAST = 'Turn this low-poly 3D game creature into a different one, in exac
  * eyes: [lowest y, highest y, least z, |x| up to] of what glows, and its colour: loose parts, or
  * with `painted` the pale triangles there, or with `like` only what has that colour (by a mask of its own).
  * tail: what's this far behind it, below the chest, swings with the hips. lift: how much the map's darks are raised.
+ * brim: from this height up it's all head, out to the sides too (a hat's wide brim). tilt: how much
+ * a brim that hangs down behind is lifted, by how far back it is. cape: how far the pack's cape is moved.
+ * borrow: clips its pack figure's file lacks, each from another's.
  * tone: how much the map's lights are brought down (0.4).
  * drop: loose parts that end below this height are left out (feet under a cloak).
  * beast: made from a side view onto the rat's skeleton, this long and moved this far forward.
@@ -55,6 +58,61 @@ const BOSSES = {
     code: 'F', hero: true, plain: true, base: 'Knight', keep: ['1H_Sword', 'Round_Shield', 'Knight_Cape'], seed: 2, faces: 6500,
     height: 2.58, z: -0.15, tone: 0.32, lift: 0.04, shoulder: 0, forearm: 0, hip: 0, neck: 1.33, cowl: 1.35, head: 1.15, legs: [0.5, 0.35],
     words: 'He is a brave veteran knight, the hero of the story. The whole head changes: a friendly, determined human face with warm tan skin, thick brown eyebrows, round dark eyes, a strong nose and a short neat brown beard, under an open-faced polished steel helmet with a raised visor, a brass rim round the face opening and a short upright royal blue plume on top. Polished steel plate armour with brass edges, neat rounded layered shoulder guards, a royal blue surcoat over the chest with one simple white castle tower on it, its front panel hanging a little below the belt, a wide brown leather belt with a square brass buckle and a small pouch, steel gauntlets as round fists, and steel boots with brass knee guards. No cape. Both arms are held perfectly level, straight out sideways, not drooping.',
+  },
+  paladin: {
+    code: 'P', hero: true, plain: true, base: 'Knight', keep: ['1H_Sword', 'Badge_Shield', 'Knight_Cape'], seed: 1, faces: 6500,
+    height: 2.51, z: -0.02, tone: 0.32, lift: 0.04, shoulder: 0, forearm: 0, hip: 0, neck: 1.33, cowl: 1.35, head: 1.15, cape: [0, 0.14, -0.05], legs: [0.42, 0.28],
+    words: 'He is a holy paladin, a shining champion. The whole head changes: a noble, calm human face with fair skin, thick golden blond eyebrows, round dark eyes and a short golden blond beard, under an open-faced white and gold helmet with a pair of small upright golden wings on its sides and a gold sun disc on the brow. Ornate ivory-white enamelled plate armour with broad gold edges, big rounded white and gold shoulder guards, a cream white tabard over the chest with one simple big golden sun on it, its front panel hanging below the belt, a gold belt with a round sun buckle, white and gold gauntlets as round fists, and white and gold boots. No cape. Both arms are held perfectly level, straight out sideways, not drooping.',
+  },
+  barbarian: {
+    code: 'Z', hero: true, plain: true, base: 'Barbarian', keep: ['2H_Axe', '1H_Axe_Offhand', 'Barbarian_Cape'], seed: 1, faces: 6500,
+    height: 2.39, z: -0.04, tone: 0.32, lift: 0.04, shoulder: 0, forearm: 0, hip: 0, neck: 1.33, cowl: 1.35, head: 1.15, legs: [0.5, 0.35],
+    words: 'He is a wild barbarian warrior. The head keeps its brown bear-head hood with ears, now with two small fangs over the brow, and under it a fierce human face with weathered tan skin, a stripe of blue war paint across the cheeks and nose, bushy red-brown eyebrows, round dark eyes and a big red-brown beard in two thick braids with iron rings. Bare muscular tan chest and arms with a few simple blue war paint swirls, a short dark fur collar on top of the shoulders only, no cloak and no fur behind the back, one leather strap across the chest with a small bone charm, a wide studded leather belt with a big iron buckle, leather bracers, round tan fists, a short fur and rust-red cloth kilt, and heavy fur boots. No cape. Both arms are held perfectly level, straight out sideways, not drooping.',
+  },
+  wizard: {
+    code: 'W', hero: true, plain: true, base: 'Mage', keep: ['2H_Staff', 'Mage_Cape'], seed: 1, faces: 6500,
+    height: 2.27, z: 0.01, tone: 0.32, lift: 0.04, shoulder: 0, forearm: -0.06, hip: 0, neck: 1.2, cowl: 1.2, head: 1.15, brim: 1.27, tilt: 0.38, legs: [0.42, 0.28],
+    words: 'She is a clever young wizard. The head keeps its big wide-brimmed purple wizard hat with an orange band and a square silver buckle, now with its pointed tip bent over to one side and a few small silver stars on it, and under it a young woman\'s face with light skin, thin dark eyebrows, round dark eyes, a small smile and a dark brown chin-length bob. Deep violet robes with a high collar, silver buttons and silver star embroidery along the hem, a lilac sash, an orange leather belt with a square silver buckle, a small spell book and two little potion bottles hanging from it, wide violet sleeves with silver cuffs, round bare fists, and brown boots. No cape. Both arms are held perfectly level, straight out sideways, not drooping.',
+  },
+  sorcerer: {
+    code: 'S', hero: true, plain: true, base: 'Mage', pose: 'Mage-bare', keep: ['1H_Wand', 'Spellbook', 'Mage_Cape'], seed: 1, faces: 6500,
+    height: 2.58, z: -0.19, tone: 0.32, lift: 0.04, shoulder: 0, forearm: 0, hip: 0, neck: 1.33, cowl: 1.35, head: 1.15, borrow: { '1H_Melee_Attack_Stab': 'Rogue_Hooded' }, cape: [0, 0, -0.1], legs: [0.42, 0.28],
+    words: 'She is a fiery sorcerer with dragon fire in her blood. The whole head changes: a bold young woman\'s face with warm brown skin, sharp dark red eyebrows, round dark eyes, a confident grin, and big wild swept-back hair shaped like flames, deep red at the roots and bright orange at the tips, with a thin gold circlet that holds one red gem on the brow. No hat. Ember orange and dark crimson robes with a high flared collar, gold trim shaped like flames along the hem, a row of gold buttons, a dark leather belt with a round gold buckle and a red gem, orange sleeves with gold cuffs, round bare fists, and dark red boots. No cape. Both arms are held perfectly level, straight out sideways, not drooping.',
+  },
+  warlock: {
+    code: 'K', hero: true, plain: true, base: 'Mage', keep: ['2H_Staff', 'Mage_Cape'], seed: 1, faces: 6500,
+    height: 2.41, z: -0.04, tone: 0.32, lift: 0.04, shoulder: 0, forearm: -0.04, hip: 0, neck: 1.33, cowl: 1.35, head: 1.15, brim: 1.27, legs: [0.42, 0.28],
+    words: 'He is a mysterious, charming warlock, a scholar of old secrets. The head keeps the wide-brimmed pointed hat but it is now dark crimson with a black band and two small curved black horns rising from the band, and under it a lean man\'s face with pale skin, sharp black eyebrows, round dark eyes, a thin smirk and a pointed black goatee. Dark crimson and black robes with a tall black collar, a long black stole with simple gold runes hanging down the front, a black belt with a gold buckle shaped like an eye, a small chained black book on the belt, crimson sleeves with black cuffs, round bare fists, and black boots. No cape. Both arms are held perfectly level, straight out sideways, not drooping.',
+  },
+  rogue: {
+    code: 'R', hero: true, plain: true, base: 'Rogue_Hooded', keep: ['Knife', 'Knife_Offhand', '1H_Crossbow', 'Rogue_Cape'], seed: 1, faces: 6500,
+    height: 2.26, z: -0.02, tone: 0.32, lift: 0.04, shoulder: 0, forearm: 0, hip: 0, neck: 1.33, cowl: 1.35, head: 1.15, legs: [0.5, 0.35],
+    words: 'She is a quick and cunning rogue. The head keeps its pointed green hood, a little darker with a stitched leather edge, and under it a young woman\'s face with light skin, one lock of auburn hair falling over the brow, thin auburn eyebrows, round dark eyes, a sly half smile and a few freckles. A fitted dark green leather tunic with a lighter green collar, two crossed brown leather straps on the chest that hold three small throwing knives, a brown belt with a square silver buckle, a coin pouch and a ring of lock picks, dark brown leather bracers and gloves as round fists, dark trousers and soft brown boots. No cape. Both arms are held perfectly level, straight out sideways, not drooping.',
+  },
+  ranger: {
+    code: 'A', hero: true, plain: true, base: 'Rogue_Hooded', keep: ['Knife', '2H_Crossbow', 'Rogue_Cape'], seed: 1, faces: 6500,
+    height: 2.53, z: -0.07, tone: 0.32, lift: 0.04, shoulder: 0, forearm: 0, hip: 0, neck: 1.33, cowl: 1.35, head: 1.15, legs: [0.5, 0.35],
+    words: 'He is a weathered ranger of the wild. The head keeps a hood, now made of worn brown cloth with a grey wolf fur edge and one long grey-and-white feather on its side, and under it a rugged man\'s face with tan skin, thick dark brown eyebrows, round dark eyes, a scar over one cheek and dark stubble. A sand brown leather jerkin over a muted olive shirt, a broad leather strap across the chest with a small quiver of bolts showing over one shoulder, a silver leaf brooch at the collar, a belt with a square bronze buckle, a pouch and a coil of rope, leather bracers, brown gloves as round fists, olive trousers and tall laced brown boots. No cape. Both arms are held perfectly level, straight out sideways, not drooping.',
+  },
+  monk: {
+    code: 'M', hero: true, plain: true, base: 'Rogue_Hooded', keep: ['Throwable', 'Rogue_Cape'], seed: 1, faces: 6500,
+    height: 2.08, z: 0, tone: 0.32, lift: 0.04, shoulder: 0, forearm: -0.04, hip: 0, neck: 1.33, cowl: 1.35, head: 1.15, legs: [0.5, 0.35],
+    words: 'He is a calm wandering monk. The whole head changes: no hood, a completely shaved bald human head with light brown skin, visible round ears, thin black eyebrows, round dark eyes, a gentle serene smile, and three small dots on the forehead. Saffron yellow robes wrapped across the chest from one shoulder with a darker orange inner robe, a big necklace of round dark wooden prayer beads, a wide maroon cloth sash tied round the waist with its ends hanging down in front, bare light brown upper arms, forearms and fists wrapped in white cloth bands, short loose saffron trousers, white leg wraps and simple sandals. No cape. Both arms are held perfectly level, straight out sideways, not drooping.',
+  },
+  cleric: {
+    code: 'C', hero: true, plain: true, base: 'Barbarian', keep: ['1H_Axe', 'Barbarian_Round_Shield', 'Barbarian_Cape'], seed: 1, faces: 6500,
+    height: 2.4, z: -0.07, tone: 0.32, lift: 0.04, shoulder: 0, forearm: 0, hip: 0, neck: 1.33, cowl: 1.35, head: 1.15, cape: [0, 0, -0.1], legs: [0.5, 0.35],
+    words: 'He is a kind but stern old cleric. The whole head changes: no bear hat, a completely bald human head with fair skin, visible ears, bushy grey eyebrows, round dark eyes, a big nose and a full neat grey beard with a thick moustache. A blue tunic with white trim under a polished steel breastplate that has one simple golden sun on it, a brown leather strap across the chest, a golden holy medallion on a chain, small steel shoulder guards, a wide brown leather belt with a big round silver buckle and a small scroll case, brown leather bracers and gloves as round fists, a white cloth panel with a gold edge hanging in front below the belt, dark trousers and brown boots. No cape. Both arms are held perfectly level, straight out sideways, not drooping.',
+  },
+  bard: {
+    code: 'B', hero: true, plain: true, base: 'Mage', pose: 'Mage-bare', keep: ['1H_Wand', 'Spellbook_open', 'Mage_Cape'], seed: 1, faces: 6500,
+    height: 2.55, z: -0.06, tone: 0.32, lift: 0.04, shoulder: 0, forearm: 0, hip: 0, neck: 1.33, cowl: 1.35, head: 1.15, borrow: { '1H_Melee_Attack_Stab': 'Rogue_Hooded' }, legs: [0.42, 0.28],
+    words: 'She is a cheerful travelling bard. The whole head changes: a bright young woman\'s face with warm light brown skin, lively dark eyebrows, round dark eyes, a big happy smile, long dark brown hair tied in a thick braid that falls over one shoulder, and a soft sea blue beret tilted to one side with one big white feather. A fancy sea blue doublet with puffed shoulders and cream stripes, a white ruffled collar, gold buttons, a mustard yellow sash, a belt with a small wooden flute and rolled sheets of music, cream sleeves with blue cuffs, round bare fists, cream trousers and tall brown boots with turned-down tops. No cape. Both arms are held perfectly level, straight out sideways, not drooping.',
+  },
+  druid: {
+    code: 'D', hero: true, plain: true, base: 'Mage', pose: 'Mage-bare', keep: ['2H_Staff', 'Mage_Cape'], seed: 1, faces: 6500,
+    height: 2.45, z: -0.09, tone: 0.32, lift: 0.04, shoulder: 0, forearm: 0, hip: 0, neck: 1.33, cowl: 1.35, head: 1.15, legs: [0.42, 0.28],
+    words: 'She is a gentle druid of the deep forest. The whole head changes: a calm woman\'s face with natural warm tan human skin (not green), soft brown eyebrows, round dark eyes, a gentle smile, long thick auburn hair in two braids over the shoulders, and a wooden circlet of green leaves from which two small branching brown antlers rise. Moss green robes made of big layered leaf shapes, a short collar of green leaves on the shoulders, no cloak and nothing behind the back, a necklace with a wooden charm, a rope belt with herb bundles and a small red mushroom, brown bark-like bracers over green sleeves, round bare fists, and soft brown leather boots. No cape. Both arms are held perfectly level, straight out sideways, not drooping.',
   },
   tharok: {
     code: 'v', base: 'Barbarian', keep: ['2H_Axe'], seed: 2, faces: 6000,
@@ -248,6 +306,7 @@ function bonesFor(p, part, joints, boss) {
   if (boss.wings && isWing(part)) return { [mid[0] < 0 ? 'wing.r' : 'wing.l']: 1 };
   const small = part.hi[1] - part.lo[1] < 0.5 && part.hi[0] - part.lo[0] < 1;
   if (part.lo[1] > boss.neck || (part.lo[1] > boss.head && part.hi[1] > 1.6)) return { head: 1 }; // horns, eyes, ears, a nose ring
+  if (p[1] > (boss.brim ?? Infinity)) return { head: 1 };
   const q = small && Math.abs(mid[0]) > joints.elbow ? mid : p; // studs and bracers stay stiff
   const side = q[0] < 0 ? '.r' : '.l';
   const x = Math.abs(q[0]);
@@ -337,9 +396,30 @@ function toFloats(accessor) {
   accessor.setNormalized(false).setArray(out);
 }
 
+/** The pack figure's file: the ones no unit wears any more are kept in docs/boss-models/rigs/. */
+function rig(base) {
+  const kept = at(`docs/boss-models/rigs/${base}.glb`);
+  return (existsSync(kept) ? kept : at(`public/models/${base}.glb`)).pathname;
+}
+
+/** Copy `clip` from another pack figure with the same skeleton (`file`), joint by joint. */
+async function borrowClip(doc, clip, file, accessor) {
+  const from = (await io.read(rig(file))).getRoot().listAnimations().find((a) => a.getName() === clip);
+  const nodes = new Map(doc.getRoot().listNodes().map((n) => [n.getName(), n]));
+  const made = doc.createAnimation(clip);
+  for (const c of from.listChannels()) {
+    const node = nodes.get(c.getTargetNode().getName());
+    if (!node) continue;
+    const s = c.getSampler();
+    const copy = (a) => accessor(a.getType(), a.getArray().slice()).setNormalized(a.getNormalized());
+    const sampler = doc.createAnimationSampler().setInput(copy(s.getInput())).setOutput(copy(s.getOutput())).setInterpolation(s.getInterpolation());
+    made.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(node).setTargetPath(c.getTargetPath()).setSampler(sampler));
+  }
+}
+
 /** Put the raw mesh on the pack figure's skeleton and write it to public/models/bosses/ (a hero's to heroes/). */
 async function fit(name, boss) {
-  const doc = await io.read(at(`public/models/${boss.base}.glb`).pathname);
+  const doc = await io.read(rig(boss.base));
   const raw = await io.read(at(`.boss-models/${name}.glb`).pathname);
   const root = doc.getRoot();
   const nodes = new Map(root.listNodes().map((n) => [n.getName(), n]));
@@ -349,6 +429,7 @@ async function fit(name, boss) {
 
   // The clips the unit plays, and the joints moved out to the new body's.
   const wanted = new Set(Object.values({ ...DEFAULT_CLIPS, ...SPECS[boss.code].clips }));
+  for (const [clip, file] of Object.entries(boss.borrow ?? {})) await borrowClip(doc, clip, file, accessor);
   for (const a of root.listAnimations()) if (!wanted.has(a.getName().split('|').pop())) a.dispose();
   const moves = new Map();
   for (const [side, s] of boss.beast ? [] : [['l', 1], ['r', -1]]) {
@@ -380,6 +461,9 @@ async function fit(name, boss) {
   // The old body and the weapons it doesn't use.
   for (const n of nodes.values()) if (n.getMesh() && !boss.keep.includes(n.getName())) n.dispose();
 
+  const cape = boss.cape && [...nodes.values()].find((n) => /_Cape$/.test(n.getName()));
+  if (cape) cape.setTranslation(cape.getTranslation().map((v, k) => v + boss.cape[k]));
+
   // The new body, in the pack's units.
   const from = raw.getRoot().listMeshes()[0].listPrimitives()[0];
   const pos = from.getAttribute('POSITION');
@@ -390,6 +474,12 @@ async function fit(name, boss) {
     if (boss.beast) return [-p[2] * s, (p[1] - lo[1]) * s, (p[0] - (lo[0] + hi[0]) / 2) * s + boss.beast.z];
     return [(p[0] - (lo[0] + hi[0]) / 2) * s, (p[1] - lo[1]) * s, p[2] * s + boss.z];
   });
+  if (boss.tilt) {
+    for (const p of points) {
+      const r = Math.hypot(p[0], p[2]);
+      if (p[1] > 1.24 || (p[1] > 0.95 && p[2] < -0.22)) p[1] += boss.tilt * Math.max(0, -p[2]) * smooth(0.36, 0.5, r);
+    }
+  }
   const index = [...from.getIndices().getArray()];
   const parts = looseParts(points, index);
 
@@ -479,7 +569,7 @@ async function fit(name, boss) {
     return inBox(box) && pale(vs);
   };
   const turned = (n) => (boss.beast ? [-n[2], n[1], n[0]] : n);
-  const rig = nodes.get('Rig') ?? root.listScenes()[0];
+  const holder = nodes.get('Rig') ?? root.listScenes()[0];
   for (const [part, material, mine] of [['Body', hide, (vs) => !isEye(vs)], ...(boss.plain ? [] : [['Eyes', glow, isEye]])]) {
     const tris = [];
     for (let i = 0; i < index.length; i += 3) {
@@ -498,7 +588,7 @@ async function fit(name, boss) {
       .setAttribute('JOINTS_0', accessor('VEC4', Uint8Array.from(old.flatMap((v) => [...J.subarray(v * 4, v * 4 + 4)]))))
       .setAttribute('WEIGHTS_0', accessor('VEC4', pick(4, (v) => W.subarray(v * 4, v * 4 + 4))));
     const title = `${name[0].toUpperCase()}${name.slice(1)}_${part}`;
-    rig.addChild(doc.createNode(title).setMesh(doc.createMesh(title).addPrimitive(prim)).setSkin(skin));
+    holder.addChild(doc.createNode(title).setMesh(doc.createMesh(title).addPrimitive(prim)).setSkin(skin));
     console.log(`${title}: ${tris.length / 3} triangles`);
   }
 
@@ -540,7 +630,7 @@ for (const name of names) {
   mkdirSync(at('docs/boss-models/'), { recursive: true });
   mkdirSync(at('.boss-models/'), { recursive: true });
   if (args.includes('--paint') || !existsSync(picture)) {
-    const pose = readFileSync(at(`docs/boss-models/pose-${boss.base.split('/').pop()}.jpg`));
+    const pose = readFileSync(at(`docs/boss-models/pose-${boss.pose ?? boss.base.split('/').pop()}.jpg`));
     const made = await fal(PAINTER, {
       prompt: `${boss.beast ? BEAST : STYLE}\n${boss.words}`, seed: boss.seed, image_urls: [jpegUri(pose)], aspect_ratio: '1:1', resolution: '1K', output_format: 'png',
     });
