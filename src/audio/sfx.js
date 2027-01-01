@@ -65,7 +65,7 @@ function loadAcousticsOverride() {
 }
 
 /** Decode a recording: old Safari only takes callbacks. */
-const decode = (ctx, data) => new Promise((ok, no) => {
+export const decode = (ctx, data) => new Promise((ok, no) => {
   const p = ctx.decodeAudioData(data, ok, no);
   if (p?.then) p.then(ok, no);
 });
@@ -147,6 +147,7 @@ class Sfx {
       this.fx = stage('effects', this.bus);
       this.ambLevel = stage('effects', this.master);
       this.musicLevel = stage('music', this.bus);
+      this.scoreLevel = stage('music', this.master); // the recorded music brings its own room
       this.voiceLevel = stage('voices', this.bus);
 
       this.noiseBuf = this.makeNoise(2);
@@ -190,7 +191,7 @@ class Sfx {
   setLevel(kind, value) {
     this.levels[kind] = value;
     if (!this.ctx) return;
-    const nodes = { effects: [this.fx, this.ambLevel], music: [this.musicLevel], voices: [this.voiceLevel] }[kind];
+    const nodes = { effects: [this.fx, this.ambLevel], music: [this.musicLevel, this.scoreLevel], voices: [this.voiceLevel] }[kind];
     const t = this.ctx.currentTime;
     for (const n of nodes ?? []) {
       n.gain.cancelScheduledValues(t);

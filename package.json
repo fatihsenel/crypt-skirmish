@@ -29,6 +29,7 @@
     "battle-lines": "node scripts/battle-lines.mjs",
     "narrator": "node scripts/narrator.mjs",
     "sound-effects": "node scripts/sound-effects.mjs",
+    "music": "node scripts/music.mjs",
     "boss-models": "node scripts/boss-models.mjs",
     "scene-art": "node scripts/scene-art.mjs",
     "bestiary-plates": "node scripts/bestiary-plates.mjs",

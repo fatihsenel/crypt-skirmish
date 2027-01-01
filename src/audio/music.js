@@ -1,13 +1,18 @@
-// Procedural adaptive background music, built on Web Audio primitives (sfx.tone / sfx.noise)
-// and routed through biome-reactive room acoustics.
+// The adaptive background music. Each theme is a recording (scripts/music.mjs) in up to three
+// loops, explore, fight and boss, fetched when the theme first plays and crossfaded by the
+// fight's mood. Until they're in, for a theme with none or on a thrifty connection, a procedural
+// version plays instead, built on Web Audio primitives (sfx.tone / sfx.noise) and routed through
+// biome-reactive room acoustics.
 //
-// Features:
+// The procedural version has:
 // - 6 Per-Act Musical Themes (Campfire Hearth Lute & Harp, Crypt Catacombs, Sunken Cistern,
 //   Bone Ossuary, Sanctum Cathedral Vault, Frozen Deep) with distinct scales, BPMs, & timbres.
 // - 5 Dynamic Intensity Layers (explore, combat, tension, boss, surge) that crossfade smoothly.
 // - 6 Beat-Synced Cinematic Stingers (victory, defeat, phase2, duo, crit, stagger).
 
-import { sfx } from './sfx.js';
+import { sfx, decode } from './sfx.js';
+import { thrifty } from './samples.js';
+import score from './score.json' with { type: 'json' };
 
 const STORAGE_KEY = 'crypt-skirmish:music';
 const THEME_KEY = 'crypt-skirmish:music-theme';
@@ -106,6 +111,9 @@ export const STINGERS = [
   { id: 'stagger', label: '⚡ Stagger Break' },
 ];
 
+/** Seconds the recorded music steps back for the long stingers. */
+const STINGER_DUCK = { victory: 1.5, defeat: 2.2, phase2: 1, duo: 0.9 };
+
 /** Select the matching musical theme id for the current camp, room, or act. */
 export function themeForRoom({ campOpen = false, nodeId = '', act = 0, isBoss = false } = {}) {
   if (campOpen) return 'camp';
@@ -114,6 +122,24 @@ export function themeForRoom({ campOpen = false, nodeId = '', act = 0, isBoss = 
   if (['ossuary', 'catacombs', 'barrow'].includes(nodeId)) return 'ossuary';
   if (isBoss || ['vault', 'throne', 'sanctum', 'tomb', 'labyrinth'].includes(nodeId) || act === 2 || act === 4) return 'vault';
   return 'crypt';
+}
+
+/** The spare sound either side of a recorded loop (LEAD in scripts/music.mjs): a decoder's padding
+ *  only shifts where in the loop it starts, so the seam stays clean. */
+const LEAD = 0.25;
+const LEVEL = 0.5; // the recordings under the blows and the voices
+const PATIENCE = 5; // seconds of quiet a recording gets to arrive before the synth steps in
+const PART_OF = { off: null, calm: 'explore', explore: 'explore', combat: 'fight', tension: 'fight', boss: 'boss', surge: 'boss' };
+/** How loud the recording plays in a mood (1 if not here). */
+const SWELL = { calm: 0.8, tension: 1.15, surge: 1.12 };
+
+/** The recording for a theme in a mood, { id, seconds }, or null if it has none. */
+export function recordingFor(theme, mood, made = score) {
+  const part = PART_OF[mood];
+  const parts = made[theme];
+  if (!part || !parts) return null;
+  const has = parts[part] ? part : 'explore'; // the camp has the one
+  return parts[has] ? { id: `${theme}-${has}`, seconds: parts[has] } : null;
 }
 
 /** Target gain of each layer, per mood. */
@@ -170,6 +196,11 @@ class Music {
     this.next = 0;
     this.timer = null;
     this.volume = 0.55;
+    this.files = new Map(); // a recording's bytes by id, as a promise
+    this.decoded = new Map(); // and its sound, for the theme that's playing
+    this.deck = null; // the recording now playing: { id, seconds, gain, src, at, from }
+    this.left = new Map(); // where each quiet part was when it last stopped
+    this.waiting = null; // { id, since }: wanted and not in yet
   }
 
   /** Active theme object (user override takes precedence over room/act theme). */
@@ -204,7 +235,12 @@ class Music {
     const c = sfx.ctx;
     this.out = c.createGain();
     this.out.gain.value = 0.0001;
-    this.out.connect(sfx.musicLevel); // the music level, then the reverb; sfx.master handles muting
+    this.synth = c.createGain(); // silent while a recording plays
+    this.synth.gain.value = 0;
+    this.out.connect(this.synth).connect(sfx.musicLevel); // the music level, then the reverb; sfx.master handles muting
+    this.score = c.createGain();
+    this.score.gain.value = LEVEL;
+    this.score.connect(sfx.scoreLevel);
     this.layers = {};
     for (const name of ['explore', 'combat', 'tension', 'boss', 'surge']) {
       const g = c.createGain();
@@ -251,10 +287,120 @@ class Music {
     ramp(this.out.gain, this.enabled ? this.volume : 0);
     const mix = MIX[this.mood] ?? MIX.calm;
     for (const [name, g] of Object.entries(this.layers)) ramp(g.gain, mix[name]);
+    if (this.deck) ramp(this.deck.gain.gain, SWELL[this.mood] ?? 1);
+  }
+
+  // --- the recordings ---------------------------------------------------------
+  /** Fetch a recording's bytes, once; a failure is forgotten after a while, so it's tried again. */
+  fetchFile(id) {
+    if (!this.files.has(id)) {
+      const got = fetch(`${import.meta.env.BASE_URL}sounds/music/${id}.mp3`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))));
+      got.catch(() => setTimeout(() => this.files.delete(id), 20000));
+      this.files.set(id, got);
+    }
+    return this.files.get(id);
+  }
+
+  /** Get a recording ready to play, then fetch its theme's other parts for when the mood turns. */
+  async load(id) {
+    if (this.decoded.has(id)) return;
+    this.decoded.set(id, null); // on its way
+    try {
+      const bytes = await this.fetchFile(id);
+      const buffer = await decode(sfx.ctx, bytes.slice(0)); // decoding empties what it's given
+      if (this.decoded.has(id)) this.decoded.set(id, buffer);
+      const theme = id.split('-')[0];
+      for (const part of Object.keys(score[theme] ?? {})) this.fetchFile(`${theme}-${part}`).catch(() => {});
+    } catch {
+      setTimeout(() => this.decoded.delete(id), 20000); // no signal: the synth plays meanwhile
+    }
+  }
+
+  /** Play what the theme and mood call for: the recording, or the synth while there's none. */
+  tend() {
+    const on = this.enabled && !sfx.muted && sfx.levels.music > 0;
+    const want = on && !thrifty() ? recordingFor(this.activeTheme().id, this.mood) : null;
+    if (!want) {
+      this.waiting = null;
+      if (this.deck) this.stopDeck(on ? 1.5 : 0.4);
+      return this.setSynth(on);
+    }
+    if (this.deck?.id === want.id) {
+      this.waiting = null;
+      return this.setSynth(false);
+    }
+    const buffer = this.decoded.get(want.id);
+    if (buffer) {
+      this.waiting = null;
+      this.setSynth(false);
+      return this.playDeck(want, buffer);
+    }
+    this.load(want.id);
+    const now = sfx.ctx.currentTime;
+    if (this.waiting?.id !== want.id) this.waiting = { id: want.id, since: now };
+    // What's playing goes on meanwhile; from silence or for long, the synth fills in.
+    if (now - this.waiting.since > PATIENCE) {
+      if (this.deck) this.stopDeck(1.5);
+      this.setSynth(true);
+    }
+  }
+
+  setSynth(on) {
+    if (this.synthOn === on) return;
+    this.synthOn = on;
+    const t = sfx.ctx.currentTime;
+    this.synth.gain.cancelScheduledValues(t);
+    this.synth.gain.setTargetAtTime(on ? 1 : 0, t, 0.4);
+  }
+
+  playDeck({ id, seconds }, buffer) {
+    const c = sfx.ctx;
+    const t = c.currentTime;
+    const calmer = id.endsWith('-explore');
+    const sameTheme = this.deck?.id.split('-')[0] === id.split('-')[0];
+    this.stopDeck(calmer ? 3 : 0.7);
+    // The fight's drums come straight in, from the top; a quiet part picks up where it was.
+    const from = calmer ? this.left.get(id) ?? 0 : 0;
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    src.loopStart = LEAD;
+    src.loopEnd = LEAD + seconds;
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.setTargetAtTime(SWELL[this.mood] ?? 1, t, calmer ? 0.9 : 0.08);
+    src.connect(gain).connect(this.score);
+    src.start(t, LEAD + from);
+    this.deck = { id, seconds, gain, src, at: t, from };
+    // Another theme's sound is dropped (its bytes stay): a phone holds one theme's at a time.
+    if (!sameTheme) for (const old of this.decoded.keys()) if (old.split('-')[0] !== id.split('-')[0]) this.decoded.delete(old);
+  }
+
+  stopDeck(seconds) {
+    const d = this.deck;
+    if (!d) return;
+    const t = sfx.ctx.currentTime;
+    this.left.set(d.id, (d.from + t - d.at) % d.seconds);
+    d.gain.gain.cancelScheduledValues(t);
+    d.gain.gain.setTargetAtTime(0, t, seconds / 3);
+    d.src.stop(t + seconds * 2);
+    this.deck = null;
+  }
+
+  /** Step back for a moment, so a stinger in another key is heard over the recording. */
+  duck(seconds) {
+    if (!this.deck) return;
+    const g = this.score.gain;
+    const t = sfx.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(LEVEL * 0.3, t, 0.06);
+    g.setTargetAtTime(LEVEL, t + seconds, 0.5);
   }
 
   /** Is this layer loud enough to be worth scheduling notes for? */
   audible(name) {
+    if (!this.synthOn && this.synth.gain.value < 0.01) return false;
     return (this.enabled && (MIX[this.mood]?.[name] ?? 0) > 0) || this.layers[name].gain.value > 0.02;
   }
 
@@ -263,7 +409,8 @@ class Music {
     if (!sfx.ready || sfx.muted) return false;
     const now = sfx.ctx.currentTime;
     // Quantize tightly to the next beat step if within 130ms so stingers lock to the groove without lag.
-    const t = this.next > now && (this.next - now) <= 0.13 ? this.next : now + 0.015;
+    const t = !this.deck && this.next > now && (this.next - now) <= 0.13 ? this.next : now + 0.015;
+    if (STINGER_DUCK[kind]) this.duck(STINGER_DUCK[kind]);
     const out = sfx.musicLevel;
 
     if (kind === 'victory') {
@@ -335,6 +482,7 @@ class Music {
   }
 
   schedule() {
+    if (sfx.ready) this.tend();
     if (!sfx.ready || sfx.muted) {
       if (sfx.ctx) this.next = Math.max(this.next, sfx.ctx.currentTime + 0.05);
       return;
