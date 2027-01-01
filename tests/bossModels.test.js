@@ -12,7 +12,7 @@ const bosses = Object.entries(SPECS).filter(([, s]) => s.file.startsWith('bosses
 
 describe('the figures of our own (scripts/boss-models.mjs)', () => {
   it('are the bosses’ and the enemies’ that used to be recoloured', () => {
-    expect(bosses.map(([code]) => code).sort().join('')).toBe('abdghlquvwxz');
+    expect(bosses.map(([code]) => code).sort().join('')).toBe('EHYabdfghlpqtuvwxyz');
   });
 
   it.each(bosses)('%s has its clips, its weapon, its rig and the picture it was made from', (code, spec) => {

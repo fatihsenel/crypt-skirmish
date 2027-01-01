@@ -219,15 +219,18 @@ server on 5173.
   there (`softGround` in `render/soft.js`). A torch's flame is a camera-facing card drawn by `render/flame.js`
   (`flameMaterial`, patched in `addToCell` by `userData.flame`; `flameTime` from `board.tick`).
   Tharok (`v`), Nekhet (`l`), the gargoyle (`a`), Grukk (`b`), Varek (`w`), Ysolde (`q`), the goblin
-  (`g`), ghoul (`u`), ghast (`h`: the ghoul's, bigger), zombie (`d`), fallen knight (`x`) and basilisk
-  (`z`) are generated meshes in `public/models/bosses/`,
+  (`g`), ghoul (`u`), ghast (`h`: the ghoul's, bigger), zombie (`d`), fallen knight (`x`),
+  basilisk (`z`), mummy (`y`), wraith (`t`), shadow (`p`), hobgoblin (`H`), kobold (`Y`), cult fanatic
+  (`f`) and ice mephit (`E`) are generated meshes in `public/models/bosses/`,
   skinned by `scripts/boss-models.mjs` to a KayKit figure's rig (its `base`; the basilisk's `beast` is
   the Quaternius rat's), so they play the
   pack's clips and hold its weapons; the script widens joints in the clips' tracks and gives the
-  gargoyle `wing.l`/`wing.r` bones with a beat of their own. A clip added to `SPECS` for one of
+  gargoyle and the mephit `wing.l`/`wing.r` bones with a beat of their own. A clip added to `SPECS` for one of
   them needs the script run again (`tests/bossModels.test.js` checks).
   A model spec's `ghost` makes its materials `userData.ghostly` (`edge` the glow's colour),
-  patched by `ghostly` in `UnitView` (`render/ghostly.js`); a walking ghost leaves `ghostWisp`s. A felled figure falls with the killing blow
+  patched by `ghostly` in `UnitView` (`render/ghostly.js`); a walking ghost, or a solid figure
+  with `wisps` (a colour), leaves `ghostWisp`s, and `hover` holds one off the floor until it falls
+  (`GltfRig.float`). A felled figure falls with the killing blow
   (`impact` keeps `lastBlow`, `fallWith` in `die`; `getUp` brings it back to its base). A struck figure flashes and its rig freezes (`impact` in `unitView.js`,
   `GltfRig.freeze`); a slain monster burns away (`burnAway`, `render/dissolve.js` patched into
   its own materials, `edgeColor` picks the rim), so a figure's materials are cloned (`own`)

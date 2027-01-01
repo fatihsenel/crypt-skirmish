@@ -127,30 +127,27 @@ export const SPECS = {
     file: 'bosses/zombie', height: 1.32,
     clips: { melee: 'Unarmed_Melee_Attack_Punch_A', walk: 'Walking_D_Skeletons', idle: 'Unarmed_Idle' },
   },
-  // Rules 9: the cult fanatic, the hooded rogue in blood-red robes with a dagger in each hand.
+  // Rules 9: the cult fanatic, in blood-red robes with a dagger in each hand.
   f: {
-    file: 'Rogue_Hooded', height: 1.3, tint: 0xc0505a,
+    file: 'bosses/fanatic', height: 1.35,
     show: ['Knife', 'Knife_Offhand'],
     clips: { melee: 'Dualwield_Melee_Attack_Stab', javelin: 'Throw', cast: 'Spellcast_Raise' },
   },
-  // Rules 11: the shadow, Quaternius's ghost gone nearly black and thin as smoke; the
-  // hobgoblin, KayKit's knight lacquered rust-red; the kobold, the hooded rogue made small
-  // and scaled brown, with a knife and a sling.
+  // Rules 11: the shadow, solid dark with no legs (`wisps`: the trail it leaves, `hover`: how
+  // far off the floor it hangs); the hobgoblin with the knight's sword and shield; the kobold
+  // with the rogue's knife, and a sling.
   p: {
-    file: 'monsters/Ghost', height: 1.15, tint: 0x2a2438, ghost: 0.62, edge: 0x6a58a8,
-    clips: { ...QUATERNIUS, idle: 'Flying_Idle', walk: 'Fast_Flying', melee: 'Punch', arrow: 'Punch', javelin: 'Punch', hit: 'HitReact', die: 'Death', dead: 'Death' },
+    file: 'bosses/shadow', height: 1.25, wisps: 0x6a58a8, hover: 0.06,
+    clips: { melee: 'Unarmed_Melee_Attack_Punch_A', walk: 'Unarmed_Idle', idle: 'Unarmed_Idle' },
   },
   H: {
-    file: 'Knight', height: 1.22,
+    file: 'bosses/hobgoblin', height: 1.42, // to the top of his crest
     show: ['1H_Sword', 'Round_Shield'],
-    tint: 0xd06a48,
     clips: { melee: '1H_Melee_Attack_Slice_Diagonal' },
   },
   Y: {
-    file: 'Rogue_Hooded', height: 0.85, tint: 0xe0c4a8,
-    recolor: { hue: 26, sat: 0.9, light: 0.8 },
+    file: 'bosses/kobold', height: 0.88,
     show: ['Knife'],
-    ears: { mesh: 'Rogue_Head_Hooded', color: 0x9a6a3a },
     clips: { melee: '1H_Melee_Attack_Stab', javelin: 'Throw' },
   },
   // The ghast: a bigger ghoul with a corpse-violet skin.
@@ -190,17 +187,15 @@ export const SPECS = {
     file: 'bosses/ysolde', height: 1.65, tint: 0x8ea6c8, ghost: 0.85,
     clips: { melee: '1H_Melee_Attack_Stab', walk: 'Walking_D_Skeletons' },
   },
-  // Act four: mummies are the clawing skeleton in old linen; the wraith Quaternius's ghost,
-  // dark violet; the fallen knights a figure of their own with
-  // the knight's sword and shield; Nekhet his own model
-  // on the skeleton mage's rig (scripts/boss-models.mjs).
+  // Act four: the mummies, the wraith (it hangs in the air, like the shadow), the fallen
+  // knights with the knight's sword and shield, and Nekhet on the skeleton mage's rig.
   y: {
-    file: 'Skeleton_Minion', height: 1.3, tint: 0xd8c8a0,
+    file: 'bosses/mummy', height: 1.35,
     clips: { melee: 'Unarmed_Melee_Attack_Punch_A', walk: 'Walking_D_Skeletons', idle: 'Unarmed_Idle' },
   },
   t: {
-    file: 'monsters/Ghost', height: 1.3, tint: 0x6a5090, ghost: 0.82,
-    clips: { ...QUATERNIUS, idle: 'Flying_Idle', walk: 'Fast_Flying', melee: 'Punch', arrow: 'Punch', javelin: 'Punch', hit: 'HitReact', die: 'Death', dead: 'Death' },
+    file: 'bosses/wraith', height: 1.5, wisps: 0x7a5ab0, hover: 0.12,
+    clips: { melee: 'Unarmed_Melee_Attack_Punch_A', walk: 'Walking_D_Skeletons', idle: 'Unarmed_Idle' },
   },
   x: {
     file: 'bosses/fallen', height: 1.45,
@@ -224,12 +219,12 @@ export const SPECS = {
     show: ['2H_Axe'],
     clips: { melee: '1H_Melee_Attack_Chop' },
   },
-  // Act six: the ice mephit is Quaternius's ghost, small, frost blue and half see-through. The
-  // winter wolf (O) and the white dragons (G, V) are his wolf and dragon (Animated Animals),
+  // Act six: the ice mephit flies on wing bones of its own (tinted down: the snow's light
+  // washes it out). The winter wolf (O) and the white dragons (G, V) are Quaternius's wolf and dragon (Animated Animals),
   // painted by material name: frost-white fur, ice-blue scales.
   E: {
-    file: 'monsters/Ghost', height: 0.85, tint: 0xbfe8ff, ghost: 0.78, edge: 0x9fe4ff,
-    clips: { ...QUATERNIUS, idle: 'Flying_Idle', walk: 'Fast_Flying', melee: 'Punch', arrow: 'Punch', javelin: 'Punch', hit: 'HitReact', die: 'Death', dead: 'Death' },
+    file: 'bosses/mephit', height: 0.95, tint: 0x80a8cc, hover: 0.22,
+    clips: { melee: 'Unarmed_Melee_Attack_Punch_A', walk: 'Unarmed_Idle', idle: 'Unarmed_Idle' },
   },
   O: {
     file: 'monsters/Wolf', height: 0.85, quadruped: true,

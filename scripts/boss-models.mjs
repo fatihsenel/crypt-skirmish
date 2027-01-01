@@ -41,9 +41,11 @@ const BEAST = 'Turn this low-poly 3D game creature into a different one, in exac
  * cuff: how far up the arm the sleeve already moves with the hand.
  * legs: the heights the legs start to move at and move fully from (lower under a kilt, below the floor for a gown).
  * eyes: [lowest y, highest y, least z, |x| up to] of what glows, and its colour: loose parts, or
- * with `painted` the pale triangles there. lift: how much the map's darks are raised.
+ * with `painted` the pale triangles there, or with `like` only what has that colour (by a mask of its own).
+ * tail: what's this far behind it, below the chest, swings with the hips. lift: how much the map's darks are raised.
+ * drop: loose parts that end below this height are left out (feet under a cloak).
  * beast: made from a side view onto the rat's skeleton, this long and moved this far forward.
- * wings: loose parts behind the back, made `size` as big about `at`, which get bones and a beat.
+ * wings: loose parts behind the back, made `size` as big about `at`, which get bones and a beat (`flies`: a steady one, at rest too).
  */
 const BOSSES = {
   tharok: {
@@ -106,6 +108,49 @@ const BOSSES = {
     height: 2.55, z: -0.05, shoulder: 0.03, forearm: -0.04, hip: 0, neck: 1.3, cowl: 1.32, head: 1.15, legs: [0.5, 0.35], lift: 0.08,
     eyes: { box: [1.6, 1.95, 0.1, 0.3], color: [1, 0.25, 0.12] },
     words: 'He is a fallen knight, a cursed suit of black armour with nobody inside. The whole head changes: a closed black iron great helm with a narrow dark visor slit in which two small red eyes glow, a dented cheek, a broken crest, and no face visible. Heavy black iron plate armour with dull bronze edges, scratches and dents, big angular pauldrons, a torn dark crimson surcoat with a faded split crest on the chest hanging down in front below the belt, a rusted chain across the chest, black iron gauntlets as round fists, and pointed black iron boots.',
+  },
+  mummy: {
+    code: 'y', base: 'Skeleton_Minion', keep: [], seed: 1, faces: 5500,
+    height: 2.27, z: 0.02, shoulder: 0.03, forearm: 0, hip: 0, neck: 1.34, jaw: 0.28,
+    eyes: { box: [1.55, 1.95, 0.1, 0.3], color: [0.45, 1, 0.55] },
+    words: 'It is a mummy, a nameless tomb guard. The whole head changes: a round head completely wrapped in dirty old linen bandages that cross over the face, with one dark gap between two wraps where two small round glowing green eyes look out, no mouth, no crown, no gold, no headdress. The broad heavy body, arms, round fists, legs and feet are all wrapped in thick uneven layers of dirty tan and brown-stained linen bandages, some wraps loose with short torn ends hanging from the forearms and the waist, and one gap on the chest that shows dark dried ribs. A plain frayed rope round the waist with a small cracked blue clay amulet.',
+  },
+  hobgoblin: {
+    code: 'H', base: 'Knight', keep: ['1H_Sword', 'Round_Shield'], seed: 1, faces: 6000,
+    height: 2.62, z: -0.24, shoulder: 0.03, forearm: -0.03, hip: 0, neck: 1.33, head: 1.2, legs: [0.5, 0.35],
+    eyes: { box: [1.48, 1.68, 0.1, 0.32], like: [235, 190, 30], color: [1, 0.7, 0.15] },
+    words: 'He is a hobgoblin soldier, a disciplined sellsword. The whole head changes: a stern red-orange skinned hobgoblin face with a flat broad nose, heavy dark brow, small glowing yellow eyes, two short tusks in the lower jaw and long pointed ears that stick out sideways, under an open-faced polished iron helmet with cheek guards and a stiff upright crest of black horsehair. Neat lacquered banded armour of dark red plates with iron rims, square layered shoulder guards, a black sash tied round the waist, a short skirt of hanging dark red armour plates, iron bracers, round red-orange fists, and black boots with iron shin guards.',
+  },
+  kobold: {
+    code: 'Y', base: 'Rogue_Hooded', keep: ['Knife'], seed: 1, faces: 5000,
+    height: 2.27, z: -0.22, shoulder: 0, forearm: 0, hip: 0, neck: 1.33, cowl: 1.35, head: 1.1, jaw: 0.3, tail: -0.24, legs: [0.42, 0.28],
+    eyes: { box: [1.65, 2.1, -0.12, 0.4], wide: 0.35, color: [0.8, 0.55, 0.1] },
+    words: 'It is a kobold, a small scrawny dragon-like lizard creature. The whole head changes: no hood, a big lizard head with a short blunt dragon snout, rusty orange-brown scales, a cream coloured lower jaw with small teeth, two big round amber eyes, two short straight backward-pointing cream horns and no ears. Thin body with rusty orange-brown scales and a cream scaly belly, a crude leather harness with a strap across the chest, a pouch of sling stones, a ragged mustard yellow loincloth, thin scaly arms with round scaly fists, short scaly legs and clawed lizard feet, and a short thick pointed tail.',
+  },
+  fanatic: {
+    code: 'f', base: 'Rogue_Hooded', keep: ['Knife', 'Knife_Offhand'], seed: 1, faces: 5500,
+    height: 2.25, z: -0.07, shoulder: 0, forearm: 0, hip: 0, neck: 1.33, cowl: 1.35, legs: [0.45, -0.35],
+    eyes: { box: [1.45, 1.75, 0.1, 0.3], like: [225, 25, 20], color: [1, 0.35, 0.2] },
+    words: 'He is a cult fanatic, a mad priest of the dead. The whole head changes: a tall pointed blood-red hood, and under it a smooth bone-white skull mask that covers the whole face, with two small glowing red eyes in its dark eye holes and a black rune painted on its forehead. A long heavy blood-red robe with black trim and ragged hem that falls straight to the floor and hides both feet, a black stole with bone-white runes hanging down the front, a thick rope belt with two small bones and a little black book, a necklace of finger bones, red sleeves that end in black wrapped cuffs, and round pale fists.',
+  },
+  shadow: {
+    code: 'p', base: 'Skeleton_Minion', keep: [], seed: 1, faces: 5000,
+    height: 2.5, z: -0.1, shoulder: 0, forearm: 0.04, hip: 0, neck: 1.34, cowl: 1.4, legs: [-2, -3],
+    eyes: { box: [1.4, 1.75, 0.05, 0.35], like: [235, 215, 250], color: [0.75, 0.6, 1] },
+    words: 'It is a shadow, a living silhouette of darkness with no clothes and no armour. The whole head changes: a smooth featureless dark head stretched up into two or three flickering pointed wisps like a dark flame, with no mouth and only two narrow slanted glowing pale violet eyes. The thin body, the arms and the hands are solid very dark indigo shadow with jagged torn edges, long thin arms that end in big hooked claws, a hollow narrow waist. There are no legs and no feet: below the waist the body tapers into ragged twisting tails of dark indigo smoke that reach down to the floor.',
+  },
+  wraith: {
+    code: 't', base: 'Skeleton_Minion', keep: [], seed: 2, faces: 6000,
+    height: 2.46, z: -0.22, shoulder: 0, forearm: 0, hip: 0, cuff: 0.14, neck: 1.38, cowl: 1.4, legs: [-2, -3], drop: 0.45,
+    eyes: { box: [1.45, 2.0, -0.05, 0.3], color: [0.55, 1, 0.75] },
+    words: 'It is a wraith, a lord of the restless dead. The whole head changes: a deep wide tattered dark violet hood, and inside it a gaunt pale grey skull face half in darkness with two glowing pale green eyes, and a thin broken iron crown worn over the hood. A heavy long tattered dark violet and black burial cloak with torn ragged edges, a collar of dark iron shoulder plates, a rusted chain with a big old lock hanging across the chest, wide torn sleeves, and pale grey bony hands as solid round closed fists. Both arms are held perfectly level, straight out sideways, not drooping. There are no legs and no feet: the cloak falls to the floor and ends in long ragged torn strips.',
+  },
+  mephit: {
+    code: 'E', base: 'Skeleton_Minion', keep: [], seed: 1, faces: 5500,
+    height: 2.53, z: -0.35, shoulder: 0.05, forearm: 0, hip: 0, neck: 1.34, jaw: 0.3, head: 1.3,
+    eyes: { box: [1.45, 1.85, 0.1, 0.36], like: [10, 225, 235], color: [0.5, 0.95, 1] },
+    wings: { size: 0.8, at: [0.12, 1.25, -0.28], flies: true },
+    words: 'It is an ice mephit, a small spiteful imp made of ice. The whole head changes: a big mischievous pale blue imp head with a long sharp icicle nose, a wide grin with jagged icy teeth, big glowing cyan eyes, long pointed ears, and a crown of sharp upright clear blue ice crystals growing from the top of the head. A small round-bellied body of faceted pale blue ice with a frosty white belly, white frost and little icicles hanging from the arms, big icy claws on round fists, short legs with clawed feet. Two small jagged bat wings of thin blue ice rise from the back, half folded, standing up and out behind the shoulders and above the arms, clearly separate from the arms, with darker blue ice wing fingers.',
   },
   basilisk: {
     code: 'z', base: 'monsters/Rat', keep: [], seed: 1, faces: 5500,
@@ -178,8 +223,9 @@ const isWing = (part) => part.lo[2] < -0.6 && part.hi[1] > 1.8;
  * How far the wings beat (radians, up) at `t` (0..1) of a clip: slowly at rest, twice a stride,
  * down with a blow, and folded low as it dies.
  */
-function beat(clip, t) {
+function beat(clip, t, { flies, long }) {
   const wave = (n) => Math.sin(t * n * 2 * Math.PI);
+  if (flies && /Idle|Walking/.test(clip)) return 0.15 + 0.4 * wave(Math.round(long * 2));
   if (/Death_A_Pose/.test(clip)) return -0.7;
   if (/Death/.test(clip)) return 0.5 * smooth(0, 0.2, t) - 1.2 * smooth(0.2, 0.7, t);
   if (/Idle/.test(clip)) return 0.07 * wave(1);
@@ -225,7 +271,8 @@ function bonesFor(p, part, joints, boss) {
   // A belt or a loincloth hangs from the hips; a leg only takes the body's own skin.
   const cloth = part.hi[1] - part.lo[1] < 0.6 && part.hi[1] > 0.5;
   const [top, full] = boss.legs ?? [0.6, 0.42];
-  const leg = cloth ? 0 : smooth(top, full, y) * smooth(0.0, 0.05, x);
+  const tail = boss.tail != null && y < 1 ? smooth(boss.tail, boss.tail - 0.2, p[2]) : 0;
+  const leg = cloth ? 0 : smooth(top, full, y) * smooth(0.0, 0.05, x) * (1 - tail);
   const shin = smooth(0.35, 0.24, y);
   const foot = smooth(0.17, 0.1, y);
   add(`upperleg${side}`, rest * leg * (1 - shin));
@@ -354,10 +401,10 @@ async function fit(name, boss) {
       for (const a of root.listAnimations()) {
         const clip = a.getName().split('|').pop();
         const long = Math.max(...a.listSamplers().map((c) => c.getInput().getMax([])[0]));
-        const steps = 24;
+        const steps = boss.wings.flies ? Math.max(24, Math.round(long * 16)) : 24;
         const times = Float32Array.from({ length: steps + 1 }, (_, i) => (i / steps) * long);
         const turns = Float32Array.from([...times.keys()].flatMap((i) => {
-          const half = (s * beat(clip, i / steps)) / 2;
+          const half = (s * beat(clip, i / steps, { flies: boss.wings.flies, long })) / 2;
           return [0, 0, Math.sin(half), Math.cos(half)];
         }));
         const sampler = doc.createAnimationSampler().setInput(accessor('SCALAR', times)).setOutput(accessor('VEC4', turns));
@@ -386,6 +433,15 @@ async function fit(name, boss) {
   const art = raw.getRoot().listTextures()[0].getImage();
   // Its lights are brought down (ivory to a mid tan): the game's lamps and glow burn out a pale map.
   const { data, info } = await sharp(Buffer.from(art)).resize(1024, 1024).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let mask = null;
+  if (boss.eyes.like) { // white where the map has the eyes' colour
+    mask = Buffer.alloc(data.length);
+    for (let i = 0; i < data.length; i += 3) {
+      const off = Math.hypot(...boss.eyes.like.map((c, k) => data[i + k] - c));
+      mask.fill(Math.round(255 * smooth(95, 60, off)), i, i + 3);
+    }
+    mask = await sharp(mask, { raw: info }).resize(512, 512).jpeg({ quality: 85 }).toBuffer();
+  }
   for (let i = 0; i < data.length; i++) {
     const v = data[i] / 255;
     data[i] = 255 * ((boss.lift ?? 0) * (1 - v) + v * (1 - 0.4 * v));
@@ -393,8 +449,8 @@ async function fit(name, boss) {
   const small = await sharp(data, { raw: info }).jpeg({ quality: 88, chromaSubsampling: '4:4:4' }).toBuffer();
   const map = doc.createTexture(name).setImage(small).setMimeType('image/jpeg');
   const hide = doc.createMaterial(name).setBaseColorTexture(map).setMetallicFactor(0).setRoughnessFactor(0.85);
-  const glow = doc.createMaterial('Glow').setBaseColorTexture(map).setMetallicFactor(0).setRoughnessFactor(0.5)
-    .setEmissiveFactor(boss.eyes.color).setEmissiveTexture(map);
+  const glow = doc.createMaterial('Glow').setBaseColorTexture(map).setMetallicFactor(0).setRoughnessFactor(mask ? 0.85 : 0.5)
+    .setEmissiveFactor(boss.eyes.color).setEmissiveTexture(mask ? doc.createTexture(`${name}-eyes`).setImage(mask).setMimeType('image/jpeg') : map);
 
   const [y0, y1, z0, x1] = boss.eyes.box;
   const inBox = ({ lo: a, hi: b }) => a[1] > y0 && b[1] < y1 && a[2] > z0 && Math.max(-a[0], b[0]) < x1 && b[0] - a[0] < (boss.eyes.wide ?? 0.25);
@@ -405,6 +461,10 @@ async function fit(name, boss) {
     return data[(w * 1024 + u) * 3] > 142;
   };
   const isEye = (vs) => {
+    if (boss.eyes.like) { // round its middle: the mask finds the eye itself
+      const [x, y, z] = [0, 1, 2].map((k) => (points[vs[0]][k] + points[vs[1]][k] + points[vs[2]][k]) / 3);
+      return y > y0 && y < y1 && z > z0 && Math.abs(x) < x1;
+    }
     if (!boss.eyes.painted) return inBox(parts[vs[0]]);
     const box = { lo: [0, 1, 2].map((k) => Math.min(...vs.map((v) => points[v][k]))), hi: [0, 1, 2].map((k) => Math.max(...vs.map((v) => points[v][k]))) };
     return inBox(box) && pale(vs);
@@ -415,7 +475,7 @@ async function fit(name, boss) {
     const tris = [];
     for (let i = 0; i < index.length; i += 3) {
       const vs = index.slice(i, i + 3);
-      if (mine(vs)) tris.push(...vs);
+      if (mine(vs) && parts[vs[0]].hi[1] > (boss.drop ?? 0)) tris.push(...vs);
     }
     if (!tris.length) throw new Error(`no ${part} found`);
     const old = [...new Set(tris)];
