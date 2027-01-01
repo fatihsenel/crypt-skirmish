@@ -11,7 +11,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { SPECS, DEFAULT_CLIPS } from './modelSpecs.js';
-import { playback, keepAwake } from './tween.js';
+import { calm, playback, keepAwake } from './tween.js';
 
 const BASE = `${import.meta.env.BASE_URL}models/`;
 
@@ -54,35 +54,6 @@ function skeletonBlade() {
   grip.position.y = 0;
   g.add(blade, guard, grip);
   return g;
-}
-
-/**
- * Long pointed ears poking out of the sides of the head (the goblins wear the rogue's hood).
- * Built in the unscaled model's space around the head mesh, then handed to the head bone so
- * they follow every nod and swing.
- */
-function addEars(scene, { mesh, color }) {
-  const head = scene.getObjectByName('head');
-  const skull = scene.getObjectByName(mesh);
-  if (!head || !skull) return;
-  const box = new THREE.Box3().setFromObject(skull);
-  const size = box.getSize(new THREE.Vector3());
-  const mid = box.getCenter(new THREE.Vector3());
-  const skin = new THREE.MeshStandardMaterial({ color, roughness: 0.8, flatShading: true });
-  const len = size.x * 0.65;
-  for (const side of [-1, 1]) {
-    // A flattened four-sided cone, tip outward and a little up and back.
-    const geo = new THREE.ConeGeometry(size.y * 0.13, len, 4);
-    geo.translate(0, len / 2, 0);
-    geo.scale(1, 1, 0.45);
-    const ear = new THREE.Mesh(geo, skin);
-    ear.castShadow = true;
-    ear.position.set(mid.x + side * size.x * 0.4, mid.y - size.y * 0.08, mid.z - size.z * 0.05);
-    ear.rotation.set(-0.25, 0, -side * (Math.PI / 2 - 0.45));
-    scene.add(ear);
-    ear.updateMatrixWorld(true);
-    head.attach(ear);
-  }
 }
 
 const recolored = new Map(); // atlas uuid + recipe -> texture
@@ -173,8 +144,10 @@ export function buildGltfModel(unit) {
     if (spec.tint) o.material.color.multiply(new THREE.Color(spec.tint));
     if (spec.ghost) { // see-through and faintly glowing (specters, the banshee)
       Object.assign(o.material, { transparent: true, opacity: spec.ghost, depthWrite: false });
-      o.material.emissive?.set(spec.tint ?? 0xffffff);
-      if (o.material.emissive) o.material.emissiveIntensity = 0.35;
+      if (o.material.emissive && o.material.name !== 'Glow') { // its eyes keep their own
+        o.material.emissive.set(spec.tint ?? 0);
+        o.material.emissiveIntensity = 0.35;
+      }
       o.material.userData.ghostly = { color: spec.edge ?? spec.tint ?? 0xffffff }; // ghostly.js, on the figure's own copy
     }
     if (spec.recolor && o.material.map) o.material.map = recolorMap(o.material.map, spec.recolor);
@@ -198,7 +171,6 @@ export function buildGltfModel(unit) {
   scene.traverse((o) => {
     if (o.isMesh && !o.parent?.name.startsWith('handslot')) box.expandByObject(o);
   });
-  if (spec.ears) addEars(scene, spec.ears);
   const s = spec.height / (box.max.y - box.min.y);
   scene.scale.setScalar(s);
   scene.position.y = -box.min.y * s;
@@ -206,8 +178,9 @@ export function buildGltfModel(unit) {
   const root = new THREE.Group();
   root.add(scene);
   const rig = new GltfRig(scene, src.animations, { ...DEFAULT_CLIPS, ...spec.clips }, { ranged, melee });
+  if (spec.hover) rig.float(scene, spec.hover);
   rig.blade = spec.quadruped ? null : bladeOf(scene, melee);
-  return { root, height: spec.height, gltf: rig, flare, dieAxis: spec.quadruped ? 'z' : undefined, ghost: spec.ghost ? (spec.edge ?? spec.tint ?? 0xffffff) : null };
+  return { root, height: spec.height + (spec.hover ?? 0), gltf: rig, flare, dieAxis: spec.quadruped ? 'z' : undefined, ghost: spec.ghost ? (spec.edge ?? spec.tint ?? 0xffffff) : spec.wisps ?? null };
 }
 
 /** Plays clips on one figure: a looping base (idle / walk) and one-shot actions on top. */
@@ -233,6 +206,19 @@ export class GltfRig {
     return clip ? this.mixer.clipAction(clip) : null;
   }
 
+  /** Keep the figure `lift` off the floor, bobbing a little, until it falls. */
+  float(scene, lift) {
+    this.hover = { scene, lift, floor: scene.position.y, up: 1, t: Math.random() * 6 };
+    scene.position.y += lift;
+  }
+
+  bob(dt) {
+    const h = this.hover;
+    h.t += dt;
+    h.up += ((this.holdLast ? 0 : 1) - h.up) * Math.min(1, dt * 5);
+    h.scene.position.y = h.floor + h.up * h.lift * (calm() ? 1 : 1 + 0.25 * Math.sin(h.t * 2.2));
+  }
+
   /** Keep the looping base in step with walking / standing. */
   update(dt, walking) {
     if (!this.oneShot && !this.holdLast) {
@@ -247,6 +233,7 @@ export class GltfRig {
     if (this.held) return; // paralysed or stone: the pose stays
     if (performance.now() < this.frozenUntil) return; // a hit-stop
     this.mixer.update(dt * playback.rate); // sped up with monster turns
+    if (this.hover) this.bob(dt * playback.rate);
   }
 
   /** Hold the pose for `ms` (a hit-stop as a blow lands). */
@@ -294,6 +281,7 @@ export class GltfRig {
     this.oneShot = a;
     this.holdLast = true;
     this.mixer.update(0);
+    if (this.hover) { this.hover.up = 0; this.bob(0); }
   }
 
   /** Swap the melee weapons for the ranged ones while shooting. */

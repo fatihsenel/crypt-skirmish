@@ -4,7 +4,7 @@ Turn-based, isometric dungeon tactics in the browser, built with three.js and SR
 
 **Play it: https://fatihsenel.github.io/crypt-skirmish/**
 
-![The party fighting a mummy, a wraith and skeletons in the Sunken Halls](docs/screenshots/battle.jpg)
+![The party fighting a mummy, a wraith, a cult fanatic and skeletons in the Sunken Halls](docs/screenshots/battle.jpg)
 
 | | |
 | --- | --- |
@@ -608,9 +608,9 @@ starts; the mephit's only on a 6). A breath can bring a cracked ceiling down.
   the party. Torch flames are licking tongues of fire with a white-hot heart; torches flicker and sway and throw embers and dust into their light, walls
   darken where they meet the floor, flags and walls are worn stone with pits that catch the
   light, the floor by a torch or brazier throws a warm glow back onto the walls and figures (a
-  pool a cool one), a struck figure flashes white and freezes for a blink, specters, wraiths, the
-  banshee and shadows are thin in the middle with a glowing outline and leave a faint trail as
-  they move, a felled figure turns
+  pool a cool one), a struck figure flashes white and freezes for a blink, specters and the
+  banshee are thin in the middle with a glowing outline, wraiths, shadows and ice mephits hang
+  in the air, all but the mephits leaving a faint trail as they move, a felled figure turns
   to its killer, goes over backwards and slides on with the blow, and
   a slain monster burns away (in embers, an undead pale blue, an ooze green), leaving blood,
   bone dust or a puddle behind. Fire leaves soot, a Fireball a molten ring that cools from orange
@@ -1398,7 +1398,7 @@ an open title offers it.
   and so are the speech bubbles', monsters' too (`npm run battle-lines`), the camp's narrator
   (`npm run narrator`), and the sounds of blows, spells and some monsters (`npm run sound-effects`).
 - **Tharok, Nekhet, Grukk, Varek, Ysolde, the gargoyles, goblins, ghouls, ghasts, zombies, fallen
-  knights and basilisk:** AI-generated with Google's Nano Banana 2 and Meshy through fal.ai
+  knights, basilisk, mummies, wraiths, shadows, hobgoblins, kobolds, cult fanatics and ice mephits:** AI-generated with Google's Nano Banana 2 and Meshy through fal.ai
   (`npm run boss-models`), on KayKit's (the basilisk Quaternius's) skeletons and animations.
 - **Camp scene and ending pictures:** AI-generated with Google's Nano Banana 2 through fal.ai
   (`npm run scene-art`).
