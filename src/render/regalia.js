@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { calm } from './tween.js';
+import { SPECS } from './modelSpecs.js';
 import { ITEMS } from '../game/items.js';
 import { loadCosmetics, CLOAK_PALETTES } from '../game/cosmetics.js';
 
@@ -108,12 +109,14 @@ export function regalia(fig, unit, { gem = 0.06 } = {}) {
       o.material.color.copy(o.userData.capeBase).lerp(new THREE.Color(dye), cloakHex ? 0.68 : 0.55);
     });
     const clasp = new THREE.Group();
+    const own = SPECS[unit.code]?.clasp; // a figure of our own says where, and wears a smaller one
+    const size = own ? gem * 0.7 : gem;
     const gold = new THREE.MeshStandardMaterial({ color: 0xe0b44a, metalness: 0.85, roughness: 0.3, emissive: 0x3a2506 });
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(gem * 1.05, gem * 1.05, gem * 0.4, 16).rotateX(Math.PI / 2), gold);
-    const stone = new THREE.Mesh(new THREE.SphereGeometry(gem * 0.5, 10, 6), new THREE.MeshStandardMaterial({ color: dye, emissive: dye, emissiveIntensity: 0.35, roughness: 0.25 }));
-    stone.position.z = gem * 0.22;
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(size * 1.05, size * 1.05, size * 0.4, 16).rotateX(Math.PI / 2), gold);
+    const stone = new THREE.Mesh(new THREE.SphereGeometry(size * 0.5, 10, 6), new THREE.MeshStandardMaterial({ color: dye, emissive: dye, emissiveIntensity: 0.35, roughness: 0.25 }));
+    stone.position.z = size * 0.22;
     clasp.add(disc, stone);
-    clasp.position.set(...SPOT.clasp);
+    clasp.position.set(...(own ?? SPOT.clasp));
     parts.clasp = hang(chest, clasp);
   }
 

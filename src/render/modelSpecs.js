@@ -18,89 +18,95 @@ const DRAGON = {
 };
 
 export const SPECS = {
+  // The files in heroes/ are figures of our own on the pack's rigs, like the ones in bosses/ below.
   F: {
-    file: 'Knight', height: 1.35,
+    file: 'heroes/fighter', height: 1.46, // to the top of his plume
+    clasp: [-0.24, 0.2, 0.27], // where the cape's clasp sits, beside the tower on his chest (render/regalia.js)
     show: ['1H_Sword', 'Round_Shield'],
     clips: { melee: '1H_Melee_Attack_Slice_Diagonal' },
   },
-  // The Paladin: the same knight in white and gold, with the crested shield.
+  // The Paladin: white and gold, with the crested shield.
   P: {
-    file: 'Knight', height: 1.35,
+    file: 'heroes/paladin', height: 1.41,
+    clasp: [-0.24, 0.22, 0.36],
     show: ['1H_Sword', 'Badge_Shield'],
     tint: 0xffe6a8,
     clips: { melee: '1H_Melee_Attack_Slice_Diagonal' },
   },
   W: {
-    file: 'Mage', height: 1.35,
+    file: 'heroes/wizard', height: 1.27,
+    clasp: [-0.2, 0.03, 0.27],
     show: ['2H_Staff'],
     clips: { melee: '2H_Melee_Attack_Stab' },
   },
-  // The Warlock: Ilsa's mage robes dyed a deep infernal red.
+  // `tint` and `recolor` on a hero's own figure dye only the pack's pieces (the cape, a book).
   K: {
-    file: 'Mage', height: 1.35,
+    file: 'heroes/warlock', height: 1.3,
+    clasp: [-0.2, 0.15, 0.25],
     show: ['2H_Staff'],
     recolor: { hue: 352, sat: 1.7, light: 0.9, from: [190, 320] },
     clips: { melee: '2H_Melee_Attack_Stab' },
   },
   R: {
-    file: 'Rogue_Hooded', height: 1.28,
+    file: 'heroes/rogue', height: 1.23,
+    clasp: [-0.22, 0.2, 0.24],
     show: ['Knife', 'Knife_Offhand'],
     ranged: ['1H_Crossbow'], // swapped in for a shot
     clips: { melee: 'Dualwield_Melee_Attack_Stab', arrow: '1H_Ranged_Shoot' },
   },
-  // The Ranger: the hooded rogue with its green cloth dyed a weathered brown (so it reads as
-  // neither Wren nor a goblin), blade in hand and the big crossbow swapped in to shoot (the
-  // pack has no bow; the rules call it a longbow).
+  // The Ranger: blade in hand and the big crossbow swapped in to shoot (the pack has no bow; the
+  // rules call it a longbow).
   A: {
-    file: 'Rogue_Hooded', height: 1.3,
+    file: 'heroes/ranger', height: 1.38, // to the tip of his feather
+    clasp: [-0.24, 0.18, 0.25],
     show: ['Knife'],
     ranged: ['2H_Crossbow'],
     recolor: { hue: 30, sat: 0.55, light: 0.75 },
     clips: { melee: '1H_Melee_Attack_Stab', arrow: '1H_Ranged_Shoot' },
   },
   C: {
-    file: 'Barbarian', height: 1.35,
+    file: 'heroes/cleric', height: 1.33,
+    clasp: [-0.24, 0.22, 0.2],
     show: ['1H_Axe', 'Barbarian_Round_Shield'],
-    hide: ['Barbarian_Hat'],
-    tint: 0xfff3dc,
     clips: { melee: '1H_Melee_Attack_Chop' },
   },
-  // The Bard: the mage without her hat, robes dyed a sea blue, a wand and an open book of songs.
+  // The Bard: a wand and an open book of songs.
   B: {
-    file: 'Mage', height: 1.33,
+    file: 'heroes/bard', height: 1.34, // to the tip of her feather
+    clasp: [0.2, 0.15, 0.27],
     show: ['1H_Wand', 'Spellbook_open'],
-    hide: ['Mage_Hat'],
     recolor: { hue: 205, sat: 1.3, light: 0.95, from: [190, 350] },
     clips: { melee: '1H_Melee_Attack_Stab' },
   },
-  // The Barbarian: the horned barbarian as the pack made him, with the great axe and a
-  // handaxe swapped in to throw.
+  // The Barbarian: the great axe, and a handaxe swapped in to throw.
   Z: {
-    file: 'Barbarian', height: 1.38,
+    file: 'heroes/barbarian', height: 1.37,
     show: ['2H_Axe'],
     ranged: ['1H_Axe_Offhand'],
     clips: { melee: '1H_Melee_Attack_Chop' },
   },
-  // The Sorcerer: the mage in ember orange, a wand and her closed book.
+  // The Sorcerer: a wand and her closed book.
   S: {
-    file: 'Mage', height: 1.35,
+    file: 'heroes/sorcerer', height: 1.36,
+    clasp: [-0.2, 0.13, 0.2],
     show: ['1H_Wand', 'Spellbook'],
     recolor: { hue: 24, sat: 1.5, light: 0.95, from: [190, 350] },
     clips: { melee: '1H_Melee_Attack_Stab' },
   },
-  // The Monk: the hooded rogue in saffron robes, empty-handed, darts swapped in to throw.
+  // The Monk: empty-handed, darts swapped in to throw.
   M: {
-    file: 'Rogue_Hooded', height: 1.28,
+    file: 'heroes/monk', height: 1.14,
+    clasp: [0.26, 0.15, 0.22],
     show: [],
     ranged: ['Throwable'],
     recolor: { hue: 46, sat: 1.5, light: 1.05 },
     clips: { melee: '1H_Melee_Attack_Stab', arrow: 'Throw' },
   },
-  // The Druid: the mage bareheaded in moss green, with the staff.
+  // The Druid: the staff.
   D: {
-    file: 'Mage', height: 1.33,
+    file: 'heroes/druid', height: 1.29,
+    clasp: [0, 0.2, 0.22],
     show: ['2H_Staff'],
-    hide: ['Mage_Hat'],
     recolor: { hue: 112, sat: 1.1, light: 0.85, from: [190, 350] },
     clips: { melee: '2H_Melee_Attack_Stab' },
   },

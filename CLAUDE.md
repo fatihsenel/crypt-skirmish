@@ -31,7 +31,7 @@ npm run scene-art      # make the camp scenes' pictures again (fal.ai, needs FAL
                        # -- <id> for one, -- --list shows the words), after adding a scene, stop or rest
 npm run bestiary-plates # draw the monsters for the bestiary from their 3D figures (needs Chrome; -- goblin for one),
                        # after adding a monster or changing its model or colours
-npm run boss-models    # the bosses' and some monsters' own figures (fal.ai, needs FAL_KEY; -- tharok --paint
+npm run boss-models    # the heroes', bosses' and some monsters' own figures (fal.ai, needs FAL_KEY; -- tharok --paint
                        # paints his picture again, --mesh makes him from it, about $0.80; -- tharok alone fits
                        # the kept raw mesh in .boss-models/ to its rig again, after changing the fit)
 npm run steam:capsules # lay the title over the store art again (docs/steam/key-art/) at every Steam and itch.io
@@ -227,6 +227,11 @@ server on 5173.
   pack's clips and hold its weapons; the script widens joints in the clips' tracks and gives the
   gargoyle and the mephit `wing.l`/`wing.r` bones with a beat of their own. A clip added to `SPECS` for one of
   them needs the script run again (`tests/bossModels.test.js` checks).
+  The heroes' figures (`public/models/heroes/`, `hero` in the script) are made the same way: a hero is
+  painted without a cape and keeps the pack's `_Cape` mesh, which `regalia.js` dyes, and its spec's
+  `clasp` says where the cape's clasp sits; a spec's `tint` and `recolor` reach only the pack's
+  pieces they hold, never the painted body. The pack figures no one wears any more, whose rigs the
+  script still needs, are in `docs/boss-models/rigs/`.
   A model spec's `ghost` makes its materials `userData.ghostly` (`edge` the glow's colour),
   patched by `ghostly` in `UnitView` (`render/ghostly.js`); a walking ghost, or a solid figure
   with `wisps` (a colour), leaves `ghostWisp`s, and `hover` holds one off the floor until it falls

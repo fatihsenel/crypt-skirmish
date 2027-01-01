@@ -9,13 +9,24 @@ function glbJson(path) {
 }
 
 const bosses = Object.entries(SPECS).filter(([, s]) => s.file.startsWith('bosses/'));
+const heroes = Object.entries(SPECS).filter(([, s]) => s.file.startsWith('heroes/'));
 
 describe('the figures of our own (scripts/boss-models.mjs)', () => {
   it('are the bosses’ and the enemies’ that used to be recoloured', () => {
     expect(bosses.map(([code]) => code).sort().join('')).toBe('EHYabdfghlpqtuvwxyz');
   });
 
-  it.each(bosses)('%s has its clips, its weapon, its rig and the picture it was made from', (code, spec) => {
+  it('are every hero’s too', () => {
+    expect(heroes.map(([code]) => code).sort().join('')).toBe('ABCDFKMPRSWZ');
+  });
+
+  it('keep the heroes’ capes, which the game dyes', () => {
+    for (const [code, spec] of heroes) {
+      expect(glbJson(`public/models/${spec.file}.glb`).nodes.some((n) => /_Cape$/.test(n.name)), code).toBe(true);
+    }
+  });
+
+  it.each([...bosses, ...heroes])('%s has its clips, its weapon, its rig and the picture it was made from', (code, spec) => {
     const json = glbJson(`public/models/${spec.file}.glb`);
     const clips = json.animations.map((a) => a.name.split('|').pop());
     const wanted = spec.quadruped ? ['idle', 'walk', 'melee', 'die'].map((k) => spec.clips[k]) : Object.values({ ...DEFAULT_CLIPS, ...spec.clips });
